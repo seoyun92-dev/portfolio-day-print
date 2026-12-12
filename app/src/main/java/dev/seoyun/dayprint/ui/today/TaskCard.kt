@@ -1,0 +1,267 @@
+package dev.seoyun.dayprint.ui.today
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.data.DateType
+import dev.seoyun.dayprint.data.Subtask
+import dev.seoyun.dayprint.ui.common.IconPath
+import dev.seoyun.dayprint.ui.common.LineIcon
+import dev.seoyun.dayprint.ui.theme.Accent
+import dev.seoyun.dayprint.ui.theme.Ink
+import dev.seoyun.dayprint.ui.theme.Line
+import dev.seoyun.dayprint.ui.theme.Muted
+import dev.seoyun.dayprint.ui.theme.Surface
+import dev.seoyun.dayprint.ui.theme.Surface2
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
+
+fun colorOf(hex: String?): Color = hex?.let { Color(android.graphics.Color.parseColor(it)) } ?: Accent
+
+private val RibbonShape = GenericShape { size, _ ->
+    val tip = size.height * 0.38f
+    moveTo(0f, 0f)
+    lineTo(size.width - tip, 0f)
+    lineTo(size.width, size.height / 2)
+    lineTo(size.width - tip, size.height)
+    lineTo(0f, size.height)
+    close()
+}
+
+@Composable
+fun TaskCard(item: TaskItem, today: LocalDate, onToggle: () -> Unit, onToggleSubtask: (Subtask) -> Unit) {
+    var expanded by rememberSaveable(item.task.id) { mutableStateOf(false) }
+    val color = colorOf(item.category?.color)
+    val fade = with(LocalDensity.current) { 70.dp.toPx() }
+    val radius = with(LocalDensity.current) { 12.dp.toPx() }
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            // 카드 아래쪽에 카테고리 색이 연하게 번짐
+            .drawBehind {
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Surface, lerp(Surface, color, 0.13f)),
+                        startY = size.height - fade,
+                        endY = size.height,
+                    ),
+                    cornerRadius = CornerRadius(radius),
+                )
+                // 외곽선도 여기서(리본보다 먼저) 그려야 리본 위로 겹치지 않음
+                val line = 1.dp.toPx()
+                drawRoundRect(
+                    color = Line,
+                    topLeft = Offset(line / 2, line / 2),
+                    size = Size(size.width - line, size.height - line),
+                    cornerRadius = CornerRadius(radius),
+                    style = Stroke(line),
+                )
+            },
+    ) {
+        item.category?.let { category ->
+            // 책갈피 리본: 카드 왼쪽으로 8dp 튀어나옴
+            Row(
+                Modifier
+                    .offset(x = (-8).dp, y = 9.dp)
+                    .widthIn(max = 200.dp)
+                    .height(26.dp)
+                    .background(color, RibbonShape)
+                    .padding(start = 13.dp, end = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                item.group?.let {
+                    Text(it.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("›", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                }
+                Text(category.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Canvas(Modifier.offset(x = (-8).dp, y = 35.dp).size(width = 7.dp, height = 6.dp)) {
+                val triangle = Path().apply {
+                    moveTo(0f, 0f)
+                    lineTo(size.width, 0f)
+                    lineTo(size.width, size.height)
+                    close()
+                }
+                drawPath(triangle, lerp(color, Color.Black, 0.45f))
+            }
+        }
+
+        When(item, today, color, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 12.dp))
+
+        Column(
+            Modifier.padding(start = 12.dp, end = 12.dp, top = 42.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Check(item.done, color, 15, onToggle)
+                Text(
+                    item.task.title,
+                    Modifier.weight(1f),
+                    color = if (item.done) Muted else Ink,
+                    textDecoration = if (item.done) TextDecoration.LineThrough else null,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (item.subtasks.isNotEmpty()) {
+                    Box(Modifier.size(28.dp).clickable { expanded = !expanded }, contentAlignment = Alignment.Center) {
+                        LineIcon(if (expanded) IconPath.DOWN else IconPath.RIGHT, Muted, size = 14.dp)
+                    }
+                }
+                // 수정 화면은 아직 없음
+                LineIcon(IconPath.PENCIL, Muted, size = 15.dp, modifier = Modifier.padding(start = 4.dp))
+            }
+
+            if (item.task.memo.isNotEmpty()) {
+                Text(item.task.memo, Modifier.padding(start = 25.dp), color = Muted, fontSize = 12.sp)
+            }
+
+            if (item.subtasks.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).height(6.dp).background(Surface2, CircleShape)) {
+                        Box(Modifier.fillMaxWidth(item.progress).height(6.dp).background(color, CircleShape))
+                    }
+                    Text(
+                        "${(item.progress * 100).roundToInt()}%",
+                        Modifier.padding(start = 8.dp).width(34.dp),
+                        color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.Monospace, textAlign = TextAlign.End,
+                    )
+                }
+            }
+
+            if (expanded && item.subtasks.isNotEmpty()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp)
+                        .drawBehind {
+                            drawLine(Line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+                        }
+                        .padding(top = 4.dp),
+                ) {
+                    item.subtasks.forEachIndexed { index, subtask ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Check(subtask.done, color, 13) { onToggleSubtask(subtask) }
+                            Text(
+                                subtask.title,
+                                Modifier.weight(1f),
+                                color = if (subtask.done) Muted else Ink,
+                                textDecoration = if (subtask.done) TextDecoration.LineThrough else null,
+                                fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            if (index == 0) {
+                                Text(
+                                    "${item.subtasks.count { it.done }}/${item.subtasks.size}",
+                                    color = color, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 보이는 동그라미는 작게, 누르는 영역은 넓게
+@Composable
+private fun Check(done: Boolean, color: Color, size: Int, onClick: () -> Unit) {
+    Box(Modifier.size((size + 10).dp).clickable(onClick = onClick), contentAlignment = Alignment.CenterStart) {
+        Box(
+            Modifier
+                .size(size.dp)
+                .background(if (done) color else Color.Transparent, CircleShape)
+                .border(1.6.dp, color, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) LineIcon(IconPath.CHECK, Color.White, size = (size - 5).dp, strokeWidth = 3.5f)
+        }
+    }
+}
+
+// 카드 오른쪽 위: 시간 / 기간 / 따라오는 중
+@Composable
+private fun When(item: TaskItem, today: LocalDate, color: Color, modifier: Modifier) {
+    val task = item.task
+    val plan = item.plan
+    var strong = "오늘"
+    var light = if (task.allDay) "하루종일" else ""
+    when {
+        plan != null -> {
+            strong = clock(plan.startMin)
+            light = plan.endMin?.let { "– ${clock(it)}" } ?: ""
+        }
+        task.dateType == DateType.FOLLOW -> {
+            val days = task.followSince?.let { ChronoUnit.DAYS.between(it, today) + 1 } ?: 1
+            strong = "${days}일째"
+            light = "따라오는 중"
+        }
+        task.dateType == DateType.RANGE && task.startDate != null && task.endDate != null -> {
+            strong = "${task.startDate.monthValue}.${task.startDate.dayOfMonth} – ${task.endDate.monthValue}.${task.endDate.dayOfMonth}"
+            light = ""
+        }
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(strong, color = Ink, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+        if (light.isNotEmpty()) Text(light, color = Muted, fontSize = 11.5.sp)
+        val target = task.endDate ?: task.startDate
+        if (task.isDday && target != null) {
+            Text(
+                ddayText(ChronoUnit.DAYS.between(today, target)),
+                Modifier.background(lerp(Surface, color, 0.12f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+                color = color, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+            )
+        }
+    }
+}
+
+fun ddayText(days: Long): String = when {
+    days == 0L -> "D-Day"
+    days > 0 -> "D-$days"
+    else -> "D+${-days}"
+}
+
+private fun clock(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)

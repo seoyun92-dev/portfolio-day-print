@@ -1,0 +1,61 @@
+package dev.seoyun.dayprint.ui.common
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+// 시안의 선 아이콘 (24 x 24 기준 SVG 경로)
+object IconPath {
+    const val PENCIL = "M21.17 6.81a2.83 2.83 0 0 0-4-4L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z M15 5l4 4"
+    const val PLUS = "M12 5v14 M5 12h14"
+    const val ENTER = "M20 4v7a4 4 0 0 1-4 4H4 M9 10l-5 5 5 5"
+    const val MENU = "M3 6h18 M3 12h18 M3 18h18"
+    const val CHECK = "M5 12.5l4.5 4.5L19 7"
+    const val RIGHT = "M9 6l6 6-6 6"
+    const val DOWN = "M6 9l6 6 6-6"
+    const val TODAY = "M6.5 2h11a4.5 4.5 0 0 1 4.5 4.5v11a4.5 4.5 0 0 1-4.5 4.5h-11a4.5 4.5 0 0 1-4.5-4.5v-11a4.5 4.5 0 0 1 4.5-4.5z"
+    const val CALENDAR = "M5.5 4.5h13a2.5 2.5 0 0 1 2.5 2.5v11.5a2.5 2.5 0 0 1-2.5 2.5h-13a2.5 2.5 0 0 1-2.5-2.5V7a2.5 2.5 0 0 1 2.5-2.5z M8 2.5v4 M16 2.5v4 M3 10h18"
+    const val INBOX = "M22 12h-6l-2 3h-4l-2-3H2 M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
+    const val GEAR = "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6"
+    const val HEART = "M2 9.5a5.5 5.5 0 0 1 9.591-3.676 .56 .56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
+}
+
+@Composable
+fun LineIcon(path: String, color: Color, size: Dp = 20.dp, strokeWidth: Float = 2f, modifier: Modifier = Modifier) {
+    val shape = remember(path) { PathParser().parsePathString(path).toPath() }
+    Canvas(modifier.size(size)) {
+        scale(this.size.width / 24f, pivot = Offset.Zero) {
+            drawPath(shape, color, style = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+}
+
+// 사분면 하트: 1→2→3→4 사분면 순서, 색이 적으면 앞 색부터 반복
+@Composable
+fun Heart(colors: List<Color>, size: Dp = 13.dp) {
+    if (colors.isEmpty()) return
+    val shape = remember { PathParser().parsePathString(IconPath.HEART).toPath() }
+    val quadrants = listOf(Offset(12f, 0f), Offset(0f, 0f), Offset(0f, 12f), Offset(12f, 12f))
+    Canvas(Modifier.size(size)) {
+        scale(this.size.width / 24f, pivot = Offset.Zero) {
+            clipPath(shape) {
+                quadrants.forEachIndexed { i, start ->
+                    drawRect(colors[i % colors.size], topLeft = start, size = Size(12f, 12f))
+                }
+            }
+        }
+    }
+}

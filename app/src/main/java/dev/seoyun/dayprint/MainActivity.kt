@@ -1,47 +1,34 @@
 package dev.seoyun.dayprint
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.activity.viewModels
 import dev.seoyun.dayprint.ui.theme.DayprintTheme
+import dev.seoyun.dayprint.ui.today.TodayScreen
+import dev.seoyun.dayprint.ui.today.TodayViewModel
 
 class MainActivity : ComponentActivity() {
+    private val todayViewModel: TodayViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // 밝은 배경이라 상태바 아이콘은 항상 어둡게
+        val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
             DayprintTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+                TodayScreen(todayViewModel)
             }
         }
     }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    DayprintTheme {
-        Greeting("Android")
+    // 날짜가 바뀐 뒤 다시 열면 오늘로
+    override fun onResume() {
+        super.onResume()
+        todayViewModel.refreshDate()
     }
 }

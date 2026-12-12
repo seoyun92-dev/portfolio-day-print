@@ -1,0 +1,258 @@
+package dev.seoyun.dayprint.ui.today
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.ui.common.Heart
+import dev.seoyun.dayprint.ui.common.IconPath
+import dev.seoyun.dayprint.ui.common.LineIcon
+import dev.seoyun.dayprint.ui.theme.Accent
+import dev.seoyun.dayprint.ui.theme.Bad
+import dev.seoyun.dayprint.ui.theme.Bg
+import dev.seoyun.dayprint.ui.theme.Faint
+import dev.seoyun.dayprint.ui.theme.Ink
+import dev.seoyun.dayprint.ui.theme.Line
+import dev.seoyun.dayprint.ui.theme.Muted
+import dev.seoyun.dayprint.ui.theme.Surface
+import java.time.DayOfWeek
+import java.time.LocalDate
+
+private val Pad = 16.dp // 모든 제목·카드·목록의 시작선
+private val DayNames = listOf("월", "화", "수", "목", "금", "토", "일")
+
+@Composable
+fun TodayScreen(viewModel: TodayViewModel) {
+    val state by viewModel.state.collectAsState()
+
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
+        Header(state)
+        Tabs(state, viewModel::selectTab)
+
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(start = 20.dp, end = Pad, top = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item { SectionTitle("진행 중", state.open.size) }
+            items(state.open, key = { it.task.id }) { item ->
+                TaskCard(item, state.today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) })
+            }
+            if (state.finished.isNotEmpty()) {
+                item { SectionTitle("완료", state.finished.size) }
+                items(state.finished, key = { it.task.id }) { item ->
+                    TaskCard(item, state.today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) })
+                }
+            }
+        }
+
+        QuickAdd(viewModel::addTask)
+        BottomBar(state.today)
+    }
+}
+
+@Composable
+private fun Header(state: TodayState) {
+    val today = state.today
+    Column(Modifier.padding(start = Pad, end = Pad, top = 10.dp)) {
+        LineIcon(IconPath.MENU, Ink, size = 22.dp)
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                today.dayOfMonth.toString(),
+                fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace,
+                letterSpacing = (-2).sp,
+            )
+            Column(Modifier.padding(start = 10.dp)) {
+                Text("${today.year}.${today.monthValue}", color = Muted, fontSize = 12.sp)
+                Text("${DayNames[today.dayOfWeek.value - 1]}요일", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.weight(1f))
+            Week(state.week, today)
+        }
+        state.dday?.let { (days, title) ->
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    ddayText(days),
+                    Modifier.background(lerp(Surface, Bad, 0.12f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+                    color = Bad, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                )
+                Text(title, Modifier.padding(start = 7.dp), fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+// 이번 주 월~일: 지난 날은 실행한 카테고리 색 하트, 오늘은 보라 동그라미
+@Composable
+private fun Week(week: List<Pair<LocalDate, List<String>>>, today: LocalDate) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        week.forEach { (day, colors) ->
+            val isToday = day == today
+            Column(Modifier.width(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    DayNames[day.dayOfWeek.value - 1],
+                    color = when {
+                        isToday -> Accent
+                        day.dayOfWeek == DayOfWeek.SUNDAY -> Bad
+                        else -> Muted
+                    },
+                    fontSize = 11.sp,
+                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                )
+                Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+                    if (isToday) {
+                        Box(Modifier.size(18.dp).background(Accent, CircleShape), contentAlignment = Alignment.Center) {
+                            Text(day.dayOfMonth.toString(), color = Color.White, fontSize = 9.5.sp, lineHeight = 10.sp, fontFamily = FontFamily.Monospace)
+                        }
+                    } else if (day < today) {
+                        Heart(colors.map(::colorOf))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tabs(state: TodayState, onSelect: (String?) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
+            .drawBehind { drawRect(Line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
+            .padding(horizontal = Pad),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        (listOf(null to "전체") + state.tabs.map { it.id to it.name }).forEach { (id, name) ->
+            val selected = state.selectedTab == id
+            Text(
+                name,
+                Modifier
+                    .clickable { onSelect(id) }
+                    .drawBehind {
+                        if (selected) drawRect(Ink, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))
+                    }
+                    .padding(vertical = 8.dp),
+                color = if (selected) Ink else Muted,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Text("${state.percent}%", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+    }
+}
+
+// 카드는 리본 자리 때문에 4dp 들어가 있어서, 제목은 그만큼 당겨 시작선에 맞춤
+@Composable
+private fun SectionTitle(title: String, count: Int) {
+    Row(Modifier.offset(x = (-4).dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, color = Muted, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+        Text(count.toString(), color = Muted, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace)
+    }
+}
+
+@Composable
+private fun QuickAdd(onAdd: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val submit = {
+        onAdd(text)
+        text = ""
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = Pad, end = Pad, bottom = 12.dp)
+            .height(44.dp)
+            .drawBehind { drawRect(Accent, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx())) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LineIcon(IconPath.PLUS, Accent, size = 18.dp, strokeWidth = 2.4f)
+        BasicTextField(
+            value = text,
+            onValueChange = { text = it },
+            modifier = Modifier.weight(1f).padding(start = 10.dp),
+            singleLine = true,
+            textStyle = TextStyle(color = Ink, fontSize = 14.sp),
+            cursorBrush = SolidColor(Accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { submit() }),
+            decorationBox = { field ->
+                Box {
+                    if (text.isEmpty()) Text("할일 적기", color = Muted)
+                    field()
+                }
+            },
+        )
+        Box(Modifier.size(36.dp).clickable { submit() }, contentAlignment = Alignment.Center) {
+            LineIcon(IconPath.ENTER, Muted, size = 16.dp)
+        }
+    }
+}
+
+// 다른 탭은 아직 화면이 없음
+@Composable
+private fun BottomBar(today: LocalDate) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .background(Surface)
+            .drawBehind { drawRect(Line, size = Size(size.width, 1.dp.toPx())) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            LineIcon(IconPath.TODAY, Accent, size = 21.dp, strokeWidth = 1.5f)
+            Text(today.dayOfMonth.toString(), color = Accent, fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+        }
+        listOf(IconPath.CALENDAR, IconPath.INBOX, IconPath.GEAR).forEach {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                LineIcon(it, Faint, size = 21.dp, strokeWidth = 1.5f)
+            }
+        }
+    }
+}
