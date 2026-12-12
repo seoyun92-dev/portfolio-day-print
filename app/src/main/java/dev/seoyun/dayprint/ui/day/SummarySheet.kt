@@ -72,6 +72,13 @@ private fun List<TimeBlock>.minutes() = sumOf { it.end - it.startMin }
 private fun CalendarData.categoryOf(block: TimeBlock) =
     categories.firstOrNull { it.id == (tasks.firstOrNull { t -> t.id == block.taskId }?.categoryId ?: block.categoryId) }
 
+// 할일 없이 '기타' 그룹의 항목만 칠한 것
+private fun CalendarData.isRoutine(block: TimeBlock): Boolean {
+    if (block.taskId != null) return false
+    val groupId = categoryOf(block)?.groupId
+    return groups.any { it.id == groupId && it.isRoutine }
+}
+
 private fun CalendarData.nameOf(target: PaintTarget) =
     tasks.firstOrNull { it.id == target.taskId }?.title
         ?: categories.firstOrNull { it.id == target.categoryId }?.name
@@ -165,18 +172,10 @@ fun SummarySheet(data: CalendarData, rows: List<TimeBlock>, todayState: TodaySta
                 }
             }
 
-            // 계획 없이 한 일: 실행에만 칠한 것
+            // 계획 없이 한 일: 실행에만 칠한 것 (수면·식사 같은 '기타'는 맨 아래에 따로)
+            val (routine, work) = done.partition { data.isRoutine(it) }
             val planned = plan.map { it.subject }.toSet()
-            val surprise = done.filter { it.subject !in planned }.groupBy { it.subject }
-            if (surprise.isNotEmpty()) {
-                Section {
-                    Row {
-                        Title("계획 없이 한 일", Modifier.weight(1f).alignByBaseline())
-                        Text(short(surprise.values.flatten().minutes()), Modifier.alignByBaseline(), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
-                    }
-                    surprise.forEach { (target, blocks) -> Line4(data.colorOfSubject(target), data.nameOf(target), ranges(blocks)) }
-                }
-            }
+            DoneSection("계획 없이 한 일", data, work.filter { it.subject !in planned })
 
             // 오래 걸렸는데 체크 안 한 일
             val over = items.filter { !it.done }.mapNotNull { item ->
@@ -204,7 +203,22 @@ fun SummarySheet(data: CalendarData, rows: List<TimeBlock>, todayState: TodaySta
                     missed.forEach { (target, blocks) -> Line4(data.colorOfSubject(target), data.nameOf(target), ranges(blocks)) }
                 }
             }
+
+            DoneSection("기타", data, routine)
         }
+    }
+}
+
+// 실행한 것들을 대상별로 묶어 시간대와 합계를 보여 줌. 없으면 그리지 않음
+@Composable
+private fun DoneSection(title: String, data: CalendarData, blocks: List<TimeBlock>) {
+    if (blocks.isEmpty()) return
+    Section {
+        Row {
+            Title(title, Modifier.weight(1f).alignByBaseline())
+            Text(short(blocks.minutes()), Modifier.alignByBaseline(), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+        }
+        blocks.groupBy { it.subject }.forEach { (target, own) -> Line4(data.colorOfSubject(target), data.nameOf(target), ranges(own)) }
     }
 }
 
@@ -293,11 +307,15 @@ private fun TimeBars(row: TimeRow, longest: Int) {
 
 @Composable
 private fun Line4(color: Color, name: String, value: String, sub: String = "", valueColor: Color = Ink) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        Heart(listOf(color), size = 12.dp)
-        Text(name, Modifier.weight(1f, fill = false).alignByBaseline(), color = Ink, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (sub.isNotEmpty()) Text(sub, Modifier.alignByBaseline(), color = Muted, fontSize = 10.5.sp)
-        Text(value, Modifier.weight(1f).alignByBaseline(), color = valueColor, fontSize = 12.sp, fontFamily = FontFamily.Monospace, textAlign = TextAlign.End)
+    // 시간이 여러 줄이면 하트와 이름은 첫 줄에 맞춤
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Box(Modifier.padding(top = 3.dp)) { Heart(listOf(color), size = 12.dp) }
+        // 이름 쪽이 남는 폭을 다 가져가야 오른쪽 값이 줄마다 같은 자리에 옴
+        Row(Modifier.weight(1f).alignByBaseline(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(name, Modifier.weight(1f, fill = false).alignByBaseline(), color = Ink, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotEmpty()) Text(sub, Modifier.alignByBaseline(), color = Muted, fontSize = 10.5.sp)
+        }
+        Text(value, Modifier.alignByBaseline(), color = valueColor, fontSize = 12.sp, fontFamily = FontFamily.Monospace, textAlign = TextAlign.End)
     }
 }
 
