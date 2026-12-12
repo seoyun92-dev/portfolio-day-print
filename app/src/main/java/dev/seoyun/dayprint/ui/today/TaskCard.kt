@@ -53,13 +53,14 @@ import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
+import dev.seoyun.dayprint.ui.theme.NoCategory
 import dev.seoyun.dayprint.ui.theme.Surface
 import dev.seoyun.dayprint.ui.theme.Surface2
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
-fun colorOf(hex: String?): Color = hex?.let { Color(android.graphics.Color.parseColor(it)) } ?: Accent
+fun colorOf(hex: String?): Color = hex?.let { Color(android.graphics.Color.parseColor(it)) } ?: NoCategory
 
 private val RibbonShape = GenericShape { size, _ ->
     val tip = size.height * 0.38f

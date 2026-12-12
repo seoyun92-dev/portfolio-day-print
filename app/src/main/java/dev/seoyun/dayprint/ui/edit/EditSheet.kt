@@ -88,7 +88,7 @@ fun EditSheet(viewModel: EditViewModel) {
     var categoryOpen by remember { mutableStateOf(false) }
     var focusSubtask by remember { mutableStateOf<String?>(null) } // 방금 추가한 세부할일
     val category = categories.firstOrNull { it.id == draft.categoryId }
-    val color = category?.let { colorOf(it.color) } ?: Accent
+    val color = colorOf(category?.color)
 
     ModalBottomSheet(
         onDismissRequest = viewModel::close,

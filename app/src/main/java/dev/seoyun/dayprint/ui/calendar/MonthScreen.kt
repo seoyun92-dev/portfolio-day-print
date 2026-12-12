@@ -46,10 +46,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.common.Heart
+import dev.seoyun.dayprint.ui.common.IconPath
+import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
 import dev.seoyun.dayprint.ui.theme.Bg
+import dev.seoyun.dayprint.ui.theme.Faint
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
@@ -82,9 +85,11 @@ fun MonthScreen(
     val thisMonth = YearMonth.from(today)
     val shown = thisMonth.plusMonths((pager.currentPage - START_PAGE).toLong())
     var jumping by remember { mutableStateOf(false) }
+    var filtering by remember { mutableStateOf(false) }
+    val hidden = viewModel.monthHidden
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
-        Header(header)
+        Header(header) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
         ViewTabs(header.percent)
 
         // 연·월을 누르면 달력에서 바로 이동
@@ -106,11 +111,13 @@ fun MonthScreen(
 
         HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->
             val month = thisMonth.plusMonths((page - START_PAGE).toLong())
-            MonthGrid(month, data, today) { onOpen(it, data) }
+            MonthGrid(month, data, hidden, today) { onOpen(it, data) }
         }
 
         bottomBar()
     }
+
+    if (filtering) FilterSheet(data, hidden, viewModel::hideInMonth) { filtering = false }
 
     if (jumping) {
         val first = shown.atDay(1)
@@ -118,6 +125,15 @@ fun MonthScreen(
             val months = ChronoUnit.MONTHS.between(thisMonth, YearMonth.from(date)).toInt()
             scope.launch { pager.scrollToPage(START_PAGE + months) }
         }
+    }
+}
+
+// 걸러 보는 중이면 보라색 + 작은 점
+@Composable
+private fun FilterButton(active: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(width = 28.dp, height = 22.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        LineIcon(IconPath.FILTER, if (active) Accent else Faint, size = 19.dp, strokeWidth = 1.7f)
+        if (active) Box(Modifier.align(Alignment.TopEnd).padding(end = 2.dp).size(6.dp).background(Accent, CircleShape))
     }
 }
 
@@ -153,11 +169,20 @@ private fun ViewTabs(percent: Int) {
 }
 
 @Composable
-private fun MonthGrid(month: YearMonth, data: CalendarData, today: LocalDate, onOpen: (CalendarEvent) -> Unit) {
+private fun MonthGrid(
+    month: YearMonth,
+    data: CalendarData,
+    hidden: Set<String>,
+    today: LocalDate,
+    onOpen: (CalendarEvent) -> Unit,
+) {
     val first = month.atDay(1)
     val gridStart = first.minusDays((first.dayOfWeek.value % 7).toLong()) // 일요일 시작
     val weeks = (ChronoUnit.DAYS.between(gridStart, month.atEndOfMonth()).toInt() / 7) + 1
-    val events = remember(data, month, today) { data.events(gridStart, gridStart.plusDays(weeks * 7L - 1), today) }
+    val events = remember(data, month, today, hidden) {
+        data.events(gridStart, gridStart.plusDays(weeks * 7L - 1), today)
+            .filter { (it.task.categoryId ?: NO_CATEGORY) !in hidden }
+    }
 
     Column(
         Modifier
@@ -176,7 +201,7 @@ private fun MonthGrid(month: YearMonth, data: CalendarData, today: LocalDate, on
         }
         repeat(weeks) { week ->
             val start = gridStart.plusDays(week * 7L)
-            Week(start, month, today, data, layoutWeek(events, start), isLast = week == weeks - 1, onOpen)
+            Week(start, month, today, data, hidden, layoutWeek(events, start), isLast = week == weeks - 1, onOpen)
         }
     }
 }
@@ -187,6 +212,7 @@ private fun Week(
     month: YearMonth,
     today: LocalDate,
     data: CalendarData,
+    hidden: Set<String>,
     placed: List<Pair<CalendarEvent, Int>>,
     isLast: Boolean,
     onOpen: (CalendarEvent) -> Unit,
@@ -199,12 +225,12 @@ private fun Week(
             (0L..6L).forEach { offset ->
                 val day = start.plusDays(offset)
                 val inMonth = YearMonth.from(day) == month
-                val hidden = placed.count { (event, lane) -> lane >= MAX_LANES && day >= event.start && day <= event.end }
+                val overflow = placed.count { (event, lane) -> lane >= MAX_LANES && day >= event.start && day <= event.end }
                 Box(Modifier.weight(1f).height(WeekHeight)) {
-                    DayNumber(day, today, inMonth, if (inMonth && day < today) data.doneColors(day) else emptyList())
-                    if (hidden > 0) {
+                    DayNumber(day, today, inMonth, if (inMonth && day < today) data.doneColors(day, hidden) else emptyList())
+                    if (overflow > 0) {
                         Text(
-                            "+$hidden", Modifier.align(Alignment.BottomCenter),
+                            "+$overflow", Modifier.align(Alignment.BottomCenter),
                             color = Muted, fontSize = 9.sp, lineHeight = 11.sp, fontFamily = FontFamily.Monospace,
                         )
                     }
@@ -276,7 +302,8 @@ private fun EventBar(
         modifier
             .width(width)
             .height(13.dp)
-            .alpha(if (past) 0.6f else 1f)
+            // 끝낸 일이 가장 흐리고, 지난 일정은 조금 흐리게
+            .alpha(if (event.done) 0.4f else if (past) 0.6f else 1f)
             .clip(shape)
             .background(lerp(Surface, color, if (range) 0.22f else 0.12f))
             .drawBehind { if (!cutLeft) drawRect(color, size = Size(2.5.dp.toPx(), size.height)) }

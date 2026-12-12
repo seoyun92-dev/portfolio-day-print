@@ -3,6 +3,7 @@ package dev.seoyun.dayprint.ui.calendar
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.DateType
+import dev.seoyun.dayprint.data.Group
 import dev.seoyun.dayprint.data.Occurrence
 import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.Task
@@ -14,6 +15,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 data class CalendarData(
+    val groups: List<Group> = emptyList(),
     val categories: List<Category> = emptyList(),
     val tasks: List<Task> = emptyList(),
     val occurrences: List<Occurrence> = emptyList(),
@@ -69,11 +71,13 @@ fun CalendarData.events(from: LocalDate, to: LocalDate, today: LocalDate): List<
 }
 
 // 그날 실행한 카테고리 색 (하트)
-fun CalendarData.doneColors(date: LocalDate): List<String> {
+fun CalendarData.doneColors(date: LocalDate, hidden: Set<String>): List<String> {
     val colors = categories.associate { it.id to it.color }
     val categoryByTask = tasks.associate { it.id to it.categoryId }
     return blocks.filter { it.kind == BlockKind.DONE && it.date == date }
-        .mapNotNull { colors[it.categoryId ?: categoryByTask[it.taskId]] }
+        .map { it.categoryId ?: categoryByTask[it.taskId] }
+        .filter { (it ?: NO_CATEGORY) !in hidden }
+        .mapNotNull { colors[it] }
         .distinct()
         .take(4)
 }

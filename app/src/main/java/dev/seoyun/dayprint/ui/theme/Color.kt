@@ -11,4 +11,5 @@ val Muted = Color(0xFF6A7387)
 val Faint = Color(0xFFA3AAB8)
 val Line = Color(0xFFDFE3EC)
 val Accent = Color(0xFF6D4FD6)
+val NoCategory = Color(0xFF8C93A1) // 카테고리 없는 할일
 val Bad = Color(0xFFC43D3D)
