@@ -84,6 +84,8 @@ class MainActivity : ComponentActivity() {
                                     initialDate = calendarViewModel.day,
                                     onDateChange = { calendarViewModel.day = it },
                                     onSelectView = { calendarViewModel.view = it },
+                                    onToggle = { todayViewModel.toggleTask(it) },
+                                    onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
                                     bottomBar = bottomBar,
                                 )
                             }

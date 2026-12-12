@@ -52,8 +52,10 @@ class DayViewModel(application: Application) : AndroidViewModel(application) {
         anchor = null
     }
 
+    // 고른 걸 한 번 더 누르면 해제 (블록을 눌러 살펴볼 수 있는 상태)
     fun pick(new: PaintTarget) {
-        target = new
+        target = if (target == new && !erasing) null else new
+        anchor = null
         erasing = false
     }
 
@@ -119,7 +121,8 @@ class DayViewModel(application: Application) : AndroidViewModel(application) {
                 color = color, position = count,
             )
             db.categoryDao().saveCategory(category)
-            pick(PaintTarget(null, category.id))
+            target = PaintTarget(null, category.id)
+            erasing = false
         }
     }
 

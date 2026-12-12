@@ -70,6 +70,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.DateType
+import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.calendar.CalendarEvent
@@ -90,6 +91,7 @@ import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.theme.Surface
 import dev.seoyun.dayprint.ui.today.Header
+import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.TodayState
 import dev.seoyun.dayprint.ui.today.colorOf
 import java.time.DayOfWeek
@@ -116,7 +118,7 @@ private fun CalendarData.look(target: PaintTarget): Look {
 }
 
 // 그날 그 쪽에 보이는 블록들
-private fun blocksOf(rows: List<TimeBlock>, data: CalendarData, date: LocalDate, today: LocalDate, kind: BlockKind): List<TimeBlock> {
+internal fun blocksOf(rows: List<TimeBlock>, data: CalendarData, date: LocalDate, today: LocalDate, kind: BlockKind): List<TimeBlock> {
     val saved = rows.filter { it.date == date && it.kind == kind && !it.deleted }
     if (kind != BlockKind.PLAN) return saved
     val ids = rows.map { it.id }.toSet()
@@ -140,6 +142,8 @@ fun DayScreen(
     initialDate: LocalDate,
     onDateChange: (LocalDate) -> Unit,
     onSelectView: (CalendarView) -> Unit,
+    onToggle: (TaskItem) -> Unit,
+    onToggleSubtask: (TaskItem, Subtask) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
     val rows by viewModel.rows.collectAsState()
@@ -150,6 +154,7 @@ fun DayScreen(
     val scope = rememberCoroutineScope()
     val date = today.plusDays((pager.currentPage - TODAY_PAGE).toLong())
     var jumping by remember { mutableStateOf(false) }
+    var opened by remember { mutableStateOf<PaintTarget?>(null) } // 시트를 연 블록
 
     LaunchedEffect(date) {
         onDateChange(date)
@@ -172,7 +177,7 @@ fun DayScreen(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HorizontalPager(pager, Modifier.fillMaxSize().padding(top = 10.dp)) { page ->
                 val pageDate = today.plusDays((page - TODAY_PAGE).toLong())
-                Timetable(viewModel, data, rows, pageDate, today)
+                Timetable(viewModel, data, rows, pageDate, today) { opened = it }
             }
             if (viewModel.paletteOpen) {
                 Palette(viewModel, data, date, today)
@@ -183,6 +188,14 @@ fun DayScreen(
 
         Tool(viewModel, data)
         bottomBar()
+    }
+
+    opened?.let { target ->
+        fun of(kind: BlockKind) = blocksOf(rows, data, date, today, kind).filter { it.isFor(target) }.sortedBy { it.startMin }
+        BlockSheet(
+            data, todayState, date, target, of(BlockKind.PLAN), of(BlockKind.DONE),
+            onToggle, onToggleSubtask, onClose = { opened = null },
+        )
     }
 
     if (jumping) {
@@ -207,7 +220,14 @@ private fun percentOf(events: List<CalendarEvent>, data: CalendarData): Int {
 }
 
 @Composable
-private fun Timetable(viewModel: DayViewModel, data: CalendarData, rows: List<TimeBlock>, date: LocalDate, today: LocalDate) {
+private fun Timetable(
+    viewModel: DayViewModel,
+    data: CalendarData,
+    rows: List<TimeBlock>,
+    date: LocalDate,
+    today: LocalDate,
+    onOpen: (PaintTarget) -> Unit,
+) {
     val now by produceState(LocalTime.now()) {
         while (true) {
             delay(20_000)
@@ -267,7 +287,22 @@ private fun Timetable(viewModel: DayViewModel, data: CalendarData, rows: List<Ti
                     wide = wide,
                     anchor = if (wide) viewModel.anchor else null,
                     nowMin = nowMin,
-                    onTap = { cell -> if (wide) viewModel.tap(cell, date, blocks) else viewModel.show(kind) },
+                    onTap = { cell ->
+                        val block = blocks.firstOrNull { it.startMin < cell + 10 && it.end > cell }
+                        when {
+                            !wide -> viewModel.show(kind)
+                            // 칠할 것을 안 골랐으면 누르기만 해도 열림
+                            block != null && viewModel.target == null && !viewModel.erasing -> onOpen(block.target)
+                            else -> viewModel.tap(cell, date, blocks)
+                        }
+                    },
+                    onHold = { cell ->
+                        val block = blocks.firstOrNull { it.startMin < cell + 10 && it.end > cell }
+                        if (block != null) {
+                            viewModel.clearAnchor()
+                            onOpen(block.target)
+                        }
+                    },
                 )
             }
             if (side == BlockKind.PLAN) Hours(nowMin)
@@ -305,8 +340,10 @@ private fun TimeColumn(
     anchor: Int?,
     nowMin: Int?,
     onTap: (Int) -> Unit,
+    onHold: (Int) -> Unit,
 ) {
     val tap by rememberUpdatedState(onTap)
+    val hold by rememberUpdatedState(onHold)
     val looks = blocks.map { it to data.look(it.target) }
 
     // 칠한 색: 실행은 진하게, 계획은 연하게. 좁은 쪽은 더 연하게
@@ -320,11 +357,12 @@ private fun TimeColumn(
         modifier
             .height(RowHeight * 24)
             .pointerInput(Unit) {
-                detectTapGestures { position ->
+                fun cellAt(position: Offset): Int {
                     val hour = (position.y / RowHeight.toPx()).toInt().coerceIn(0, 23)
                     val tens = (position.x / (size.width / 6f)).toInt().coerceIn(0, 5)
-                    tap(hour * 60 + tens * 10)
+                    return hour * 60 + tens * 10
                 }
+                detectTapGestures(onLongPress = { hold(cellAt(it)) }, onTap = { tap(cellAt(it)) })
             }
             .drawBehind {
                 val row = RowHeight.toPx()
