@@ -65,7 +65,7 @@ private val Pad = 16.dp // 모든 제목·카드·목록의 시작선
 val DayNames = listOf("월", "화", "수", "목", "금", "토", "일")
 
 @Composable
-fun TodayScreen(viewModel: TodayViewModel, onEdit: (TaskItem) -> Unit, onAddDetail: (String) -> Unit) {
+fun TodayScreen(viewModel: TodayViewModel, onEdit: (TaskItem) -> Unit, onAddDetail: (String) -> Unit, bottomBar: @Composable () -> Unit) {
     val state by viewModel.state.collectAsState()
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
@@ -90,12 +90,12 @@ fun TodayScreen(viewModel: TodayViewModel, onEdit: (TaskItem) -> Unit, onAddDeta
         }
 
         QuickAdd(viewModel::addTask, onAddDetail)
-        BottomBar(state.today)
+        bottomBar()
     }
 }
 
 @Composable
-private fun Header(state: TodayState) {
+fun Header(state: TodayState) {
     val today = state.today
     Column(Modifier.padding(start = Pad, end = Pad, top = 10.dp)) {
         LineIcon(IconPath.MENU, Ink, size = 22.dp)
@@ -239,29 +239,6 @@ private fun QuickAdd(onAdd: (String) -> Unit, onDetail: (String) -> Unit) {
         )
         Box(Modifier.size(36.dp).clickable { submit() }, contentAlignment = Alignment.Center) {
             LineIcon(IconPath.ENTER, Muted, size = 16.dp)
-        }
-    }
-}
-
-// 다른 탭은 아직 화면이 없음
-@Composable
-private fun BottomBar(today: LocalDate) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .background(Surface)
-            .drawBehind { drawRect(Line, size = Size(size.width, 1.dp.toPx())) },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            LineIcon(IconPath.TODAY, Accent, size = 21.dp, strokeWidth = 1.5f)
-            Text(today.dayOfMonth.toString(), color = Accent, fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
-        }
-        listOf(IconPath.CALENDAR, IconPath.INBOX, IconPath.GEAR).forEach {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                LineIcon(it, Faint, size = 21.dp, strokeWidth = 1.5f)
-            }
         }
     }
 }

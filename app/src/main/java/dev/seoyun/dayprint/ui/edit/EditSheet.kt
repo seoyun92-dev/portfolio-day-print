@@ -112,12 +112,18 @@ fun EditSheet(viewModel: EditViewModel) {
             }
 
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                // 제목
-                Field(
-                    draft.title, { value -> viewModel.update { it.copy(title = value) } }, "할일 이름",
+                // 제목. 왼쪽 동그라미로 완료 (새 할일에는 없음)
+                Row(
                     Modifier.fillMaxWidth().underline(Accent, 1.5.dp).padding(vertical = 8.dp),
-                    TextStyle(color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (draft.original != null) Check(draft.done, color, 18, viewModel::toggleDone)
+                    Field(
+                        draft.title, { value -> viewModel.update { it.copy(title = value) } }, "할일 이름",
+                        Modifier.weight(1f),
+                        TextStyle(color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                    )
+                }
 
                 // 카테고리: 누르면 아래 줄들을 밀면서 목록이 펼쳐짐
                 Line9("카테고리", open = categoryOpen, onClick = { categoryOpen = !categoryOpen }) {

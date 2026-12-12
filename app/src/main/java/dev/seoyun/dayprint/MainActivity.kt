@@ -2,11 +2,22 @@ package dev.seoyun.dayprint
 
 import android.graphics.Color
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import dev.seoyun.dayprint.data.Occurrence
+import dev.seoyun.dayprint.ui.calendar.CalendarViewModel
+import dev.seoyun.dayprint.ui.calendar.MonthScreen
+import dev.seoyun.dayprint.ui.common.BottomBar
+import dev.seoyun.dayprint.ui.common.MainTab
 import dev.seoyun.dayprint.ui.edit.EditSheet
 import dev.seoyun.dayprint.ui.edit.EditViewModel
 import dev.seoyun.dayprint.ui.theme.DayprintTheme
@@ -17,6 +28,7 @@ class MainActivity : ComponentActivity() {
     private val todayViewModel: TodayViewModel by viewModels()
 
     private val editViewModel: EditViewModel by viewModels()
+    private val calendarViewModel: CalendarViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,11 +37,33 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
             DayprintTheme {
-                TodayScreen(
-                    todayViewModel,
-                    onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, todayViewModel.state.value.today) },
-                    onAddDetail = { editViewModel.openNew(it, todayViewModel.state.value.today) },
-                )
+                var tab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
+                val today by todayViewModel.state.collectAsState()
+                val bottomBar = @androidx.compose.runtime.Composable { BottomBar(today.today, tab) { tab = it } }
+
+                when (tab) {
+                    MainTab.TODAY -> TodayScreen(
+                        todayViewModel,
+                        onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
+                        onAddDetail = { editViewModel.openNew(it, today.today) },
+                        bottomBar = bottomBar,
+                    )
+                    MainTab.CALENDAR -> {
+                        BackHandler { tab = MainTab.TODAY }
+                        MonthScreen(
+                            calendarViewModel,
+                            header = today,
+                            onOpen = { event, data ->
+                                var subtasks = data.subtasks.filter { it.taskId == event.task.id }
+                                // 반복 할일의 체크는 회차마다 따로
+                                val occurrence: Occurrence? = event.occurrence
+                                if (occurrence != null) subtasks = subtasks.map { it.copy(done = it.id in occurrence.checkedIds) }
+                                editViewModel.openEdit(event.task, subtasks, occurrence, today.today)
+                            },
+                            bottomBar = bottomBar,
+                        )
+                    }
+                }
                 EditSheet(editViewModel)
             }
         }

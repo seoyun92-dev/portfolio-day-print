@@ -107,6 +107,18 @@ fun CalendarDialog(
                             choosing = if (choosing == Choosing.MONTH) Choosing.NONE else Choosing.MONTH
                         }
                     }
+                    // 하루 고르기면 오늘을 선택, 기간 고르기면 이번 달로 이동만
+                    Text(
+                        "오늘",
+                        Modifier
+                            .clickable {
+                                month = YearMonth.now()
+                                choosing = Choosing.NONE
+                                if (!range) picked = listOf(LocalDate.now())
+                            }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        color = Accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+                    )
                     if (choosing == Choosing.NONE) {
                         Arrow("‹") { month = month.minusMonths(1) }
                         Arrow("›") { month = month.plusMonths(1) }

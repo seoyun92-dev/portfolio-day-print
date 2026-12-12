@@ -43,6 +43,7 @@ data class TaskDraft(
     val isDday: Boolean,
     val memo: String,
     val subtasks: List<Subtask>,
+    val done: Boolean = false,
     val removed: List<Subtask> = emptyList(),
     val originalSubtasks: List<Subtask> = emptyList(),
     val block: TimeBlock? = null, // 원래 있던 계획 블록
@@ -95,11 +96,24 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
             subtasks = subtasks, originalSubtasks = subtasks, block = block,
             repeatUnit = task.repeatUnit, repeatDays = task.repeatDays, lunar = task.lunar, repeatUntil = task.repeatUntil,
             occurrence = occurrence, occurrenceDate = occurrence?.let { it.movedTo ?: it.date },
+            done = if (occurrence != null) occurrence.doneAt != null else task.doneAt != null,
         )
     }
 
     fun update(change: (TaskDraft) -> TaskDraft) {
-        draft = draft?.let(change)
+        draft = draft?.let { old ->
+            val new = change(old)
+            // 세부할일의 체크가 바뀌면 완료 여부도 맞춤 (모두 체크 = 완료)
+            val marks = new.subtasks.marks()
+            if (marks.isNotEmpty() && marks != old.subtasks.marks()) new.copy(done = marks.all { it.second }) else new
+        }
+    }
+
+    private fun List<Subtask>.marks() = filter { it.title.isNotBlank() }.map { it.id to it.done }
+
+    // 할일을 체크하면 세부할일도 모두 따라감 (오늘 화면과 같은 동작)
+    fun toggleDone() = update { d ->
+        d.copy(done = !d.done, subtasks = d.subtasks.map { it.copy(done = !d.done) })
     }
 
     // 화면에서 바로 포커스를 줄 수 있게 새 ID를 돌려준다
@@ -140,14 +154,8 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                 val base = d.original ?: Task(title = d.title.trim(), dateType = d.dateType)
                 val kept = d.subtasks.filter { it.title.isNotBlank() }
 
-                // 세부할일이 바뀐 경우에만 완료 여부를 다시 맞춤 (모두 체크 = 완료)
-                fun List<Subtask>.marks() = map { it.id to it.done }
                 val before = if (d.occurrence != null) d.occurrence.doneAt else base.doneAt
-                val doneAt = if (kept.isNotEmpty() && kept.marks() != d.originalSubtasks.marks()) {
-                    if (kept.all { it.done }) before ?: now() else null
-                } else {
-                    before
-                }
+                val doneAt = if (d.done) before ?: now() else null
                 val repeating = d.repeating
                 // 규칙이 그대로면 챙기기 시작한 날 유지, 바뀌면 오늘(또는 앞으로의 기준일)부터
                 val sameRule = base.repeatUnit == d.repeatUnit && base.repeatDays == d.repeatDays &&
