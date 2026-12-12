@@ -56,7 +56,7 @@ fun DdaySheet(state: TodayState, onPin: (DdayItem) -> Unit, onEdit: (DdayItem) -
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             Text("D-DAY", Modifier.padding(bottom = 8.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
             if (state.ddays.isEmpty()) {
-                Text("디데이로 표시한 할일이 없어요", Modifier.padding(vertical = 12.dp), color = Muted, fontSize = 13.sp)
+                Text("D-DAY로 표시한 할일이 없어요", Modifier.padding(vertical = 12.dp), color = Muted, fontSize = 13.sp)
             }
             state.ddays.forEach { item ->
                 Row(

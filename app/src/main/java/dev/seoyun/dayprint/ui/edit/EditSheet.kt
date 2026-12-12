@@ -227,7 +227,7 @@ fun EditSheet(viewModel: EditViewModel) {
                             }
                         }
                     }
-                    Line9("디데이로 표시") { Toggle(draft.isDday) { on -> viewModel.update { it.copy(isDday = on) } } }
+                    Line9("D-DAY로 표시") { Toggle(draft.isDday) { on -> viewModel.update { it.copy(isDday = on) } } }
                 }
 
                 Row(Modifier.fillMaxWidth().underline(Line).padding(vertical = 11.dp)) {
