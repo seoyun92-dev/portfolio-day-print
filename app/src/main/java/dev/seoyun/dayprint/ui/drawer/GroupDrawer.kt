@@ -53,7 +53,7 @@ import dev.seoyun.dayprint.ui.today.colorOf
 fun GroupDrawer(viewModel: GroupViewModel) {
     val data by viewModel.data.collectAsState()
     var editing by rememberSaveable { mutableStateOf(false) }
-    var opened by rememberSaveable { mutableStateOf(listOf<String>()) } // 펼친 그룹. 처음엔 모두 접힘
+    var flipped by rememberSaveable { mutableStateOf(listOf<String>()) } // 기본값과 반대로 바꾼 그룹 (1차는 펼침, 2차는 접힘이 기본)
     var form by remember { mutableStateOf<Form?>(null) }
     var deleting by remember { mutableStateOf<Form?>(null) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) } // 순서를 옮길 항목의 id
@@ -115,8 +115,8 @@ fun GroupDrawer(viewModel: GroupViewModel) {
                     val children = data.groups.filter { it.parentId == group.id }
                     val own = data.categories.filter { it.groupId == group.id }
                     val all = data.categories.filter { c -> c.groupId == group.id || children.any { it.id == c.groupId } }
-                    val open = group.id in opened
-                    val toggle = { opened = if (open) opened - group.id else opened + group.id }
+                    val open = (group.parentId == null) != (group.id in flipped)
+                    val toggle = { flipped = if (group.id in flipped) flipped - group.id else flipped + group.id }
                     TreeLine(
                         level = level,
                         fold = open,

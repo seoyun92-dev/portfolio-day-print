@@ -54,6 +54,9 @@ data class TaskItem(
         }
 }
 
+// 탭으로 고른 그룹(1차면 그 아래 2차까지)에 속하는지
+fun Group?.within(tab: String) = this != null && (id == tab || parentId == tab)
+
 // 디데이 목록의 한 줄. 반복 할일이면 다음 회차 기준
 data class DdayItem(
     val task: Task,
@@ -66,7 +69,8 @@ data class DdayItem(
 data class TodayState(
     val today: LocalDate = LocalDate.now(),
     val tabs: List<Group> = emptyList(),
-    val selectedTab: String? = null, // null 이면 전체
+    val selectedTab: String? = null, // null 이면 전체. 1차나 2차 그룹 id
+    val subTabs: List<Group> = emptyList(), // 2차 그룹
     val week: List<Pair<LocalDate, List<String>>> = emptyList(), // 날짜, 그날 실행한 카테고리 색
     val dday: Pair<Long, String>? = null, // 남은 날, 이름
     val ddays: List<DdayItem> = emptyList(), // 안 끝낸 디데이, 가까운 순
@@ -98,7 +102,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
 
     val state = combine(data, tab) { state, selected ->
         fun List<TaskItem>.filtered() =
-            if (selected == null) this else filter { (it.group?.parentId ?: it.group?.id) == selected }
+            if (selected == null) this else filter { it.group.within(selected) }
         val open = state.open.filtered()
         val finished = state.finished.filtered()
         val all = open + finished
@@ -203,6 +207,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         return TodayState(
             today = date,
             tabs = groups.filter { it.parentId == null },
+            subTabs = groups.filter { it.parentId != null },
             week = week,
             dday = pinned?.let { it.days to it.task.title },
             ddays = ddays,

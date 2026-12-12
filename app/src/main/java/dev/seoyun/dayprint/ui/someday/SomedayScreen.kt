@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.someday
 
+import dev.seoyun.dayprint.ui.today.within
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +58,7 @@ fun SomedayScreen(
     var tab by rememberSaveable { mutableStateOf<String?>(null) }
     var showDone by rememberSaveable { mutableStateOf(false) }
 
-    val shown = state.someday.filter { tab == null || (it.group?.parentId ?: it.group?.id) == tab }
+    val shown = state.someday.filter { tab == null || it.group.within(tab!!) }
     val (done, open) = shown.partition { it.done }
     val (following, kept) = open.partition { it.task.dateType == DateType.FOLLOW }
 
@@ -72,7 +73,7 @@ fun SomedayScreen(
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         // 머리말은 다른 탭과 같음 (날짜·이번 주·디데이, 탭 줄 오른쪽 진행률)
         Header(state)
-        FilterTabs(state.tabs, tab, { tab = it }) {
+        FilterTabs(state.tabs, state.subTabs, tab, { tab = it }) {
             Text(
                 "${state.percent}%",
                 Modifier.clickable(onClick = onSummary).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),

@@ -1,5 +1,9 @@
 package dev.seoyun.dayprint.ui.today
 
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.border
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.runtime.remember
@@ -83,7 +87,7 @@ fun TodayScreen(
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Header(state)
-        FilterTabs(state.tabs, state.selectedTab, viewModel::selectTab) {
+        FilterTabs(state.tabs, state.subTabs, state.selectedTab, viewModel::selectTab) {
             Text(
                 "${state.percent}%",
                 Modifier.clickable(onClick = onSummary).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
@@ -212,35 +216,73 @@ private fun Week(week: List<Pair<LocalDate, List<String>>>, selected: LocalDate,
     }
 }
 
+// 2차 그룹이 있는 탭을 고르면 아래에 하위 탭 줄이 생기고 화면이 밀림
 @Composable
-fun FilterTabs(tabs: List<Group>, selectedTab: String?, onSelect: (String?) -> Unit, trailing: @Composable () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp)
-            .drawBehind { drawRect(Line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
-            .padding(horizontal = Pad),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        (listOf(null to "전체") + tabs.map { it.id to it.name }).forEach { (id, name) ->
-            val selected = selectedTab == id
-            Text(
-                name,
-                Modifier
-                    .clickable { onSelect(id) }
-                    .drawBehind {
-                        if (selected) drawRect(Ink, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))
+fun FilterTabs(
+    tabs: List<Group>,
+    subTabs: List<Group>,
+    selectedTab: String?,
+    onSelect: (String?) -> Unit,
+    trailing: @Composable () -> Unit,
+) {
+    var folded by rememberSaveable { mutableStateOf(false) } // 고른 탭을 다시 눌러 접음
+    // 고른 것이 2차면 그 위의 1차
+    val parent = subTabs.firstOrNull { it.id == selectedTab }?.parentId ?: selectedTab
+    val children = if (parent == null) emptyList() else subTabs.filter { it.parentId == parent }
+
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Row(
+            Modifier.fillMaxWidth().bottomLine().padding(horizontal = Pad),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            (listOf(null to "전체") + tabs.map { it.id to it.name }).forEach { (id, name) ->
+                val selected = parent == id
+                TabLabel(name, selected, 13.sp) {
+                    if (selected) {
+                        // 접을 때는 안 보이는 필터가 남지 않게 1차 전체로
+                        folded = !folded
+                        onSelect(id)
+                    } else {
+                        folded = false
+                        onSelect(id)
                     }
-                    .padding(vertical = 8.dp),
-                color = if (selected) Ink else Muted,
-                fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            trailing()
         }
-        Spacer(Modifier.weight(1f))
-        trailing()
+        AnimatedVisibility(visible = children.isNotEmpty() && !folded) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Pad),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                (listOf(parent to "전체") + children.map { it.id to it.name }).forEach { (id, name) ->
+                    TabLabel(name, selectedTab == id, 12.sp) { onSelect(id) }
+                }
+            }
+        }
     }
+}
+
+private fun Modifier.bottomLine() =
+    drawBehind { drawRect(Line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
+
+@Composable
+private fun TabLabel(name: String, selected: Boolean, fontSize: TextUnit, onClick: () -> Unit) {
+    Text(
+        name,
+        Modifier
+            .clickable(onClick = onClick)
+            .drawBehind {
+                if (selected) drawRect(Ink, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))
+            }
+            .padding(vertical = 8.dp),
+        color = if (selected) Ink else Muted,
+        fontSize = fontSize,
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+        maxLines = 1,
+    )
 }
 
 // 카드는 리본 자리 때문에 4dp 들어가 있어서, 제목은 그만큼 당겨 시작선에 맞춤
