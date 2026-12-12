@@ -62,10 +62,10 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 
 private val Pad = 16.dp // 모든 제목·카드·목록의 시작선
-private val DayNames = listOf("월", "화", "수", "목", "금", "토", "일")
+val DayNames = listOf("월", "화", "수", "목", "금", "토", "일")
 
 @Composable
-fun TodayScreen(viewModel: TodayViewModel) {
+fun TodayScreen(viewModel: TodayViewModel, onEdit: (TaskItem) -> Unit, onAddDetail: (String) -> Unit) {
     val state by viewModel.state.collectAsState()
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
@@ -79,17 +79,17 @@ fun TodayScreen(viewModel: TodayViewModel) {
         ) {
             item { SectionTitle("진행 중", state.open.size) }
             items(state.open, key = { it.task.id }) { item ->
-                TaskCard(item, state.today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) })
+                TaskCard(item, state.today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) })
             }
             if (state.finished.isNotEmpty()) {
                 item { SectionTitle("완료", state.finished.size) }
                 items(state.finished, key = { it.task.id }) { item ->
-                    TaskCard(item, state.today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) })
+                    TaskCard(item, state.today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) })
                 }
             }
         }
 
-        QuickAdd(viewModel::addTask)
+        QuickAdd(viewModel::addTask, onAddDetail)
         BottomBar(state.today)
     }
 }
@@ -197,7 +197,7 @@ private fun SectionTitle(title: String, count: Int) {
 }
 
 @Composable
-private fun QuickAdd(onAdd: (String) -> Unit) {
+private fun QuickAdd(onAdd: (String) -> Unit, onDetail: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val submit = {
         onAdd(text)
@@ -211,11 +211,20 @@ private fun QuickAdd(onAdd: (String) -> Unit) {
             .drawBehind { drawRect(Accent, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx())) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LineIcon(IconPath.PLUS, Accent, size = 18.dp, strokeWidth = 2.4f)
+        // + 는 적던 제목을 채운 채로 추가 시트를 연다
+        Box(
+            Modifier.size(28.dp).clickable {
+                onDetail(text)
+                text = ""
+            },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            LineIcon(IconPath.PLUS, Accent, size = 18.dp, strokeWidth = 2.4f)
+        }
         BasicTextField(
             value = text,
             onValueChange = { text = it },
-            modifier = Modifier.weight(1f).padding(start = 10.dp),
+            modifier = Modifier.weight(1f),
             singleLine = true,
             textStyle = TextStyle(color = Ink, fontSize = 14.sp),
             cursorBrush = SolidColor(Accent),

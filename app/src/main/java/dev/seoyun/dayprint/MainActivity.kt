@@ -7,12 +7,16 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import dev.seoyun.dayprint.ui.edit.EditSheet
+import dev.seoyun.dayprint.ui.edit.EditViewModel
 import dev.seoyun.dayprint.ui.theme.DayprintTheme
 import dev.seoyun.dayprint.ui.today.TodayScreen
 import dev.seoyun.dayprint.ui.today.TodayViewModel
 
 class MainActivity : ComponentActivity() {
     private val todayViewModel: TodayViewModel by viewModels()
+
+    private val editViewModel: EditViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -21,7 +25,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
             DayprintTheme {
-                TodayScreen(todayViewModel)
+                TodayScreen(
+                    todayViewModel,
+                    onEdit = { editViewModel.openEdit(it.task, it.subtasks, todayViewModel.state.value.today) },
+                    onAddDetail = { editViewModel.openNew(it, todayViewModel.state.value.today) },
+                )
+                EditSheet(editViewModel)
             }
         }
     }

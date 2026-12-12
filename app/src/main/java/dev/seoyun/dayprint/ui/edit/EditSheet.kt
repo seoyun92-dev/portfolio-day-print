@@ -1,0 +1,417 @@
+package dev.seoyun.dayprint.ui.edit
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.data.DateType
+import dev.seoyun.dayprint.data.Subtask
+import dev.seoyun.dayprint.ui.common.Heart
+import dev.seoyun.dayprint.ui.common.IconPath
+import dev.seoyun.dayprint.ui.common.LineIcon
+import dev.seoyun.dayprint.ui.theme.Accent
+import dev.seoyun.dayprint.ui.theme.Bad
+import dev.seoyun.dayprint.ui.theme.Faint
+import dev.seoyun.dayprint.ui.theme.Ink
+import dev.seoyun.dayprint.ui.theme.Line
+import dev.seoyun.dayprint.ui.theme.Muted
+import dev.seoyun.dayprint.ui.theme.Surface
+import dev.seoyun.dayprint.ui.today.Check
+import dev.seoyun.dayprint.ui.today.DayNames
+import dev.seoyun.dayprint.ui.today.colorOf
+import java.time.LocalDate
+
+private enum class Picker { DATE, RANGE, START_TIME, END_TIME, DELETE }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditSheet(viewModel: EditViewModel) {
+    val draft = viewModel.draft ?: return
+    val categories by viewModel.categories.collectAsState()
+    var picker by remember { mutableStateOf<Picker?>(null) }
+    var categoryOpen by remember { mutableStateOf(false) }
+    var focusSubtask by remember { mutableStateOf<String?>(null) } // 방금 추가한 세부할일
+    val category = categories.firstOrNull { it.id == draft.categoryId }
+    val color = category?.let { colorOf(it.color) } ?: Accent
+
+    ModalBottomSheet(
+        onDismissRequest = viewModel::close,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Surface,
+    ) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.95f).padding(horizontal = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("취소", Modifier.clickable { viewModel.close() }.padding(vertical = 6.dp), color = Muted, fontSize = 13.sp)
+                Text(
+                    if (draft.original == null) "할일 추가" else "할일 수정",
+                    Modifier.weight(1f).padding(horizontal = 12.dp),
+                    fontSize = 14.5.sp, fontWeight = FontWeight.Bold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                Text(
+                    "저장",
+                    Modifier.clickable { viewModel.save() }.padding(vertical = 6.dp),
+                    color = if (draft.title.isBlank()) Faint else Accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
+                )
+            }
+
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                // 제목
+                Field(
+                    draft.title, { value -> viewModel.update { it.copy(title = value) } }, "할일 이름",
+                    Modifier.fillMaxWidth().underline(Accent, 1.5.dp).padding(vertical = 8.dp),
+                    TextStyle(color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                )
+
+                // 카테고리: 누르면 아래 줄들을 밀면서 목록이 펼쳐짐
+                Line9("카테고리", open = categoryOpen, onClick = { categoryOpen = !categoryOpen }) {
+                    if (category == null) {
+                        Value("없음", Faint)
+                    } else {
+                        Heart(listOf(color))
+                        Value(category.label)
+                    }
+                }
+                AnimatedVisibility(categoryOpen) {
+                    Column(Modifier.fillMaxWidth().underline(Line).padding(vertical = 4.dp)) {
+                        (listOf(null) + categories).forEach { choice ->
+                            val selected = choice?.id == draft.categoryId
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(if (selected) lerp(Surface, Accent, 0.08f) else Color.Transparent)
+                                    .clickable {
+                                        viewModel.update { it.copy(categoryId = choice?.id) }
+                                        categoryOpen = false
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (choice == null) {
+                                    Box(Modifier.size(13.dp))
+                                    Text("없음", color = Muted, fontSize = 13.sp)
+                                } else {
+                                    Heart(listOf(colorOf(choice.color)))
+                                    Text(choice.label, color = Ink, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Line9("날짜", divider = false) {
+                    Choice("언젠가", draft.someday) { if (!draft.someday) viewModel.update { it.copy(dateType = DateType.FOLLOW) } }
+                    Choice("하루", draft.dateType == DateType.DAY) { viewModel.update { it.copy(dateType = DateType.DAY) } }
+                    Choice("기간", draft.dateType == DateType.RANGE) {
+                        viewModel.update { it.copy(dateType = DateType.RANGE, endDate = maxOf(it.date, it.endDate)) }
+                    }
+                }
+                when (draft.dateType) {
+                    DateType.DAY -> Line9("", onClick = { picker = Picker.DATE }) { Value(dateText(draft.date)) }
+                    DateType.RANGE -> Line9("", onClick = { picker = Picker.RANGE }) {
+                        Value("${dateText(draft.date)} – ${dateText(draft.endDate)}")
+                    }
+                    else -> Line9("") {
+                        Choice("따라오는 할일", draft.dateType == DateType.FOLLOW) { viewModel.update { it.copy(dateType = DateType.FOLLOW) } }
+                        Choice("모아둔 할일", draft.dateType == DateType.KEEP) { viewModel.update { it.copy(dateType = DateType.KEEP) } }
+                    }
+                }
+
+                if (!draft.someday) {
+                    Line9("하루종일") { Toggle(draft.allDay) { on -> viewModel.update { it.copy(allDay = on) } } }
+                    if (!draft.allDay) {
+                        Line9("시간") {
+                            val start = draft.startMin
+                            if (start == null) {
+                                Value("시간 정하기", Faint) { picker = Picker.START_TIME }
+                            } else {
+                                Value(clock(start)) { picker = Picker.START_TIME }
+                                Value("–", Muted)
+                                Value(draft.endMin?.let(::clock) ?: "끝 시간") { picker = Picker.END_TIME }
+                                CloseButton { viewModel.update { it.copy(startMin = null, endMin = null) } }
+                            }
+                        }
+                    }
+                    Line9("디데이로 표시") { Toggle(draft.isDday) { on -> viewModel.update { it.copy(isDday = on) } } }
+                }
+
+                Row(Modifier.fillMaxWidth().underline(Line).padding(vertical = 11.dp)) {
+                    Text("메모", Modifier.width(72.dp), color = Muted, fontSize = 12.5.sp)
+                    Field(
+                        draft.memo, { value -> viewModel.update { it.copy(memo = value) } }, "메모 적기",
+                        Modifier.weight(1f), TextStyle(color = Ink, fontSize = 13.sp), singleLine = false,
+                    )
+                }
+
+                // 세부할일
+                Column(Modifier.padding(top = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row {
+                        Text("세부할일", Modifier.weight(1f), color = Muted, fontSize = 12.5.sp)
+                        if (draft.subtasks.isNotEmpty()) {
+                            Text(
+                                "${draft.subtasks.count { it.done }}/${draft.subtasks.size}",
+                                color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                            )
+                        }
+                    }
+                    draft.subtasks.forEach { subtask ->
+                        key(subtask.id) {
+                            SubtaskLine(viewModel, subtask, color, autoFocus = subtask.id == focusSubtask) { focusSubtask = null }
+                        }
+                    }
+                    Text(
+                        "+ 세부할일 추가",
+                        Modifier.fillMaxWidth().clickable { focusSubtask = viewModel.addSubtask() }.padding(start = 23.dp, top = 6.dp, bottom = 6.dp),
+                        color = Accent, fontSize = 12.5.sp,
+                    )
+                }
+
+                if (draft.original != null) {
+                    Text(
+                        "할일 삭제",
+                        Modifier.align(Alignment.CenterHorizontally).clickable { picker = Picker.DELETE }.padding(16.dp),
+                        color = Bad, fontSize = 12.5.sp,
+                    )
+                }
+            }
+        }
+    }
+
+    when (picker) {
+        Picker.DATE -> CalendarDialog(false, draft.date, draft.date, { picker = null }) { date, _ ->
+            viewModel.update { it.copy(date = date, endDate = maxOf(date, it.endDate)) }
+        }
+        Picker.RANGE -> CalendarDialog(true, draft.date, draft.endDate, { picker = null }) { start, end ->
+            viewModel.update { it.copy(date = start, endDate = end) }
+        }
+        // 시작을 고르면 끝은 1시간 뒤로
+        Picker.START_TIME -> TimeDialog(draft.startMin ?: 9 * 60, { picker = null }) { start ->
+            viewModel.update {
+                val end = it.endMin?.takeIf { end -> end > start } ?: minOf(start + 60, 24 * 60)
+                it.copy(startMin = start, endMin = end)
+            }
+        }
+        // 끝이 시작보다 이르면 시작 10분 뒤로 (자정 넘기기는 아직 안 됨)
+        Picker.END_TIME -> TimeDialog(draft.endMin ?: draft.startMin ?: 10 * 60, { picker = null }) { end ->
+            viewModel.update { it.copy(endMin = maxOf(end, (it.startMin ?: 0) + 10)) }
+        }
+        Picker.DELETE -> AlertDialog(
+            onDismissRequest = { picker = null },
+            title = { Text("할일을 삭제할까요?", fontSize = 16.sp) },
+            confirmButton = {
+                TextButton({
+                    picker = null
+                    viewModel.delete()
+                }) { Text("삭제", color = Bad) }
+            },
+            dismissButton = { TextButton({ picker = null }) { Text("취소", color = Muted) } },
+            containerColor = Surface,
+        )
+        null -> Unit
+    }
+}
+
+@Composable
+private fun SubtaskLine(viewModel: EditViewModel, subtask: Subtask, color: Color, autoFocus: Boolean, onFocused: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(autoFocus) {
+        if (autoFocus) {
+            focus.requestFocus()
+            onFocused()
+        }
+    }
+    fun change(new: Subtask) = viewModel.update { d ->
+        d.copy(subtasks = d.subtasks.map { if (it.id == new.id) new else it })
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Check(subtask.done, color, 13) { change(subtask.copy(done = !subtask.done)) }
+        Field(
+            subtask.title, { change(subtask.copy(title = it)) }, "세부할일",
+            Modifier.weight(1f).focusRequester(focus),
+            TextStyle(
+                color = if (subtask.done) Muted else Ink,
+                textDecoration = if (subtask.done) TextDecoration.LineThrough else null,
+                fontSize = 12.5.sp,
+            ),
+        )
+        CloseButton { viewModel.removeSubtask(subtask) }
+    }
+}
+
+// 상자 없는 한 줄: 왼쪽 이름, 오른쪽 값
+@Composable
+private fun Line9(
+    label: String,
+    divider: Boolean = true,
+    open: Boolean = false, // 펼쳐져 있으면 화살표가 아래로
+    onClick: (() -> Unit)? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 40.dp)
+            .then(if (divider) Modifier.underline(Line) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Muted, fontSize = 12.5.sp)
+        Row(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+        if (onClick != null) LineIcon(if (open) IconPath.DOWN else IconPath.RIGHT, Faint, size = 13.dp, modifier = Modifier.offset(x = 3.dp))
+    }
+}
+
+@Composable
+private fun Value(text: String, color: Color = Ink, onClick: (() -> Unit)? = null) {
+    Text(
+        text,
+        if (onClick != null) Modifier.clickable(onClick = onClick).padding(vertical = 6.dp) else Modifier,
+        color = color, fontSize = 13.sp,
+    )
+}
+
+@Composable
+private fun Choice(text: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        text,
+        Modifier
+            .padding(start = 6.dp)
+            .clickable(onClick = onClick)
+            .then(if (selected) Modifier.underline(Accent, 1.5.dp) else Modifier)
+            .padding(vertical = 5.dp),
+        color = if (selected) Accent else Muted,
+        fontSize = 12.5.sp,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+    )
+}
+
+@Composable
+private fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) {
+    Box(
+        Modifier
+            .size(width = 32.dp, height = 18.dp)
+            .background(if (on) Accent else Line, CircleShape)
+            .clickable { onChange(!on) },
+    ) {
+        Box(
+            Modifier
+                .offset(x = if (on) 16.dp else 2.dp, y = 2.dp)
+                .size(14.dp)
+                .background(Color.White, CircleShape)
+                .border(0.5.dp, Line, CircleShape),
+        )
+    }
+}
+
+@Composable
+private fun CloseButton(onClick: () -> Unit) {
+    Box(Modifier.size(28.dp).clickable(onClick = onClick), contentAlignment = Alignment.CenterEnd) {
+        LineIcon(IconPath.CLOSE, Faint, size = 13.dp)
+    }
+}
+
+@Composable
+private fun Field(
+    value: String,
+    onChange: (String) -> Unit,
+    hint: String,
+    modifier: Modifier,
+    style: TextStyle,
+    singleLine: Boolean = true,
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = modifier,
+        textStyle = style,
+        singleLine = singleLine,
+        cursorBrush = SolidColor(Accent),
+        decorationBox = { field ->
+            Box {
+                if (value.isEmpty()) Text(hint, color = Faint, fontSize = style.fontSize)
+                field()
+            }
+        },
+    )
+}
+
+private fun Modifier.underline(color: Color, width: Dp = 1.dp) = drawBehind {
+    drawRect(color, Offset(0f, size.height - width.toPx()), Size(size.width, width.toPx()))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeDialog(initial: Int, onClose: () -> Unit, onPick: (Int) -> Unit) {
+    val state = rememberTimePickerState(initialHour = (initial / 60) % 24, initialMinute = initial % 60, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            TextButton({
+                onPick(state.hour * 60 + state.minute)
+                onClose()
+            }) { Text("확인") }
+        },
+        dismissButton = { TextButton(onClose) { Text("취소", color = Muted) } },
+        text = { TimePicker(state) },
+        containerColor = Surface,
+    )
+}
+
+private fun dateText(date: LocalDate): String = "${date.monthValue}.${date.dayOfMonth} ${DayNames[date.dayOfWeek.value - 1]}요일"
+
+private fun clock(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)

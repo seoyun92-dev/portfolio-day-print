@@ -11,6 +11,11 @@ private val Colors = lightColorScheme(
     onBackground = Ink,
     surface = Surface,
     onSurface = Ink,
+    onSurfaceVariant = Muted,
+    // 날짜·시간 고르기 창 배경
+    surfaceContainer = Surface,
+    surfaceContainerHigh = Surface,
+    surfaceContainerHighest = Surface2,
 )
 
 @Composable

@@ -47,6 +47,12 @@ interface TimeBlockDao {
     @Query("SELECT * FROM time_blocks WHERE deleted = 0 AND kind = 'DONE' AND endMin IS NULL LIMIT 1")
     fun observeRunning(): Flow<TimeBlock?>
 
+    @Query("SELECT * FROM time_blocks WHERE deleted = 0 AND kind = 'PLAN' AND taskId = :taskId AND date = :date ORDER BY startMin LIMIT 1")
+    suspend fun findPlan(taskId: String, date: LocalDate): TimeBlock?
+
+    @Query("SELECT * FROM time_blocks WHERE deleted = 0 AND kind = 'PLAN' AND taskId = :taskId")
+    suspend fun plansOf(taskId: String): List<TimeBlock>
+
     @Upsert
     suspend fun save(block: TimeBlock)
 }

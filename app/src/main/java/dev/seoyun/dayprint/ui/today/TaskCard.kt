@@ -71,7 +71,7 @@ private val RibbonShape = GenericShape { size, _ ->
 }
 
 @Composable
-fun TaskCard(item: TaskItem, today: LocalDate, onToggle: () -> Unit, onToggleSubtask: (Subtask) -> Unit) {
+fun TaskCard(item: TaskItem, today: LocalDate, onToggle: () -> Unit, onToggleSubtask: (Subtask) -> Unit, onEdit: () -> Unit) {
     var expanded by rememberSaveable(item.task.id) { mutableStateOf(false) }
     val color = colorOf(item.category?.color)
     val fade = with(LocalDensity.current) { 70.dp.toPx() }
@@ -150,8 +150,9 @@ fun TaskCard(item: TaskItem, today: LocalDate, onToggle: () -> Unit, onToggleSub
                         LineIcon(if (expanded) IconPath.DOWN else IconPath.RIGHT, Muted, size = 14.dp)
                     }
                 }
-                // 수정 화면은 아직 없음
-                LineIcon(IconPath.PENCIL, Muted, size = 15.dp, modifier = Modifier.padding(start = 4.dp))
+                Box(Modifier.size(28.dp).clickable(onClick = onEdit), contentAlignment = Alignment.CenterEnd) {
+                    LineIcon(IconPath.PENCIL, Muted, size = 15.dp)
+                }
             }
 
             if (item.task.memo.isNotEmpty()) {
@@ -208,7 +209,7 @@ fun TaskCard(item: TaskItem, today: LocalDate, onToggle: () -> Unit, onToggleSub
 
 // 보이는 동그라미는 작게, 누르는 영역은 넓게
 @Composable
-private fun Check(done: Boolean, color: Color, size: Int, onClick: () -> Unit) {
+fun Check(done: Boolean, color: Color, size: Int, onClick: () -> Unit) {
     Box(Modifier.size((size + 10).dp).clickable(onClick = onClick), contentAlignment = Alignment.CenterStart) {
         Box(
             Modifier

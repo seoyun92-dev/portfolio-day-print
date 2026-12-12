@@ -25,6 +25,7 @@ object IconPath {
     const val MENU = "M3 6h18 M3 12h18 M3 18h18"
     const val CHECK = "M5 12.5l4.5 4.5L19 7"
     const val RIGHT = "M9 6l6 6-6 6"
+    const val CLOSE = "M6 6l12 12 M18 6L6 18"
     const val DOWN = "M6 9l6 6 6-6"
     const val TODAY = "M6.5 2h11a4.5 4.5 0 0 1 4.5 4.5v11a4.5 4.5 0 0 1-4.5 4.5h-11a4.5 4.5 0 0 1-4.5-4.5v-11a4.5 4.5 0 0 1 4.5-4.5z"
     const val CALENDAR = "M5.5 4.5h13a2.5 2.5 0 0 1 2.5 2.5v11.5a2.5 2.5 0 0 1-2.5 2.5h-13a2.5 2.5 0 0 1-2.5-2.5V7a2.5 2.5 0 0 1 2.5-2.5z M8 2.5v4 M16 2.5v4 M3 10h18"
