@@ -78,7 +78,14 @@ private val RibbonShape = GenericShape { size, _ ->
 }
 
 @Composable
-fun TaskCard(item: TaskItem, today: LocalDate, onToggle: () -> Unit, onToggleSubtask: (Subtask) -> Unit, onEdit: () -> Unit) {
+fun TaskCard(
+    item: TaskItem,
+    today: LocalDate,
+    onToggle: () -> Unit,
+    onToggleSubtask: (Subtask) -> Unit,
+    onEdit: () -> Unit,
+    showWhen: Boolean = true, // 언젠가 화면은 묶음 제목이 대신함
+) {
     var expanded by rememberSaveable(item.key) { mutableStateOf(false) }
     // 방금 펼친 카드는 세부할일이 보이게 목록을 밀어 올림
     var reveal by remember { mutableStateOf(false) }
@@ -149,7 +156,7 @@ fun TaskCard(item: TaskItem, today: LocalDate, onToggle: () -> Unit, onToggleSub
             }
         }
 
-        When(item, today, color, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 12.dp))
+        if (showWhen) When(item, today, color, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 12.dp))
 
         Column(
             Modifier.padding(start = 12.dp, end = 12.dp, top = 42.dp, bottom = 10.dp),

@@ -47,6 +47,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.data.Group
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
@@ -76,7 +77,13 @@ fun TodayScreen(
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Header(state)
-        Tabs(state, viewModel::selectTab, onSummary)
+        FilterTabs(state.tabs, state.selectedTab, viewModel::selectTab) {
+            Text(
+                "${state.percent}%",
+                Modifier.clickable(onClick = onSummary).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+            )
+        }
 
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
@@ -169,7 +176,7 @@ private fun Week(week: List<Pair<LocalDate, List<String>>>, today: LocalDate) {
 }
 
 @Composable
-private fun Tabs(state: TodayState, onSelect: (String?) -> Unit, onSummary: () -> Unit) {
+fun FilterTabs(tabs: List<Group>, selectedTab: String?, onSelect: (String?) -> Unit, trailing: @Composable () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -179,8 +186,8 @@ private fun Tabs(state: TodayState, onSelect: (String?) -> Unit, onSummary: () -
         horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        (listOf(null to "전체") + state.tabs.map { it.id to it.name }).forEach { (id, name) ->
-            val selected = state.selectedTab == id
+        (listOf(null to "전체") + tabs.map { it.id to it.name }).forEach { (id, name) ->
+            val selected = selectedTab == id
             Text(
                 name,
                 Modifier
@@ -195,17 +202,13 @@ private fun Tabs(state: TodayState, onSelect: (String?) -> Unit, onSummary: () -
             )
         }
         Spacer(Modifier.weight(1f))
-        Text(
-            "${state.percent}%",
-            Modifier.clickable(onClick = onSummary).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
-            color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
-        )
+        trailing()
     }
 }
 
 // 카드는 리본 자리 때문에 4dp 들어가 있어서, 제목은 그만큼 당겨 시작선에 맞춤
 @Composable
-private fun SectionTitle(title: String, count: Int) {
+fun SectionTitle(title: String, count: Int) {
     Row(Modifier.offset(x = (-4).dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, color = Muted, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
         Text(count.toString(), color = Muted, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace)
@@ -213,7 +216,7 @@ private fun SectionTitle(title: String, count: Int) {
 }
 
 @Composable
-private fun QuickAdd(onAdd: (String) -> Unit, onDetail: (String) -> Unit) {
+fun QuickAdd(onAdd: (String) -> Unit, onDetail: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val submit = {
         onAdd(text)

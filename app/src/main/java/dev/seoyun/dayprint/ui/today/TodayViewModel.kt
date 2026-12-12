@@ -63,6 +63,7 @@ data class TodayState(
     val open: List<TaskItem> = emptyList(),
     val finished: List<TaskItem> = emptyList(),
     val all: List<TaskItem> = emptyList(), // 필터와 상관없이 전부 (하루 요약)
+    val someday: List<TaskItem> = emptyList(), // 날짜 없는 할일 (언젠가 화면)
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -175,6 +176,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             open = items.filter { !it.done },
             finished = items.filter { it.done },
             all = items,
+            someday = single.filter { it.dateType == DateType.FOLLOW || it.dateType == DateType.KEEP }.map { item(it, null) },
         )
     }
 
@@ -245,6 +247,12 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         if (allDone != item.done) {
             db.taskDao().saveTask(item.task.copy(doneAt = if (allDone) now() else null, updatedAt = now()))
         }
+    }
+
+    // 언젠가 화면에서 바로 적은 것은 모아둔 할일
+    fun addSomeday(title: String) = viewModelScope.launch {
+        if (title.isBlank()) return@launch
+        db.taskDao().saveTask(Task(title = title.trim(), dateType = DateType.KEEP))
     }
 
     fun addTask(title: String) = viewModelScope.launch {

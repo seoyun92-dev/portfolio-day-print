@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.Occurrence
 import dev.seoyun.dayprint.ui.calendar.CalendarView
 import dev.seoyun.dayprint.ui.calendar.CalendarViewModel
@@ -28,6 +29,7 @@ import dev.seoyun.dayprint.ui.day.DayViewModel
 import dev.seoyun.dayprint.ui.day.SummarySheet
 import dev.seoyun.dayprint.ui.edit.EditSheet
 import dev.seoyun.dayprint.ui.edit.EditViewModel
+import dev.seoyun.dayprint.ui.someday.SomedayScreen
 import dev.seoyun.dayprint.ui.theme.DayprintTheme
 import dev.seoyun.dayprint.ui.today.TodayScreen
 import dev.seoyun.dayprint.ui.today.TodayViewModel
@@ -61,6 +63,16 @@ class MainActivity : ComponentActivity() {
                         onSummary = { summary = today.today },
                         bottomBar = bottomBar,
                     )
+                    MainTab.SOMEDAY -> {
+                        BackHandler { tab = MainTab.TODAY }
+                        SomedayScreen(
+                            todayViewModel,
+                            onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
+                            onAddDetail = { editViewModel.openNew(it, today.today, DateType.KEEP) },
+                            onSummary = { summary = today.today },
+                            bottomBar = bottomBar,
+                        )
+                    }
                     MainTab.CALENDAR -> {
                         BackHandler { tab = MainTab.TODAY }
                         // 다른 보기에서 옮겨 갈 때는 오늘·이번 달부터
