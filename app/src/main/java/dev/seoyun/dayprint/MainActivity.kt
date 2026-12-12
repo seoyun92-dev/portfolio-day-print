@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint
 
+import dev.seoyun.dayprint.ui.today.percentOfItems
+import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.DdaySheet
 import dev.seoyun.dayprint.ui.common.LocalHeaderActions
 import dev.seoyun.dayprint.ui.common.HeaderActions
@@ -48,6 +50,8 @@ import dev.seoyun.dayprint.ui.today.TodayViewModel
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
+private data class SummaryRequest(val date: LocalDate, val tab: String? = null, val items: List<TaskItem>? = null)
+
 class MainActivity : ComponentActivity() {
     private val todayViewModel: TodayViewModel by viewModels()
 
@@ -73,7 +77,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                var summary by remember { mutableStateOf<LocalDate?>(null) } // 하루 요약을 연 날
+                var summary by remember { mutableStateOf<SummaryRequest?>(null) } // 열어 둔 하루 요약
                 var ddayOpen by remember { mutableStateOf(false) }
                 var jump by remember { mutableStateOf(0) } // 머리말에서 날짜를 고를 때마다 일 보기를 새로 엶
                 val headerActions = remember {
@@ -105,7 +109,7 @@ class MainActivity : ComponentActivity() {
                                 todayViewModel,
                                 onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
                                 onAddDetail = { title, date -> editViewModel.openNew(title, today.today, date = date) },
-                                onSummary = { summary = it },
+                                onSummary = { date, items -> summary = SummaryRequest(date, today.selectedTab, items) },
                                 bottomBar = bottomBar,
                             )
                             MainTab.SOMEDAY -> {
@@ -114,16 +118,17 @@ class MainActivity : ComponentActivity() {
                                     todayViewModel,
                                     onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
                                     onAddDetail = { editViewModel.openNew(it, today.today, DateType.KEEP) },
-                                    onSummary = { summary = today.today },
+                                    onSummary = { summary = SummaryRequest(today.today, it, null) },
                                     bottomBar = bottomBar,
                                 )
                             }
                             MainTab.CALENDAR -> {
                                 BackHandler { tab = MainTab.TODAY }
+                                // 캘린더의 진행률은 오늘 탭에서 고른 그룹과 상관없이 전체
+                                val whole = today.copy(percent = percentOfItems(today.all))
                                 // 다른 보기에서 옮겨 갈 때는 오늘·이번 달부터
                                 val select = { view: CalendarView ->
                                     calendarViewModel.day = today.today
-                                    calendarViewModel.month = null
                                     calendarViewModel.view = view
                                 }
                                 val openDay = { date: LocalDate ->
@@ -133,10 +138,13 @@ class MainActivity : ComponentActivity() {
                                 when (calendarViewModel.view) {
                                     CalendarView.YEAR -> YearScreen(
                                         calendarViewModel,
-                                        header = today,
+                                        header = whole,
                                         onDay = openDay,
                                         onMonth = {
-                                            calendarViewModel.month = it
+                                            // 고른 달로. 날짜는 그대로 (없는 날이면 말일)
+                                            val day = calendarViewModel.day
+                                            calendarViewModel.day = day.withDayOfMonth(minOf(day.dayOfMonth, it.lengthOfMonth()))
+                                                .withMonth(it.monthValue).withYear(it.year)
                                             calendarViewModel.view = CalendarView.MONTH
                                         },
                                         onSelectView = select,
@@ -144,7 +152,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                     CalendarView.MONTH -> MonthScreen(
                                         calendarViewModel,
-                                        header = today,
+                                        header = whole,
                                         onOpen = { event, data ->
                                             var subtasks = data.subtasks.filter { it.taskId == event.task.id }
                                             // 반복 할일의 체크는 회차마다 따로
@@ -159,7 +167,7 @@ class MainActivity : ComponentActivity() {
                                     CalendarView.WEEK -> {
                                         val rows by dayViewModel.rows.collectAsState()
                                         WeekScreen(
-                                            calendarViewModel, rows, today, openDay, select,
+                                            calendarViewModel, rows, whole, openDay, select,
                                             onToggle = { todayViewModel.toggleTask(it) },
                                             onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
                                             bottomBar = bottomBar,
@@ -168,7 +176,7 @@ class MainActivity : ComponentActivity() {
                                     CalendarView.THREE -> {
                                         val rows by dayViewModel.rows.collectAsState()
                                         ThreeDayScreen(
-                                            calendarViewModel, rows, today, openDay, select,
+                                            calendarViewModel, rows, whole, openDay, select,
                                             onToggle = { todayViewModel.toggleTask(it) },
                                             onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
                                             bottomBar = bottomBar,
@@ -180,14 +188,11 @@ class MainActivity : ComponentActivity() {
                                             DayScreen(
                                                 dayViewModel,
                                                 data = data,
-                                                todayState = today,
+                                                todayState = whole,
                                                 initialDate = calendarViewModel.day,
                                                 onDateChange = { calendarViewModel.day = it },
-                                                onSelectView = {
-                                                    calendarViewModel.month = null
-                                                    calendarViewModel.view = it
-                                                },
-                                                onSummary = { summary = it },
+                                                onSelectView = select,
+                                                onSummary = { summary = SummaryRequest(it) },
                                                 onToggle = { todayViewModel.toggleTask(it) },
                                                 onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
                                                 bottomBar = bottomBar,
@@ -201,10 +206,10 @@ class MainActivity : ComponentActivity() {
                 }
                 BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
 
-                summary?.let { date ->
+                summary?.let { request ->
                     val data by calendarViewModel.data.collectAsState()
                     val rows by dayViewModel.rows.collectAsState()
-                    SummarySheet(data, rows, today, date) { summary = null }
+                    SummarySheet(data, rows, today, request.date, request.tab, request.items) { summary = null }
                 }
                 if (ddayOpen) {
                     DdaySheet(

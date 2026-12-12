@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.day
 
+import dev.seoyun.dayprint.ui.calendar.PeriodRow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -172,12 +173,22 @@ fun DayScreen(
         week = (0L..6L).map { monday.plusDays(it) to data.doneColors(monday.plusDays(it), emptySet()) },
     )
 
+    val go: (LocalDate) -> Unit = { picked ->
+        scope.launch { pager.scrollToPage(TODAY_PAGE + ChronoUnit.DAYS.between(today, picked).toInt()) }
+    }
+
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
-        Header(header, onDateClick = { jumping = true }, realToday = today)
+        Header(header, onDateClick = { jumping = true }, realToday = today, onDay = go)
         ViewTabs(CalendarView.DAY, percent, onSelectView) { onSummary(date) }
+        PeriodRow(
+            "${date.monthValue}월 ${date.dayOfMonth}일",
+            if (date != today) "오늘" else null,
+            onLabel = { jumping = true },
+            onReset = { go(today) },
+        )
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            HorizontalPager(pager, Modifier.fillMaxSize().padding(top = 10.dp)) { page ->
+            HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
                 val pageDate = today.plusDays((page - TODAY_PAGE).toLong())
                 Timetable(viewModel, data, rows, pageDate, today) { opened = it }
             }
@@ -529,7 +540,7 @@ private fun androidx.compose.foundation.layout.BoxScope.Palette(viewModel: DayVi
         Modifier
             .align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
             .fillMaxHeight()
-            .padding(top = 10.dp, bottom = 6.dp)
+            .padding(bottom = 6.dp)
             .width(108.dp)
             .shadow(10.dp, shape)
             .background(Surface, shape)

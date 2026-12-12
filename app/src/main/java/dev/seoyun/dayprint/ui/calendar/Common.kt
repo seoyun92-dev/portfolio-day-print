@@ -1,5 +1,9 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.ui.today.Header
+import androidx.compose.runtime.remember
+import java.time.temporal.TemporalAdjusters
+import java.time.DayOfWeek
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -112,4 +116,20 @@ fun OpenedSheet(
         data, todayState, opened.date, opened.target, of(BlockKind.PLAN), of(BlockKind.DONE),
         onToggle, onToggleSubtask, onClose,
     )
+}
+
+// 머리말은 보고 있는 날 기준. 요일·큰 날짜를 눌러도 지금 보기에 머묾
+@Composable
+fun CalendarHeader(
+    header: TodayState,
+    data: CalendarData,
+    day: LocalDate,
+    onPick: (LocalDate) -> Unit,
+    action: @Composable () -> Unit,
+) {
+    val monday = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val week = remember(data, monday) {
+        (0L..6L).map { monday.plusDays(it) to data.doneColors(monday.plusDays(it), emptySet()) }
+    }
+    Header(header.copy(today = day, week = week), realToday = header.today, onDay = onPick, action = action)
 }

@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import androidx.compose.runtime.LaunchedEffect
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -93,11 +94,23 @@ fun WeekScreen(
 ) {
     val data by viewModel.data.collectAsState()
     val today = header.today
-    val pager = rememberPagerState(initialPage = THIS_PAGE) { PAGES }
+    val pager = rememberPagerState(
+        initialPage = THIS_PAGE + ChronoUnit.WEEKS.between(sundayOf(today), sundayOf(viewModel.day)).toInt(),
+    ) { PAGES }
     val scope = rememberCoroutineScope()
     val thisWeek = sundayOf(today)
     val shown = thisWeek.plusWeeks((pager.currentPage - THIS_PAGE).toLong())
     var jumping by remember { mutableStateOf(false) }
+    // 주를 넘기면 고른 날도 같은 요일로 따라감
+    LaunchedEffect(pager.currentPage) {
+        val diff = ChronoUnit.WEEKS.between(sundayOf(viewModel.day), shown)
+        if (diff != 0L) viewModel.day = viewModel.day.plusWeeks(diff)
+    }
+    val go: (LocalDate) -> Unit = { date ->
+        viewModel.day = date
+        val weeks = ChronoUnit.WEEKS.between(thisWeek, sundayOf(date)).toInt()
+        scope.launch { pager.scrollToPage((THIS_PAGE + weeks).coerceIn(0, PAGES - 1)) }
+    }
     var filtering by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf<Opened?>(null) } // 시트를 연 블록
     val hidden = viewModel.hidden(CalendarView.WEEK)
@@ -107,14 +120,14 @@ fun WeekScreen(
     val scroll = rememberScrollState(with(LocalDensity.current) { (HourHeight * startHour).roundToPx() })
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
-        Header(header, onDateClick = { jumping = true }, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
+        CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
         ViewTabs(CalendarView.WEEK, header.percent, onSelectView)
         val last = shown.plusDays(6)
         PeriodRow(
             "${shown.monthValue}월 ${shown.dayOfMonth}일 – ${last.monthValue}월 ${last.dayOfMonth}일",
-            if (shown != thisWeek) "이번 주" else null,
+            if (shown != thisWeek || viewModel.day != today) "이번 주" else null,
             onLabel = { jumping = true },
-            onReset = { scope.launch { pager.animateScrollToPage(THIS_PAGE) } },
+            onReset = { go(today) },
         )
 
         HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->
@@ -204,10 +217,7 @@ fun WeekScreen(
     }
 
     if (jumping) {
-        CalendarDialog(false, shown, shown, { jumping = false }) { date, _ ->
-            val weeks = ChronoUnit.WEEKS.between(thisWeek, sundayOf(date)).toInt()
-            scope.launch { pager.scrollToPage((THIS_PAGE + weeks).coerceIn(0, PAGES - 1)) }
-        }
+        CalendarDialog(false, shown, shown, { jumping = false }) { date, _ -> go(date) }
     }
 }
 

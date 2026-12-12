@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import androidx.compose.runtime.LaunchedEffect
 import dev.seoyun.dayprint.ui.theme.Bad
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
@@ -84,10 +85,17 @@ fun ThreeDayScreen(
 ) {
     val data by viewModel.data.collectAsState()
     val today = header.today
-    val pager = rememberPagerState(initialPage = TODAY_PAGE) { PAGES }
+    val pager = rememberPagerState(
+        initialPage = TODAY_PAGE + ChronoUnit.DAYS.between(today, viewModel.day).toInt(),
+    ) { PAGES }
     val scope = rememberCoroutineScope()
     val center = today.plusDays((pager.currentPage - TODAY_PAGE).toLong())
     var jumping by remember { mutableStateOf(false) }
+    LaunchedEffect(pager.currentPage) { viewModel.day = center } // 가운데 날이 고른 날
+    val go: (LocalDate) -> Unit = { date ->
+        val days = ChronoUnit.DAYS.between(today, date).toInt()
+        scope.launch { pager.scrollToPage((TODAY_PAGE + days).coerceIn(0, PAGES - 1)) }
+    }
     var filtering by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf<Opened?>(null) } // 시트를 연 블록
     val hidden = viewModel.hidden(CalendarView.THREE)
@@ -96,7 +104,7 @@ fun ThreeDayScreen(
     val scroll = rememberScrollState(with(LocalDensity.current) { (HourHeight * startHour).roundToPx() })
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
-        Header(header, onDateClick = { jumping = true }, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
+        CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
         ViewTabs(CalendarView.THREE, header.percent, onSelectView)
         val first = center.minusDays(1)
         val last = center.plusDays(1)
@@ -104,7 +112,7 @@ fun ThreeDayScreen(
             "${first.monthValue}월 ${first.dayOfMonth}일 – ${last.monthValue}월 ${last.dayOfMonth}일",
             if (center != today) "오늘" else null,
             onLabel = { jumping = true },
-            onReset = { scope.launch { pager.animateScrollToPage(TODAY_PAGE) } },
+            onReset = { go(today) },
         )
 
         HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->
@@ -200,10 +208,7 @@ fun ThreeDayScreen(
     }
 
     if (jumping) {
-        CalendarDialog(false, center, center, { jumping = false }) { date, _ ->
-            val days = ChronoUnit.DAYS.between(today, date).toInt()
-            scope.launch { pager.scrollToPage((TODAY_PAGE + days).coerceIn(0, PAGES - 1)) }
-        }
+        CalendarDialog(false, center, center, { jumping = false }) { date, _ -> go(date) }
     }
 }
 

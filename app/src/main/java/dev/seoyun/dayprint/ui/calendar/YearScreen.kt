@@ -69,23 +69,33 @@ fun YearScreen(
 ) {
     val data by viewModel.data.collectAsState()
     val today = header.today
-    val pager = rememberPagerState(initialPage = THIS_PAGE) { PAGES }
+    val pager = rememberPagerState(
+        initialPage = (THIS_PAGE + viewModel.day.year - today.year).coerceIn(0, PAGES - 1),
+    ) { PAGES }
     val scope = rememberCoroutineScope()
     val year = today.year + pager.currentPage - THIS_PAGE
     var jumping by remember { mutableStateOf(false) }
+    // 해를 넘기면 고른 날도 같은 날짜로 따라감
+    LaunchedEffect(pager.currentPage) {
+        if (viewModel.day.year != year) viewModel.day = viewModel.day.withYear(year)
+    }
+    val go: (LocalDate) -> Unit = { date ->
+        viewModel.day = date
+        scope.launch { pager.scrollToPage((THIS_PAGE + date.year - today.year).coerceIn(0, PAGES - 1)) }
+    }
     var filtering by remember { mutableStateOf(false) }
     val hidden = viewModel.hidden(CalendarView.YEAR)
     val colors = remember(data, hidden) { data.doneColorMap(hidden) }
     var picked by remember { mutableStateOf<Int?>(null) } // 고른 해는 1월부터 보이게
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
-        Header(header, onDateClick = { jumping = true }, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
+        CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
         ViewTabs(CalendarView.YEAR, header.percent, onSelectView)
         PeriodRow(
             "${year}년",
-            if (year != today.year) "올해" else null,
+            if (year != today.year || viewModel.day != today) "올해" else null,
             onLabel = { jumping = true },
-            onReset = { scope.launch { pager.animateScrollToPage(THIS_PAGE) } },
+            onReset = { go(today) },
         )
 
         HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->

@@ -9,7 +9,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.seoyun.dayprint.data.AppDatabase
 import java.time.LocalDate
-import java.time.YearMonth
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -28,8 +27,14 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
     // 지금 보기와 보고 있는 날
     var view by mutableStateOf(CalendarView.MONTH)
-    var day by mutableStateOf<LocalDate>(LocalDate.now())
-    var month by mutableStateOf<YearMonth?>(null) // 년 보기에서 고른 달 (없으면 이번 달)
+
+    // 캘린더에서 보고 있는 날. 고른 적이 없으면 언제나 오늘
+    private var chosen by mutableStateOf<LocalDate?>(null)
+    var day: LocalDate
+        get() = chosen ?: LocalDate.now()
+        set(value) {
+            chosen = value.takeIf { it != LocalDate.now() }
+        }
 
     fun hide(view: CalendarView, categoryIds: Set<String>) {
         filters = filters + (view to categoryIds)

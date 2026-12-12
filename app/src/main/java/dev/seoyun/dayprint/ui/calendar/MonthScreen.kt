@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import androidx.compose.runtime.LaunchedEffect
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -85,22 +86,32 @@ fun MonthScreen(
     val today = header.today
     val scope = rememberCoroutineScope()
     val thisMonth = YearMonth.from(today)
-    val initial = START_PAGE + ChronoUnit.MONTHS.between(thisMonth, viewModel.month ?: thisMonth).toInt()
+    val initial = START_PAGE + ChronoUnit.MONTHS.between(thisMonth, YearMonth.from(viewModel.day)).toInt()
     val pager = rememberPagerState(initialPage = initial) { PAGES }
     val shown = thisMonth.plusMonths((pager.currentPage - START_PAGE).toLong())
     var jumping by remember { mutableStateOf(false) }
+    // 달을 넘기면 고른 날도 같은 날짜로 따라감
+    LaunchedEffect(pager.currentPage) {
+        val diff = ChronoUnit.MONTHS.between(YearMonth.from(viewModel.day), shown)
+        if (diff != 0L) viewModel.day = viewModel.day.plusMonths(diff)
+    }
+    val go: (LocalDate) -> Unit = { date ->
+        viewModel.day = date
+        val months = ChronoUnit.MONTHS.between(thisMonth, YearMonth.from(date)).toInt()
+        scope.launch { pager.scrollToPage(START_PAGE + months) }
+    }
     var filtering by remember { mutableStateOf(false) }
     val hidden = viewModel.hidden(CalendarView.MONTH)
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
-        Header(header, onDateClick = { jumping = true }, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
+        CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
         ViewTabs(CalendarView.MONTH, header.percent, onSelectView)
 
         PeriodRow(
             "${shown.year}년 ${shown.monthValue}월",
-            if (shown != thisMonth) "이번 달" else null,
+            if (shown != thisMonth || viewModel.day != today) "이번 달" else null,
             onLabel = { jumping = true },
-            onReset = { scope.launch { pager.animateScrollToPage(START_PAGE) } },
+            onReset = { go(today) },
         )
 
         HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->
@@ -115,10 +126,7 @@ fun MonthScreen(
 
     if (jumping) {
         val first = shown.atDay(1)
-        CalendarDialog(false, first, first, { jumping = false }) { date, _ ->
-            val months = ChronoUnit.MONTHS.between(thisMonth, YearMonth.from(date)).toInt()
-            scope.launch { pager.scrollToPage(START_PAGE + months) }
-        }
+        CalendarDialog(false, first, first, { jumping = false }) { date, _ -> go(date) }
     }
 }
 
