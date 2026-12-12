@@ -1,0 +1,52 @@
+package dev.seoyun.dayprint.data
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+
+// Upsert: 없으면 추가, 있으면 수정
+
+@Dao
+interface CategoryDao {
+    @Query("SELECT * FROM `groups` WHERE deleted = 0 ORDER BY position")
+    fun observeGroups(): Flow<List<Group>>
+
+    @Query("SELECT * FROM categories WHERE deleted = 0 ORDER BY position")
+    fun observeCategories(): Flow<List<Category>>
+
+    @Upsert
+    suspend fun saveGroup(group: Group)
+
+    @Upsert
+    suspend fun saveCategory(category: Category)
+}
+
+@Dao
+interface TaskDao {
+    @Query("SELECT * FROM tasks WHERE deleted = 0")
+    fun observeTasks(): Flow<List<Task>>
+
+    @Query("SELECT * FROM subtasks WHERE deleted = 0 ORDER BY position")
+    fun observeSubtasks(): Flow<List<Subtask>>
+
+    @Upsert
+    suspend fun saveTask(task: Task)
+
+    @Upsert
+    suspend fun saveSubtask(subtask: Subtask)
+}
+
+@Dao
+interface TimeBlockDao {
+    @Query("SELECT * FROM time_blocks WHERE deleted = 0 AND date BETWEEN :from AND :to ORDER BY date, startMin")
+    fun observeBetween(from: LocalDate, to: LocalDate): Flow<List<TimeBlock>>
+
+    // 실행 중인 블록은 한 번에 하나
+    @Query("SELECT * FROM time_blocks WHERE deleted = 0 AND kind = 'DONE' AND endMin IS NULL LIMIT 1")
+    fun observeRunning(): Flow<TimeBlock?>
+
+    @Upsert
+    suspend fun save(block: TimeBlock)
+}
