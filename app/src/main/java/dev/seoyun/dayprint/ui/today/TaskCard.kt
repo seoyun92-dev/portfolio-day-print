@@ -85,6 +85,7 @@ fun TaskCard(
     onToggleSubtask: (Subtask) -> Unit,
     onEdit: () -> Unit,
     showWhen: Boolean = true, // 언젠가 화면은 묶음 제목이 대신함
+    dateLabel: String? = null, // 오늘이 아닌 날의 카드 (카테고리 모아보기)
 ) {
     var expanded by rememberSaveable(item.key) { mutableStateOf(false) }
     // 방금 펼친 카드는 세부할일이 보이게 목록을 밀어 올림
@@ -156,7 +157,7 @@ fun TaskCard(
             }
         }
 
-        if (showWhen) When(item, today, color, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 12.dp))
+        if (showWhen) When(item, today, color, dateLabel, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 12.dp))
 
         Column(
             Modifier.padding(start = 12.dp, end = 12.dp, top = 52.dp, bottom = 10.dp),
@@ -254,7 +255,7 @@ fun Check(done: Boolean, color: Color, size: Int, onClick: () -> Unit) {
 
 // 카드 오른쪽 위: 시간 / 기간 / 따라오는 중
 @Composable
-private fun When(item: TaskItem, today: LocalDate, color: Color, modifier: Modifier) {
+private fun When(item: TaskItem, today: LocalDate, color: Color, dateLabel: String?, modifier: Modifier) {
     val task = item.task
     val plan = item.plan
     var strong = "오늘"
@@ -279,6 +280,11 @@ private fun When(item: TaskItem, today: LocalDate, color: Color, modifier: Modif
             strong = "${task.startDate.monthValue}.${task.startDate.dayOfMonth} – ${task.endDate.monthValue}.${task.endDate.dayOfMonth}"
             light = ""
         }
+    }
+    if (dateLabel != null) {
+        strong = dateLabel
+        light = plan?.let { p -> clock(p.startMin) + (p.endMin?.let { " – ${clock(it)}" } ?: "") }
+            ?: if (task.allDay) "하루종일" else ""
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(strong, color = Ink, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)

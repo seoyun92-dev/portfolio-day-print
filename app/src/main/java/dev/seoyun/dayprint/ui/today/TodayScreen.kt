@@ -337,8 +337,9 @@ private fun TabLabel(name: String, selected: Boolean, fontSize: TextUnit, onClic
 @Composable
 fun SectionTitle(title: String, count: Int) {
     Row(Modifier.offset(x = (-4).dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, color = Muted, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-        Text(count.toString(), color = Muted, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace)
+        // 한글과 숫자의 높이가 맞게: 같은 글꼴, 아랫선 맞춤
+        Text(title, Modifier.alignByBaseline(), color = Muted, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+        Text(count.toString(), Modifier.alignByBaseline(), color = Muted, fontSize = 12.5.sp)
     }
 }
 

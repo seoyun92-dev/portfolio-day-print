@@ -413,7 +413,7 @@ private const val DAY_MINUTES = 24 * 60
 
 // 하루가 넘으면 년·개월·일까지 (1일=24시간, 1개월=30일, 1년=365일)
 // wrap: 좁은 칸에서는 날짜 부분과 시간 부분을 두 줄로
-private fun duration(minutes: Int, wrap: Boolean = false): String {
+internal fun duration(minutes: Int, wrap: Boolean = false): String {
     val time = span(minutes % DAY_MINUTES)
     val total = minutes / DAY_MINUTES
     if (total == 0) return time

@@ -50,7 +50,7 @@ import dev.seoyun.dayprint.ui.today.colorOf
 // ☰ 서랍: 그룹 › (2차 그룹) › 카테고리. 연필을 누르면 편집 모드.
 // 편집 모드에서는 항목을 눌러 고른 뒤 위쪽 ▲▼로 순서를 바꿈
 @Composable
-fun GroupDrawer(viewModel: GroupViewModel) {
+fun GroupDrawer(viewModel: GroupViewModel, onCategory: (Category) -> Unit) {
     val data by viewModel.data.collectAsState()
     var editing by rememberSaveable { mutableStateOf(false) }
     var flipped by rememberSaveable { mutableStateOf(listOf<String>()) } // 기본값과 반대로 바꾼 그룹 (1차는 펼침, 2차는 접힘이 기본)
@@ -98,7 +98,7 @@ fun GroupDrawer(viewModel: GroupViewModel) {
                         onClick = if (editing) {
                             { selected = if (selected == category.id) null else category.id }
                         } else {
-                            null
+                            { onCategory(category) }
                         },
                     ) {
                         if (editing) {

@@ -41,6 +41,7 @@ import dev.seoyun.dayprint.ui.common.LocalOpenMenu
 import dev.seoyun.dayprint.ui.day.DayScreen
 import dev.seoyun.dayprint.ui.day.DayViewModel
 import dev.seoyun.dayprint.ui.day.SummarySheet
+import dev.seoyun.dayprint.ui.drawer.CategoryScreen
 import dev.seoyun.dayprint.ui.drawer.GroupDrawer
 import dev.seoyun.dayprint.ui.drawer.GroupViewModel
 import dev.seoyun.dayprint.ui.edit.EditSheet
@@ -71,11 +72,13 @@ class MainActivity : ComponentActivity() {
             DayprintTheme {
                 var tab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
                 val today by todayViewModel.state.collectAsState()
+                var categoryId by rememberSaveable { mutableStateOf<String?>(null) } // 열어 둔 카테고리 모아보기
                 val bottomBar = @androidx.compose.runtime.Composable {
                     BottomBar(todayViewModel.day ?: today.today, tab) {
                         // 오늘 탭에서 한 번 더 누르면 오늘로
                         if (it == MainTab.TODAY && tab == MainTab.TODAY) todayViewModel.day = null
                         tab = it
+                        categoryId = null
                     }
                 }
 
@@ -103,11 +106,33 @@ class MainActivity : ComponentActivity() {
                     LocalHeaderActions provides headerActions,
                 ) {
                     ModalNavigationDrawer(
-                        drawerContent = { GroupDrawer(groupViewModel) },
+                        drawerContent = {
+                            GroupDrawer(groupViewModel) {
+                                categoryId = it.id
+                                scope.launch { drawer.close() }
+                            }
+                        },
                         drawerState = drawer,
                         gesturesEnabled = drawer.isOpen,
                     ) {
-                        when (tab) {
+                        // 지워진 카테고리면 원래 화면으로
+                        val opened = categoryId?.let { id ->
+                            val data by calendarViewModel.data.collectAsState()
+                            data.categories.firstOrNull { it.id == id }
+                        }
+                        if (opened != null) {
+                            BackHandler { categoryId = null }
+                            val data by calendarViewModel.data.collectAsState()
+                            val rows by dayViewModel.rows.collectAsState()
+                            CategoryScreen(
+                                opened, data, rows, today,
+                                onBack = { categoryId = null },
+                                onToggle = { todayViewModel.toggleTask(it) },
+                                onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
+                                onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
+                                bottomBar = bottomBar,
+                            )
+                        } else when (tab) {
                             MainTab.TODAY -> TodayScreen(
                                 todayViewModel,
                                 onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
