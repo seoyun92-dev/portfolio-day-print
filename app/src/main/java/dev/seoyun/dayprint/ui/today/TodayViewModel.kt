@@ -99,7 +99,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TodayState())
 
     init {
-        viewModelScope.launch { db.seedSampleIfEmpty(LocalDate.now()) }
+        viewModelScope.launch { db.seedSampleIfEmpty() }
     }
 
     private fun build(
