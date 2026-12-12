@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
             DayprintTheme {
                 TodayScreen(
                     todayViewModel,
-                    onEdit = { editViewModel.openEdit(it.task, it.subtasks, todayViewModel.state.value.today) },
+                    onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, todayViewModel.state.value.today) },
                     onAddDetail = { editViewModel.openNew(it, todayViewModel.state.value.today) },
                 )
                 EditSheet(editViewModel)

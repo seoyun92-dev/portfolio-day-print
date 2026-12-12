@@ -78,12 +78,12 @@ fun TodayScreen(viewModel: TodayViewModel, onEdit: (TaskItem) -> Unit, onAddDeta
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item { SectionTitle("진행 중", state.open.size) }
-            items(state.open, key = { it.task.id }) { item ->
+            items(state.open, key = { it.key }) { item ->
                 TaskCard(item, state.today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) })
             }
             if (state.finished.isNotEmpty()) {
                 item { SectionTitle("완료", state.finished.size) }
-                items(state.finished, key = { it.task.id }) { item ->
+                items(state.finished, key = { it.key }) { item ->
                     TaskCard(item, state.today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) })
                 }
             }

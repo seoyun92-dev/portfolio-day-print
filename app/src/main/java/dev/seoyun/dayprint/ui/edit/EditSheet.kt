@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -54,7 +55,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.DateType
+import dev.seoyun.dayprint.data.LAST_DAY_BIT
+import dev.seoyun.dayprint.data.RepeatUnit
 import dev.seoyun.dayprint.data.Subtask
+import dev.seoyun.dayprint.data.monthDayBit
+import dev.seoyun.dayprint.data.toLunar
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
@@ -65,12 +70,14 @@ import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.theme.Surface
+import dev.seoyun.dayprint.ui.theme.Surface2
 import dev.seoyun.dayprint.ui.today.Check
 import dev.seoyun.dayprint.ui.today.DayNames
 import dev.seoyun.dayprint.ui.today.colorOf
+import dev.seoyun.dayprint.ui.today.repeatName
 import java.time.LocalDate
 
-private enum class Picker { DATE, RANGE, START_TIME, END_TIME, DELETE }
+private enum class Picker { DATE, RANGE, UNTIL, MOVE, START_TIME, END_TIME, DELETE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -157,7 +164,14 @@ fun EditSheet(viewModel: EditViewModel) {
                     }
                 }
                 when (draft.dateType) {
-                    DateType.DAY -> Line9("", onClick = { picker = Picker.DATE }) { Value(dateText(draft.date)) }
+                    DateType.DAY -> Line9(
+                        when {
+                            !draft.repeating -> ""
+                            draft.repeatUnit == RepeatUnit.YEARLY -> "기준일"
+                            else -> "시작일"
+                        }, onClick = { picker = Picker.DATE }) {
+                        Value(dateText(draft.date))
+                    }
                     DateType.RANGE -> Line9("", onClick = { picker = Picker.RANGE }) {
                         Value("${dateText(draft.date)} – ${dateText(draft.endDate)}")
                     }
@@ -166,6 +180,8 @@ fun EditSheet(viewModel: EditViewModel) {
                         Choice("모아둔 할일", draft.dateType == DateType.KEEP) { viewModel.update { it.copy(dateType = DateType.KEEP) } }
                     }
                 }
+
+                if (draft.dateType == DateType.DAY) RepeatLines(viewModel, draft) { picker = it }
 
                 if (!draft.someday) {
                     Line9("하루종일") { Toggle(draft.allDay) { on -> viewModel.update { it.copy(allDay = on) } } }
@@ -235,6 +251,15 @@ fun EditSheet(viewModel: EditViewModel) {
             viewModel.update { it.copy(date = start, endDate = end) }
         }
         // 시작을 고르면 끝은 1시간 뒤로
+        Picker.UNTIL -> CalendarDialog(false, draft.repeatUntil ?: draft.date, draft.repeatUntil ?: draft.date, { picker = null }) { date, _ ->
+            viewModel.update { it.copy(repeatUntil = maxOf(date, it.date)) }
+        }
+        Picker.MOVE -> {
+            val current = draft.occurrenceDate ?: draft.date
+            CalendarDialog(false, current, current, { picker = null }) { date, _ ->
+                viewModel.update { it.copy(occurrenceDate = date) }
+            }
+        }
         Picker.START_TIME -> TimeDialog(draft.startMin ?: 9 * 60, { picker = null }) { start ->
             viewModel.update {
                 val end = it.endMin?.takeIf { end -> end > start } ?: minOf(start + 60, 24 * 60)
@@ -245,19 +270,124 @@ fun EditSheet(viewModel: EditViewModel) {
         Picker.END_TIME -> TimeDialog(draft.endMin ?: draft.startMin ?: 10 * 60, { picker = null }) { end ->
             viewModel.update { it.copy(endMin = maxOf(end, (it.startMin ?: 0) + 10)) }
         }
-        Picker.DELETE -> AlertDialog(
-            onDismissRequest = { picker = null },
-            title = { Text("할일을 삭제할까요?", fontSize = 16.sp) },
-            confirmButton = {
-                TextButton({
-                    picker = null
-                    viewModel.delete()
-                }) { Text("삭제", color = Bad) }
-            },
-            dismissButton = { TextButton({ picker = null }) { Text("취소", color = Muted) } },
-            containerColor = Surface,
-        )
+        Picker.DELETE -> {
+            val repeating = draft.occurrence != null
+            AlertDialog(
+                onDismissRequest = { picker = null },
+                title = { Text(if (repeating) "반복 할일 삭제" else "할일을 삭제할까요?", fontSize = 16.sp) },
+                confirmButton = {
+                    Row {
+                        if (repeating) {
+                            TextButton({
+                                picker = null
+                                viewModel.skip()
+                            }) { Text("이번만", color = Accent) }
+                        }
+                        TextButton({
+                            picker = null
+                            viewModel.delete()
+                        }) { Text(if (repeating) "전체" else "삭제", color = Bad) }
+                    }
+                },
+                dismissButton = { TextButton({ picker = null }) { Text("취소", color = Muted) } },
+                containerColor = Surface,
+            )
+        }
         null -> Unit
+    }
+}
+
+// 반복 (하루 할일에서만)
+@Composable
+private fun RepeatLines(viewModel: EditViewModel, draft: TaskDraft, open: (Picker) -> Unit) {
+    Line9("반복") {
+        RepeatUnit.entries.forEach { unit ->
+            Choice(repeatName(unit, false), draft.repeatUnit == unit) { viewModel.setRepeat(unit) }
+        }
+    }
+    if (draft.repeatUnit == RepeatUnit.NONE) return
+
+    if (draft.repeatUnit == RepeatUnit.WEEKLY) {
+        Row(Modifier.fillMaxWidth().underline(Line).padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            DayNames.forEachIndexed { i, name ->
+                val bit = 1 shl i
+                val on = draft.repeatDays and bit != 0
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .background(if (on) Accent else Color.Transparent, CircleShape)
+                        // 요일은 최소 하나는 남김
+                        .clickable { viewModel.update { if (it.repeatDays == bit) it else it.copy(repeatDays = it.repeatDays xor bit) } },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(name, color = if (on) Color.White else Muted, fontSize = 12.5.sp)
+                }
+            }
+        }
+    }
+    if (draft.repeatUnit == RepeatUnit.MONTHLY) MonthDays(viewModel, draft.repeatDays)
+    if (draft.repeatUnit == RepeatUnit.YEARLY) {
+        Line9("음력") {
+            if (draft.lunar) {
+                val lunar = draft.date.toLunar()
+                Value("음력 ${if (lunar.leap) "윤" else ""}${lunar.month}월 ${lunar.day}일", Muted)
+            }
+            Toggle(draft.lunar) { on -> viewModel.update { it.copy(lunar = on) } }
+        }
+    }
+    Line9("끝나는 날", onClick = { open(Picker.UNTIL) }) {
+        val until = draft.repeatUntil
+        if (until == null) {
+            Value("계속", Faint)
+        } else {
+            Value(dateText(until))
+            CloseButton { viewModel.update { it.copy(repeatUntil = null) } }
+        }
+    }
+    draft.occurrenceDate?.let { date ->
+        Line9("이번 회차 날짜", onClick = { open(Picker.MOVE) }) { Value(dateText(date), Accent) }
+    }
+}
+
+// 매월: 날짜를 여러 개 고를 수 있음. 최소 하나는 남김
+@Composable
+private fun MonthDays(viewModel: EditViewModel, days: Int) {
+    fun toggle(bit: Int) = viewModel.update {
+        if (it.repeatDays == bit) it else it.copy(repeatDays = it.repeatDays xor bit)
+    }
+    Column(Modifier.fillMaxWidth().underline(Line).padding(vertical = 6.dp)) {
+        (1..31).chunked(7).forEach { week ->
+            Row(Modifier.fillMaxWidth()) {
+                week.forEach { day ->
+                    val on = days and monthDayBit(day) != 0
+                    Box(Modifier.weight(1f).height(36.dp).clickable { toggle(monthDayBit(day)) }, contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.size(32.dp).background(if (on) Accent else Color.Transparent, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(day.toString(), color = if (on) Color.White else Ink, fontSize = 12.5.sp)
+                        }
+                    }
+                }
+                // 마지막 줄(29~31) 빈 자리에 '마지막 날' 버튼
+                if (week.size < 7) {
+                    val on = days and LAST_DAY_BIT != 0
+                    Box(
+                        Modifier.weight((7 - week.size).toFloat()).height(36.dp),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        Text(
+                            "마지막 날",
+                            Modifier
+                                .background(if (on) Accent else Surface2, CircleShape)
+                                .clickable { toggle(LAST_DAY_BIT) }
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                            color = if (on) Color.White else Muted, fontSize = 12.5.sp,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -412,6 +542,10 @@ private fun TimeDialog(initial: Int, onClose: () -> Unit, onPick: (Int) -> Unit)
     )
 }
 
-private fun dateText(date: LocalDate): String = "${date.monthValue}.${date.dayOfMonth} ${DayNames[date.dayOfWeek.value - 1]}요일"
+// 올해가 아니면 연도도 보여 줌
+private fun dateText(date: LocalDate): String {
+    val year = if (date.year == LocalDate.now().year) "" else "${date.year}."
+    return "$year${date.monthValue}.${date.dayOfMonth} ${DayNames[date.dayOfWeek.value - 1]}요일"
+}
 
 private fun clock(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)

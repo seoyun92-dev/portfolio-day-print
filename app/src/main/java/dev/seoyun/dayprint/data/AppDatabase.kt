@@ -1,20 +1,24 @@
 package dev.seoyun.dayprint.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
 @Database(
-    entities = [Group::class, Category::class, Task::class, Subtask::class, TimeBlock::class],
-    version = 1,
+    entities = [Group::class, Category::class, Task::class, Subtask::class, TimeBlock::class, Occurrence::class],
+    version = 2,
+    // 2: 반복 (tasks 에 열 추가, occurrences 테이블)
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun taskDao(): TaskDao
     abstract fun timeBlockDao(): TimeBlockDao
+    abstract fun occurrenceDao(): OccurrenceDao
 
     companion object {
         @Volatile

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.DateType
+import dev.seoyun.dayprint.data.RepeatUnit
 import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
@@ -72,7 +73,7 @@ private val RibbonShape = GenericShape { size, _ ->
 
 @Composable
 fun TaskCard(item: TaskItem, today: LocalDate, onToggle: () -> Unit, onToggleSubtask: (Subtask) -> Unit, onEdit: () -> Unit) {
-    var expanded by rememberSaveable(item.task.id) { mutableStateOf(false) }
+    var expanded by rememberSaveable(item.key) { mutableStateOf(false) }
     val color = colorOf(item.category?.color)
     val fade = with(LocalDensity.current) { 70.dp.toPx() }
     val radius = with(LocalDensity.current) { 12.dp.toPx() }
@@ -230,7 +231,13 @@ private fun When(item: TaskItem, today: LocalDate, color: Color, modifier: Modif
     val plan = item.plan
     var strong = "오늘"
     var light = if (task.allDay) "하루종일" else ""
+    val due = item.dueDate
     when {
+        // 밀린 회차: 언제 것인지 보여 줌
+        due != null && due < today && !item.done -> {
+            strong = "${due.monthValue}.${due.dayOfMonth} 회차"
+            light = "${ChronoUnit.DAYS.between(due, today)}일 밀림"
+        }
         plan != null -> {
             strong = clock(plan.startMin)
             light = plan.endMin?.let { "– ${clock(it)}" } ?: ""
@@ -248,7 +255,8 @@ private fun When(item: TaskItem, today: LocalDate, color: Color, modifier: Modif
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(strong, color = Ink, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
         if (light.isNotEmpty()) Text(light, color = Muted, fontSize = 11.5.sp)
-        val target = task.endDate ?: task.startDate
+        if (task.repeatUnit != RepeatUnit.NONE) Text(repeatName(task.repeatUnit, task.lunar), color = Muted, fontSize = 11.5.sp)
+        val target = due ?: task.endDate ?: task.startDate
         if (task.isDday && target != null) {
             Text(
                 ddayText(ChronoUnit.DAYS.between(today, target)),
@@ -257,6 +265,14 @@ private fun When(item: TaskItem, today: LocalDate, color: Color, modifier: Modif
             )
         }
     }
+}
+
+fun repeatName(unit: RepeatUnit, lunar: Boolean): String = when (unit) {
+    RepeatUnit.NONE -> "안 함"
+    RepeatUnit.DAILY -> "매일"
+    RepeatUnit.WEEKLY -> "매주"
+    RepeatUnit.MONTHLY -> "매월"
+    RepeatUnit.YEARLY -> if (lunar) "매년(음)" else "매년"
 }
 
 fun ddayText(days: Long): String = when {

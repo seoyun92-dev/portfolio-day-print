@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -18,6 +19,10 @@ enum class DateType {
     RANGE,  // 기간
     FOLLOW, // 따라오는 할일
     KEEP,   // 모아둔 할일
+}
+
+enum class RepeatUnit {
+    NONE, DAILY, WEEKLY, MONTHLY, YEARLY,
 }
 
 enum class BlockKind {
@@ -62,10 +67,38 @@ data class Task(
     val remindAt: Long? = null,
     val isDday: Boolean = false,
     val isPinned: Boolean = false,
-    val doneAt: Long? = null,           // null 이면 안 끝남
+    val doneAt: Long? = null,           // null 이면 안 끝남 (반복 할일은 Occurrence 에)
+    // 반복 (dateType 이 DAY 일 때만). startDate 가 기준일
+    @ColumnInfo(defaultValue = "NONE") val repeatUnit: RepeatUnit = RepeatUnit.NONE,
+    @ColumnInfo(defaultValue = "0") val repeatDays: Int = 0,  // 매주: 요일 비트, 매월: 날짜 비트 (Repeat.kt)
+    @ColumnInfo(defaultValue = "0") val lunar: Boolean = false, // 매년: 음력
+    val repeatFrom: LocalDate? = null,  // 이날부터의 회차만 챙김 (태어난 해부터 밀리지 않게)
+    val repeatUntil: LocalDate? = null, // null 이면 계속
+    val repeatStartMin: Int? = null,    // 반복 할일의 시간 (회차마다 블록을 만들지 않음)
+    val repeatEndMin: Int? = null,
     val updatedAt: Long = now(),
     val deleted: Boolean = false,
 )
+
+// 반복 할일의 회차 중 '손댄 것'만 저장: 완료, 이번만 삭제, 날짜 변경
+@Entity(tableName = "occurrences", indices = [Index("taskId")])
+data class Occurrence(
+    @PrimaryKey val id: String,
+    val taskId: String,
+    val date: LocalDate,               // 원래 날짜
+    val movedTo: LocalDate? = null,    // 이번만 날짜 변경
+    val doneAt: Long? = null,
+    val doneSubtasks: String = "",     // 이 회차에서 체크한 세부할일 ID (쉼표로 구분)
+    val skipped: Boolean = false,      // 이번만 삭제
+    val updatedAt: Long = now(),
+    val deleted: Boolean = false,
+) {
+    val checkedIds: Set<String> get() = doneSubtasks.split(",").filter { it.isNotEmpty() }.toSet()
+
+    companion object {
+        fun of(taskId: String, date: LocalDate) = Occurrence(id = "$taskId:$date", taskId = taskId, date = date)
+    }
+}
 
 @Entity(tableName = "subtasks", indices = [Index("taskId")])
 data class Subtask(

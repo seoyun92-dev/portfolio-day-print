@@ -39,6 +39,18 @@ interface TaskDao {
 }
 
 @Dao
+interface OccurrenceDao {
+    @Query("SELECT * FROM occurrences WHERE deleted = 0")
+    fun observe(): Flow<List<Occurrence>>
+
+    @Query("SELECT * FROM occurrences WHERE deleted = 0 AND taskId = :taskId")
+    suspend fun of(taskId: String): List<Occurrence>
+
+    @Upsert
+    suspend fun save(occurrence: Occurrence)
+}
+
+@Dao
 interface TimeBlockDao {
     @Query("SELECT * FROM time_blocks WHERE deleted = 0 AND date BETWEEN :from AND :to ORDER BY date, startMin")
     fun observeBetween(from: LocalDate, to: LocalDate): Flow<List<TimeBlock>>

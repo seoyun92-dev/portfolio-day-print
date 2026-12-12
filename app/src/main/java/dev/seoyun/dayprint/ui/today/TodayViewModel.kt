@@ -8,9 +8,13 @@ import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.Group
+import dev.seoyun.dayprint.data.Occurrence
 import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.Task
 import dev.seoyun.dayprint.data.TimeBlock
+import dev.seoyun.dayprint.data.matches
+import dev.seoyun.dayprint.data.nextDate
+import dev.seoyun.dayprint.data.repeats
 import dev.seoyun.dayprint.data.now
 import dev.seoyun.dayprint.data.seedSampleIfEmpty
 import java.time.DayOfWeek
@@ -34,8 +38,12 @@ data class TaskItem(
     val group: Group?,
     val subtasks: List<Subtask>,
     val plan: TimeBlock?, // 오늘 계획 블록 (여러 개면 가장 이른 것)
+    val occurrence: Occurrence? = null, // 반복 할일이면 이 카드의 회차
 ) {
-    val done: Boolean get() = task.doneAt != null
+    val done: Boolean get() = if (occurrence != null) occurrence.doneAt != null else task.doneAt != null
+    val key: String get() = occurrence?.id ?: task.id
+    // 이 회차를 하기로 한 날
+    val dueDate: LocalDate? get() = occurrence?.let { it.movedTo ?: it.date }
     val progress: Float
         get() = when {
             done -> 1f
@@ -66,11 +74,11 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         combine(
             db.categoryDao().observeGroups(),
             db.categoryDao().observeCategories(),
-            db.taskDao().observeTasks(),
+            combine(db.taskDao().observeTasks(), db.occurrenceDao().observe()) { tasks, occurrences -> tasks to occurrences },
             db.taskDao().observeSubtasks(),
             db.timeBlockDao().observeBetween(monday, monday.plusDays(6)),
-        ) { groups, categories, tasks, subtasks, blocks ->
-            build(date, monday, groups, categories, tasks, subtasks, blocks)
+        ) { groups, categories, (tasks, occurrences), subtasks, blocks ->
+            build(date, monday, groups, categories, tasks, occurrences, subtasks, blocks)
         }
     }
 
@@ -98,6 +106,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         groups: List<Group>,
         categories: List<Category>,
         tasks: List<Task>,
+        occurrences: List<Occurrence>,
         subtasks: List<Subtask>,
         blocks: List<TimeBlock>,
     ): TodayState {
@@ -105,17 +114,31 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         val groupById = groups.associateBy { it.id }
         val categoryIdByTask = tasks.associate { it.id to it.categoryId }
 
-        val items = tasks.filter { it.isOn(date) }.map { task ->
+        val occurrencesByTask = occurrences.groupBy { it.taskId }
+
+        fun item(task: Task, occurrence: Occurrence?): TaskItem {
             val category = categoryById[task.categoryId]
-            TaskItem(
-                task = task,
-                category = category,
-                group = groupById[category?.groupId],
-                subtasks = subtasks.filter { it.taskId == task.id },
-                plan = blocks.filter { it.kind == BlockKind.PLAN && it.date == date && it.taskId == task.id }
-                    .minByOrNull { it.startMin },
-            )
-        }.sortedWith(
+            var own = subtasks.filter { it.taskId == task.id }
+            var plan = blocks.filter { it.kind == BlockKind.PLAN && it.date == date && it.taskId == task.id }
+                .minByOrNull { it.startMin }
+            if (occurrence != null) {
+                // 세부할일 체크는 회차마다 따로
+                own = own.map { it.copy(done = it.id in occurrence.checkedIds) }
+                // 반복 할일의 시간은 할일에 있음 (화면 표시용, 저장하지 않음)
+                plan = task.repeatStartMin?.let {
+                    TimeBlock(kind = BlockKind.PLAN, date = date, startMin = it, endMin = task.repeatEndMin, taskId = task.id)
+                }
+            }
+            return TaskItem(task, category, groupById[category?.groupId], own, plan, occurrence)
+        }
+
+        val (repeating, single) = tasks.partition { it.repeats }
+        val items = (
+            single.filter { it.isOn(date) }.map { item(it, null) } +
+                repeating.flatMap { task ->
+                    dueOccurrences(task, occurrencesByTask[task.id].orEmpty(), date).map { item(task, it) }
+                }
+            ).sortedWith(
             // 하루종일 → 시간순 → 시간 없음 → 따라오는 할일
             compareBy<TaskItem> {
                 when {
@@ -137,7 +160,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val pinned = tasks.firstOrNull { it.isDday && it.isPinned && it.doneAt == null }
-        val target = pinned?.endDate ?: pinned?.startDate
+        val target = pinned?.let { if (it.repeats) it.nextDate(date) else it.endDate ?: it.startDate }
 
         return TodayState(
             today = date,
@@ -147,6 +170,25 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             open = items.filter { !it.done },
             finished = items.filter { it.done },
         )
+    }
+
+    // 오늘 보여 줄 회차: 안 한 것은 할 때까지 따라오고, 끝낸 것은 끝낸 날까지
+    private fun dueOccurrences(task: Task, saved: List<Occurrence>, today: LocalDate): List<Occurrence> {
+        val from = task.repeatFrom ?: task.startDate ?: return emptyList()
+        val byDate = saved.associateBy { it.date }
+        val byRule = generateSequence(from) { it.plusDays(1) }.takeWhile { it <= today }.filter { task.matches(it) }
+        // 날짜를 옮긴 회차는 원래 날짜가 앞으로의 날이어도 오늘 올 수 있음
+        val moved = saved.filter { it.movedTo != null }.map { it.date }
+        return (byRule.toList() + moved).distinct().sorted()
+            .map { byDate[it] ?: Occurrence.of(task.id, it) }
+            .filter { occurrence ->
+                val doneAt = occurrence.doneAt
+                when {
+                    occurrence.skipped -> false
+                    doneAt != null -> Instant.ofEpochMilli(doneAt).atZone(ZoneId.systemDefault()).toLocalDate() == today
+                    else -> (occurrence.movedTo ?: occurrence.date) <= today
+                }
+            }
     }
 
     private fun Task.isOn(date: LocalDate): Boolean = when (dateType) {
@@ -167,6 +209,13 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleTask(item: TaskItem) = viewModelScope.launch {
         val finish = !item.done
+        item.occurrence?.let { occurrence ->
+            val checked = if (finish) item.subtasks.joinToString(",") { it.id } else ""
+            db.occurrenceDao().save(
+                occurrence.copy(doneAt = if (finish) now() else null, doneSubtasks = checked, updatedAt = now()),
+            )
+            return@launch
+        }
         db.taskDao().saveTask(item.task.copy(doneAt = if (finish) now() else null, updatedAt = now()))
         item.subtasks.forEach { db.taskDao().saveSubtask(it.copy(done = finish, updatedAt = now())) }
     }
@@ -174,8 +223,19 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
     // 세부할일을 모두 체크하면 할일도 완료 (할일 대시보드와 같은 동작)
     fun toggleSubtask(item: TaskItem, subtask: Subtask) = viewModelScope.launch {
         val changed = subtask.copy(done = !subtask.done, updatedAt = now())
-        db.taskDao().saveSubtask(changed)
         val allDone = item.subtasks.all { if (it.id == changed.id) changed.done else it.done }
+        item.occurrence?.let { occurrence ->
+            val checked = item.subtasks.filter { if (it.id == changed.id) changed.done else it.done }
+            db.occurrenceDao().save(
+                occurrence.copy(
+                    doneAt = if (allDone) occurrence.doneAt ?: now() else null,
+                    doneSubtasks = checked.joinToString(",") { it.id },
+                    updatedAt = now(),
+                ),
+            )
+            return@launch
+        }
+        db.taskDao().saveSubtask(changed)
         if (allDone != item.done) {
             db.taskDao().saveTask(item.task.copy(doneAt = if (allDone) now() else null, updatedAt = now()))
         }

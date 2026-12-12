@@ -10,11 +10,16 @@ import androidx.room.withTransaction
 import dev.seoyun.dayprint.data.AppDatabase
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.DateType
+import dev.seoyun.dayprint.data.Occurrence
+import dev.seoyun.dayprint.data.RepeatUnit
 import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.Task
 import dev.seoyun.dayprint.data.TimeBlock
+import dev.seoyun.dayprint.data.monthDayBit
 import dev.seoyun.dayprint.data.newId
 import dev.seoyun.dayprint.data.now
+import dev.seoyun.dayprint.data.repeats
+import dev.seoyun.dayprint.data.weekdayBit
 import java.time.LocalDate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -41,7 +46,14 @@ data class TaskDraft(
     val removed: List<Subtask> = emptyList(),
     val originalSubtasks: List<Subtask> = emptyList(),
     val block: TimeBlock? = null, // 원래 있던 계획 블록
+    val repeatUnit: RepeatUnit = RepeatUnit.NONE,
+    val repeatDays: Int = 0,
+    val lunar: Boolean = false,
+    val repeatUntil: LocalDate? = null,
+    val occurrence: Occurrence? = null, // 반복 할일을 고칠 때, 눌렀던 회차
+    val occurrenceDate: LocalDate? = null, // 그 회차를 하기로 한 날 (이번만 변경)
 ) {
+    val repeating: Boolean get() = dateType == DateType.DAY && repeatUnit != RepeatUnit.NONE
     val someday: Boolean get() = dateType == DateType.FOLLOW || dateType == DateType.KEEP
 }
 
@@ -70,16 +82,19 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun openEdit(task: Task, subtasks: List<Subtask>, today: LocalDate) = viewModelScope.launch {
+    fun openEdit(task: Task, subtasks: List<Subtask>, occurrence: Occurrence?, today: LocalDate) = viewModelScope.launch {
         val date = task.startDate ?: today
         // 계획 시간: 하루 할일은 그날, 기간·따라오는 할일은 오늘 것
         val anchor = if (task.dateType == DateType.DAY) date else today
-        val block = db.timeBlockDao().findPlan(task.id, anchor)
+        val block = if (task.repeats) null else db.timeBlockDao().findPlan(task.id, anchor)
         draft = TaskDraft(
             original = task, today = today, title = task.title, categoryId = task.categoryId,
             dateType = task.dateType, date = date, endDate = task.endDate ?: date, allDay = task.allDay,
-            startMin = block?.startMin, endMin = block?.endMin, isDday = task.isDday, memo = task.memo,
+            startMin = if (task.repeats) task.repeatStartMin else block?.startMin,
+            endMin = if (task.repeats) task.repeatEndMin else block?.endMin, isDday = task.isDday, memo = task.memo,
             subtasks = subtasks, originalSubtasks = subtasks, block = block,
+            repeatUnit = task.repeatUnit, repeatDays = task.repeatDays, lunar = task.lunar, repeatUntil = task.repeatUntil,
+            occurrence = occurrence, occurrenceDate = occurrence?.let { it.movedTo ?: it.date },
         )
     }
 
@@ -92,6 +107,20 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         val id = newId()
         update { it.copy(subtasks = it.subtasks + Subtask(id = id, taskId = "", title = "")) }
         return id
+    }
+
+    // 매주·매월은 시작일의 요일·날짜가 골라진 채로 시작
+    fun setRepeat(unit: RepeatUnit) = update {
+        if (it.repeatUnit == unit) {
+            it
+        } else {
+            val days = when (unit) {
+                RepeatUnit.WEEKLY -> weekdayBit(it.date)
+                RepeatUnit.MONTHLY -> monthDayBit(it.date.dayOfMonth)
+                else -> 0
+            }
+            it.copy(repeatUnit = unit, repeatDays = days)
+        }
     }
 
     fun removeSubtask(subtask: Subtask) = update {
@@ -113,11 +142,16 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
 
                 // 세부할일이 바뀐 경우에만 완료 여부를 다시 맞춤 (모두 체크 = 완료)
                 fun List<Subtask>.marks() = map { it.id to it.done }
+                val before = if (d.occurrence != null) d.occurrence.doneAt else base.doneAt
                 val doneAt = if (kept.isNotEmpty() && kept.marks() != d.originalSubtasks.marks()) {
-                    if (kept.all { it.done }) base.doneAt ?: now() else null
+                    if (kept.all { it.done }) before ?: now() else null
                 } else {
-                    base.doneAt
+                    before
                 }
+                val repeating = d.repeating
+                // 규칙이 그대로면 챙기기 시작한 날 유지, 바뀌면 오늘(또는 앞으로의 기준일)부터
+                val sameRule = base.repeatUnit == d.repeatUnit && base.repeatDays == d.repeatDays &&
+                    base.lunar == d.lunar && base.startDate == d.date
 
                 val task = base.copy(
                     title = d.title.trim(),
@@ -130,14 +164,28 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                     allDay = !d.someday && d.allDay,
                     isDday = !d.someday && d.isDday,
                     isPinned = !d.someday && d.isDday && base.isPinned,
-                    doneAt = doneAt,
+                    doneAt = if (repeating) null else doneAt, // 반복은 회차에 저장
+                    repeatUnit = if (repeating) d.repeatUnit else RepeatUnit.NONE,
+                    repeatDays = if (repeating) d.repeatDays else 0,
+                    lunar = repeating && d.repeatUnit == RepeatUnit.YEARLY && d.lunar,
+                    repeatFrom = when {
+                        !repeating -> null
+                        sameRule && base.repeatFrom != null -> base.repeatFrom
+                        else -> maxOf(d.date, d.today)
+                    },
+                    repeatUntil = if (repeating) d.repeatUntil else null,
+                    repeatStartMin = if (repeating && !d.allDay) d.startMin else null,
+                    repeatEndMin = if (repeating && !d.allDay) d.endMin else null,
                     updatedAt = now(),
                 )
                 db.taskDao().saveTask(task)
 
                 kept.forEachIndexed { index, subtask ->
                     db.taskDao().saveSubtask(
-                        subtask.copy(taskId = task.id, title = subtask.title.trim(), position = index, updatedAt = now()),
+                        subtask.copy(
+                            taskId = task.id, title = subtask.title.trim(), position = index,
+                            done = !repeating && subtask.done, updatedAt = now(),
+                        ),
                     )
                 }
                 // 지운 것 + 제목을 비운 기존 세부할일
@@ -146,8 +194,25 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                     db.taskDao().saveSubtask(it.copy(deleted = true, updatedAt = now()))
                 }
 
+                if (repeating && !sameRule) {
+                    // 옛 규칙의 안 끝낸 회차 기록은 버림
+                    db.occurrenceDao().of(task.id).filter { it.doneAt == null }
+                        .forEach { db.occurrenceDao().save(it.copy(deleted = true, updatedAt = now())) }
+                }
+                val occurrence = d.occurrence
+                if (repeating && sameRule && occurrence != null) {
+                    db.occurrenceDao().save(
+                        occurrence.copy(
+                            movedTo = d.occurrenceDate?.takeIf { it != occurrence.date },
+                            doneAt = doneAt,
+                            doneSubtasks = kept.filter { it.done }.joinToString(",") { it.id },
+                            updatedAt = now(),
+                        ),
+                    )
+                }
+
                 val start = d.startMin
-                if (start != null && !d.someday && !d.allDay) {
+                if (start != null && !d.someday && !d.allDay && !repeating) {
                     val date = if (d.dateType == DateType.DAY) d.date else d.today
                     val block = d.block ?: TimeBlock(kind = BlockKind.PLAN, date = date, startMin = start, taskId = task.id)
                     db.timeBlockDao().save(block.copy(date = date, startMin = start, endMin = d.endMin, updatedAt = now()))
@@ -155,6 +220,15 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                     d.block?.let { db.timeBlockDao().save(it.copy(deleted = true, updatedAt = now())) }
                 }
             }
+        }
+    }
+
+    // 반복 할일의 이번 회차만 삭제
+    fun skip() {
+        val occurrence = draft?.occurrence ?: return
+        draft = null
+        viewModelScope.launch {
+            db.occurrenceDao().save(occurrence.copy(skipped = true, updatedAt = now()))
         }
     }
 
