@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -142,6 +143,7 @@ fun DayScreen(
     initialDate: LocalDate,
     onDateChange: (LocalDate) -> Unit,
     onSelectView: (CalendarView) -> Unit,
+    onSummary: (LocalDate) -> Unit,
     onToggle: (TaskItem) -> Unit,
     onToggleSubtask: (TaskItem, Subtask) -> Unit,
     bottomBar: @Composable () -> Unit,
@@ -172,7 +174,7 @@ fun DayScreen(
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         Header(header, onDateClick = { jumping = true })
-        ViewTabs(CalendarView.DAY, percent, onSelectView)
+        ViewTabs(CalendarView.DAY, percent, onSelectView) { onSummary(date) }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HorizontalPager(pager, Modifier.fillMaxSize().padding(top = 10.dp)) { page ->
@@ -517,20 +519,18 @@ private fun androidx.compose.foundation.layout.BoxScope.Palette(viewModel: DayVi
     val routineGroups = data.groups.filter { it.isRoutine }.map { it.id }.toSet()
     val routines = data.categories.filter { it.groupId in routineGroups }
 
+    // 안쪽(넓은 칸 쪽) 위아래 모서리만 둥글게. 흰 카드 위라 그림자로 구분
+    val shape =
+        if (left) RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp) else RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp)
+
     Column(
         Modifier
             .align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
             .fillMaxHeight()
-            .padding(top = 10.dp)
+            .padding(top = 10.dp, bottom = 6.dp)
             .width(108.dp)
-            .background(
-                Surface,
-                if (left) RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp) else RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp),
-            )
-            .drawBehind {
-                val x = if (left) size.width else 0f
-                drawLine(Line, Offset(x, 0f), Offset(x, size.height), 1.5.dp.toPx())
-            }
+            .shadow(10.dp, shape)
+            .background(Surface, shape)
             .verticalScroll(rememberScrollState())
             .padding(8.dp),
     ) {
