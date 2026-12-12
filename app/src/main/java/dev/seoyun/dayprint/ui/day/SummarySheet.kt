@@ -117,7 +117,7 @@ private fun CalendarData.rows(level: Level, plan: List<TimeBlock>, done: List<Ti
             Level.GROUP -> groups.firstOrNull { it.id == id }?.name
         } ?: "미지정"
         TimeRow(name, colors, planned[id].orEmpty().minutes(), spent[id].orEmpty().minutes())
-    }.sortedWith(compareByDescending<TimeRow> { it.planned }.thenByDescending { it.spent })
+    }.sortedWith(compareByDescending<TimeRow> { it.spent }.thenByDescending { it.planned })
 }
 
 // 하루 요약과 기간 요약은 같은 틀(SummaryBody)을 씀
