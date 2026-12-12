@@ -89,7 +89,7 @@ fun TodayScreen(
     viewModel: TodayViewModel,
     onEdit: (TaskItem) -> Unit,
     onAddDetail: (String, LocalDate) -> Unit,
-    onSummary: (LocalDate) -> Unit,
+    onSummary: (LocalDate, List<TaskItem>) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
     val real by viewModel.state.collectAsState()
@@ -126,7 +126,7 @@ fun TodayScreen(
         FilterTabs(header.tabs, header.subTabs, header.selectedTab, viewModel::selectTab) {
             Text(
                 "${header.percent}%",
-                Modifier.clickable { onSummary(date) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                Modifier.clickable { onSummary(date, header.all) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
                 color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
             )
         }

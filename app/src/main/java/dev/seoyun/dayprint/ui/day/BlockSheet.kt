@@ -54,7 +54,7 @@ fun TimeBlock.isFor(target: PaintTarget) =
 internal fun itemOf(data: CalendarData, todayState: TodayState, date: LocalDate, taskId: String): TaskItem? {
     if (date == todayState.today) {
         // 밀려서 따라온 회차까지 오늘 카드와 똑같이
-        (todayState.open + todayState.finished).firstOrNull { it.task.id == taskId }?.let { return it }
+        todayState.all.firstOrNull { it.task.id == taskId }?.let { return it }
     }
     val task = data.tasks.firstOrNull { it.id == taskId } ?: return null
     val occurrence = data.events(date, date, todayState.today).firstOrNull { it.task.id == taskId }?.occurrence

@@ -61,6 +61,10 @@ data class TaskItem(
 // 탭으로 고른 그룹(1차면 그 아래 2차까지)에 속하는지
 fun Group?.within(tab: String) = this != null && (id == tab || parentId == tab)
 
+// 진행률: 세부할일을 체크한 만큼도 침
+fun percentOfItems(items: List<TaskItem>) =
+    if (items.isEmpty()) 0 else (items.sumOf { it.progress.toDouble() } / items.size * 100).roundToInt()
+
 // 디데이 목록의 한 줄. 반복 할일이면 다음 회차 기준
 data class DdayItem(
     val task: Task,
@@ -124,7 +128,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             selectedTab = selected,
             open = open,
             finished = finished,
-            percent = if (all.isEmpty()) 0 else (all.sumOf { it.progress.toDouble() } / all.size * 100).roundToInt(),
+            percent = percentOfItems(all),
         )
     }
 

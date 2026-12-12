@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.someday
 
+import dev.seoyun.dayprint.ui.today.percentOfItems
 import dev.seoyun.dayprint.ui.today.within
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,7 +51,7 @@ fun SomedayScreen(
     viewModel: TodayViewModel,
     onEdit: (TaskItem) -> Unit,
     onAddDetail: (String) -> Unit,
-    onSummary: () -> Unit,
+    onSummary: (String?) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
@@ -75,8 +76,9 @@ fun SomedayScreen(
         Header(state)
         FilterTabs(state.tabs, state.subTabs, tab, { tab = it }) {
             Text(
-                "${state.percent}%",
-                Modifier.clickable(onClick = onSummary).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                // 이 화면에서 고른 탭 기준의 오늘 진행률
+                "${percentOfItems(state.all.filter { item -> tab.let { it == null || item.group.within(it) } })}%",
+                Modifier.clickable { onSummary(tab) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
                 color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
             )
         }

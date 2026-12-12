@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.day
 
+import dev.seoyun.dayprint.ui.today.within
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -89,13 +90,14 @@ private fun CalendarData.colorOfSubject(target: PaintTarget): Color {
     return colorOf(categories.firstOrNull { it.id == (task?.categoryId ?: target.categoryId) }?.color)
 }
 
-private fun CalendarData.rows(level: Level, plan: List<TimeBlock>, done: List<TimeBlock>): List<TimeRow> {
+// bySub: 탭으로 좁혔을 때는 그룹 통계를 2차 그룹까지 나눔
+private fun CalendarData.rows(level: Level, plan: List<TimeBlock>, done: List<TimeBlock>, bySub: Boolean): List<TimeRow> {
     fun key(block: TimeBlock): String = when (level) {
         Level.TASK -> block.taskId ?: block.categoryId.orEmpty()
         Level.CATEGORY -> categoryOf(block)?.id.orEmpty()
         Level.GROUP -> {
             val group = groups.firstOrNull { it.id == categoryOf(block)?.groupId }
-            group?.parentId ?: group?.id.orEmpty()
+            if (bySub) group?.id.orEmpty() else group?.parentId ?: group?.id.orEmpty()
         }
     }
     val planned = plan.groupBy(::key)
@@ -116,17 +118,28 @@ private fun CalendarData.rows(level: Level, plan: List<TimeBlock>, done: List<Ti
 // 하루 요약: 진행률, 계획·실행 시간, 놓친 것들
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SummarySheet(data: CalendarData, rows: List<TimeBlock>, todayState: TodayState, date: LocalDate, onClose: () -> Unit) {
+fun SummarySheet(
+    data: CalendarData,
+    rows: List<TimeBlock>,
+    todayState: TodayState,
+    date: LocalDate,
+    tab: String?, // 고른 그룹 탭. null 이면 전체
+    dayItems: List<TaskItem>?, // 연 화면이 보여 주던 그날의 할일 (퍼센트가 어긋나지 않게)
+    onClose: () -> Unit,
+) {
     var level by rememberSaveable { mutableStateOf(Level.CATEGORY) }
     val today = todayState.today
-    val plan = blocksOf(rows, data, date, today, BlockKind.PLAN).sortedBy { it.startMin }
-    val done = blocksOf(rows, data, date, today, BlockKind.DONE).sortedBy { it.startMin }
+    fun inTab(block: TimeBlock) =
+        tab == null || data.groups.firstOrNull { it.id == data.categoryOf(block)?.groupId }.within(tab)
+    val plan = blocksOf(rows, data, date, today, BlockKind.PLAN).filter(::inTab).sortedBy { it.startMin }
+    val done = blocksOf(rows, data, date, today, BlockKind.DONE).filter(::inTab).sortedBy { it.startMin }
+    val tabName = data.groups.firstOrNull { it.id == tab }?.name
     // 오늘은 필터와 상관없이 오늘 카드 전체, 다른 날은 그날의 할일
-    val items: List<TaskItem> = if (date == today) {
+    val items: List<TaskItem> = (dayItems ?: if (date == today) {
         todayState.all
     } else {
         data.events(date, date, today).distinctBy { it.task.id }.mapNotNull { itemOf(data, todayState, date, it.task.id) }
-    }
+    }).filter { tab == null || it.group.within(tab) }
 
     ModalBottomSheet(
         onDismissRequest = onClose,
@@ -135,7 +148,7 @@ fun SummarySheet(data: CalendarData, rows: List<TimeBlock>, todayState: TodaySta
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("하루 요약", Modifier.weight(1f), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(if (tabName == null) "하루 요약" else "하루 요약 · $tabName", Modifier.weight(1f), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text("${date.monthValue}.${date.dayOfMonth} ${DayNames[date.dayOfWeek.value - 1]}요일", color = Muted, fontSize = 11.5.sp)
             }
 
@@ -166,7 +179,7 @@ fun SummarySheet(data: CalendarData, rows: List<TimeBlock>, todayState: TodaySta
                         Text("계획 ${duration(plan.minutes())} · 실행 ${duration(done.minutes())}", Modifier.weight(1f).alignByBaseline(), color = Muted, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace)
                         Text("위 계획 · 아래 실행", Modifier.alignByBaseline(), color = Muted, fontSize = 10.5.sp)
                     }
-                    val timeRows = data.rows(level, plan, done)
+                    val timeRows = data.rows(level, plan, done, bySub = tab != null)
                     val longest = timeRows.maxOf { maxOf(it.planned, it.spent) }.coerceAtLeast(1)
                     timeRows.forEach { TimeBars(it, longest) }
                 }
