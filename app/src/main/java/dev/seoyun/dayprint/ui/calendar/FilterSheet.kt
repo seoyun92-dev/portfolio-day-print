@@ -1,5 +1,9 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +49,8 @@ private enum class Mark { ON, PARTIAL, OFF }
 fun FilterSheet(title: String, data: CalendarData, hidden: Set<String>, onChange: (Set<String>) -> Unit, onClose: () -> Unit) {
     val all = data.categories.map { it.id }.toSet() + NO_CATEGORY
 
+    var opened by remember { mutableStateOf(setOf<String>()) } // 펼친 그룹
+
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -60,14 +66,18 @@ fun FilterSheet(title: String, data: CalendarData, hidden: Set<String>, onChange
 
             // 1차 › (2차) › 카테고리. 카테고리가 있는 그룹만
             @Composable
-            fun GroupLine(name: String, categories: List<Category>, level: Int) {
+            fun GroupLine(id: String, name: String, categories: List<Category>, level: Int) {
                 val ids = categories.map { it.id }.toSet()
                 val mark = when {
                     ids.none { it in hidden } -> Mark.ON
                     ids.all { it in hidden } -> Mark.OFF
                     else -> Mark.PARTIAL
                 }
-                FilterLine(name, mark, bold = true, level = level) {
+                val open = id in opened
+                FilterLine(
+                    name, mark, bold = true, level = level,
+                    fold = open, onFold = { opened = if (open) opened - id else opened + id },
+                ) {
                     onChange(if (mark == Mark.ON) hidden + ids else hidden - ids)
                 }
             }
@@ -87,12 +97,14 @@ fun FilterSheet(title: String, data: CalendarData, hidden: Set<String>, onChange
                 val own = data.categories.filter { it.groupId == group.id }
                 val all = subs.flatMap { it.second } + own
                 if (all.isNotEmpty()) {
-                    GroupLine(group.name, all, 0)
-                    subs.forEach { (sub, categories) ->
-                        GroupLine(sub.name, categories, 1)
-                        categories.forEach { CategoryLine(it, 2) }
+                    GroupLine(group.id, group.name, all, 0)
+                    if (group.id in opened) {
+                        subs.forEach { (sub, categories) ->
+                            GroupLine(sub.id, sub.name, categories, 1)
+                            if (sub.id in opened) categories.forEach { CategoryLine(it, 2) }
+                        }
+                        own.forEach { CategoryLine(it, 1) }
                     }
-                    own.forEach { CategoryLine(it, 1) }
                 }
             }
 
@@ -111,6 +123,8 @@ private fun FilterLine(
     bold: Boolean = false,
     color: Color? = null,
     level: Int = 0,
+    fold: Boolean? = null, // null 이면 접기 화살표 없음
+    onFold: () -> Unit = {},
     onClick: () -> Unit,
 ) {
     Row(
@@ -118,6 +132,10 @@ private fun FilterLine(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // 화살표는 접기, 줄의 나머지는 체크
+        Box(Modifier.size(20.dp).then(if (fold != null) Modifier.clickable(onClick = onFold) else Modifier), contentAlignment = Alignment.Center) {
+            if (fold != null) LineIcon(if (fold) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
+        }
         if (color != null) Heart(listOf(color))
         Text(
             name, Modifier.weight(1f),

@@ -104,6 +104,7 @@ internal fun FormSheet(
     var name by remember { mutableStateOf(form.group?.name ?: form.category?.name.orEmpty()) }
     var parentId by remember { mutableStateOf(form.parentId) }
     var parentsOpen by remember { mutableStateOf(false) }
+    var opened by remember { mutableStateOf(setOf<String>()) } // 펼친 1차 그룹
 
     var color by remember { mutableStateOf(form.category?.color ?: Presets.first()) }
     // 색상 값은 따로 들고 있음: 검정·흰색에서 색상이 0 으로 돌아가지 않게
@@ -199,18 +200,37 @@ internal fun FormSheet(
                     if (parentsOpen) {
                         Column(Modifier.fillMaxWidth().underline(Line).padding(vertical = 4.dp)) {
                             parents.forEach { (id, label) ->
-                                Text(
-                                    label,
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .background(if (id == parentId) lerp(Surface, Accent, 0.08f) else Color.Transparent)
-                                        .clickable {
-                                            parentId = id
-                                            parentsOpen = false
+                                val group = data.groups.firstOrNull { it.id == id }
+                                val above = group?.parentId
+                                // 2차 그룹은 위의 1차 그룹을 펼쳤거나 지금 고른 것일 때만
+                                if (above == null || above in opened || id == parentId) {
+                                    val foldable = isCategory && above == null && data.groups.any { it.parentId == id }
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .background(if (id == parentId) lerp(Surface, Accent, 0.08f) else Color.Transparent)
+                                            .clickable {
+                                                parentId = id
+                                                parentsOpen = false
+                                            }
+                                            .padding(start = if (above != null) 16.dp else 0.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            Modifier.size(36.dp).then(
+                                                if (foldable && id != null) {
+                                                    Modifier.clickable { opened = if (id in opened) opened - id else opened + id }
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (foldable) LineIcon(if (id in opened) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
                                         }
-                                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                                    color = Ink, fontSize = 13.sp,
-                                )
+                                        Text(if (above != null) group.name else label, color = Ink, fontSize = 13.sp)
+                                    }
+                                }
                             }
                         }
                     }
@@ -218,14 +238,15 @@ internal fun FormSheet(
 
                 if (isCategory) {
                     FieldLine("색", divider = false) {
-                        // 카드에 달리는 리본 미리 보기
-                        val groupName = data.groups.firstOrNull { it.id == parentId }?.name
-                        Text(
-                            listOfNotNull(groupName, name.ifBlank { "이름" }).joinToString(" › "),
-                            Modifier.background(colorOf(color), Ribbon).padding(start = 10.dp, end = 16.dp, top = 3.dp, bottom = 3.dp),
-                            color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
+                        // 카드에 달리는 리본 미리 보기 (두 줄)
+                        val group = data.groups.firstOrNull { it.id == parentId }
+                        val path = listOfNotNull(data.groups.firstOrNull { it.id == group?.parentId }?.name, group?.name).joinToString(" › ")
+                        Column(Modifier.background(colorOf(color), Ribbon).padding(start = 10.dp, end = 20.dp, top = 3.dp, bottom = 3.dp)) {
+                            if (path.isNotEmpty()) {
+                                Text(path, color = Color.White.copy(alpha = 0.85f), fontSize = 9.5.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text(name.ifBlank { "이름" }, color = Color.White, fontSize = 13.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
 
                     Presets.chunked(8).forEach { line ->

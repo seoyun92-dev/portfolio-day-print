@@ -26,7 +26,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class CategoryChoice(val id: String, val label: String, val color: String)
+data class CategoryChoice(
+    val id: String,
+    val label: String, // 전체 경로
+    val color: String,
+    val name: String,
+    val groups: List<Pair<String, String>>, // 1차부터 (id, 이름)
+)
 
 // 시트에서 고치는 중인 값. 저장을 눌러야 DB에 반영된다
 data class TaskDraft(
@@ -69,11 +75,12 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         db.categoryDao().observeCategories(),
     ) { groups, categories ->
         // 서랍과 같은 순서: 1차 그룹 안에서 2차 그룹 먼저, 그다음 바로 딸린 카테고리
-        fun choices(groupId: String, path: String) = categories.filter { it.groupId == groupId }
-            .map { CategoryChoice(it.id, "$path › ${it.name}", it.color) }
+        fun choices(path: List<Pair<String, String>>) = categories.filter { it.groupId == path.last().first }
+            .map { CategoryChoice(it.id, (path.map { group -> group.second } + it.name).joinToString(" › "), it.color, it.name, path) }
         groups.filter { it.parentId == null }.flatMap { group ->
-            groups.filter { it.parentId == group.id }.flatMap { choices(it.id, "${group.name} › ${it.name}") } +
-                choices(group.id, group.name)
+            val top = group.id to group.name
+            groups.filter { it.parentId == group.id }.flatMap { choices(listOf(top, it.id to it.name)) } +
+                choices(listOf(top))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

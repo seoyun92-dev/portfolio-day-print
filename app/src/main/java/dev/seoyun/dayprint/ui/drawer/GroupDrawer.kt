@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.drawer
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ModalDrawerSheet
@@ -25,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,29 +41,50 @@ import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
+import dev.seoyun.dayprint.ui.theme.Faint
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.theme.Surface
 import dev.seoyun.dayprint.ui.today.colorOf
 
-// ☰ 서랍: 그룹 › (2차 그룹) › 카테고리. '편집'을 누르면 순서·추가·삭제
+// ☰ 서랍: 그룹 › (2차 그룹) › 카테고리. 연필을 누르면 편집 모드.
+// 편집 모드에서는 항목을 눌러 고른 뒤 위쪽 ▲▼로 순서를 바꿈
 @Composable
 fun GroupDrawer(viewModel: GroupViewModel) {
     val data by viewModel.data.collectAsState()
     var editing by rememberSaveable { mutableStateOf(false) }
-    var folded by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var opened by rememberSaveable { mutableStateOf(listOf<String>()) } // 펼친 그룹. 처음엔 모두 접힘
     var form by remember { mutableStateOf<Form?>(null) }
     var deleting by remember { mutableStateOf<Form?>(null) }
+    var selected by rememberSaveable { mutableStateOf<String?>(null) } // 순서를 옮길 항목의 id
 
     ModalDrawerSheet(Modifier.width(292.dp).fillMaxHeight(), drawerContainerColor = Surface) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("그룹 · 카테고리", Modifier.weight(1f), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    if (editing) "완료" else "편집",
-                    Modifier.clickable { editing = !editing }.padding(6.dp),
-                    color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                )
+                if (editing) {
+                    val group = data.groups.firstOrNull { it.id == selected }
+                    val category = data.categories.firstOrNull { it.id == selected }
+                    // 고른 항목이 그 방향으로 더 갈 수 있을 때만 진하게. 같은 묶음 안에서만 움직임
+                    val siblings = when {
+                        group != null -> data.groups.filter { it.parentId == group.parentId }.map { it.id }
+                        category != null -> data.categories.filter { it.groupId == category.groupId }.map { it.id }
+                        else -> emptyList()
+                    }
+                    val index = siblings.indexOf(selected)
+                    fun move(step: Int) {
+                        group?.let { viewModel.moveGroup(it, step) }
+                        category?.let { viewModel.moveCategory(it, step) }
+                    }
+                    IconAction(IconPath.UP, if (index > 0) Ink else Faint, "위로", size = 18.dp, touch = 36.dp) { move(-1) }
+                    IconAction(IconPath.DOWN, if (index >= 0 && index < siblings.lastIndex) Ink else Faint, "아래로", size = 18.dp, touch = 36.dp) { move(1) }
+                    IconAction(IconPath.CHECK, Accent, "완료", size = 20.dp, touch = 36.dp) {
+                        editing = false
+                        selected = null
+                    }
+                } else {
+                    IconAction(IconPath.PENCIL, Accent, "편집", size = 17.dp, touch = 36.dp) { editing = true }
+                }
             }
 
             Column(Modifier.padding(top = 8.dp).verticalScroll(rememberScrollState())) {
@@ -70,15 +94,15 @@ fun GroupDrawer(viewModel: GroupViewModel) {
                         level = level,
                         heart = { Heart(listOf(colorOf(category.color))) },
                         name = category.name,
+                        selected = editing && selected == category.id,
                         onClick = if (editing) {
-                            { form = Form(category = category, isCategory = true, parentId = category.groupId) }
+                            { selected = if (selected == category.id) null else category.id }
                         } else {
                             null
                         },
                     ) {
                         if (editing) {
-                            EditIcon(IconPath.UP, "위로") { viewModel.moveCategory(category, -1) }
-                            EditIcon(IconPath.DOWN, "아래로") { viewModel.moveCategory(category, 1) }
+                            EditIcon(IconPath.PENCIL, "수정") { form = Form(category = category, isCategory = true, parentId = category.groupId) }
                             EditIcon(IconPath.CLOSE, "삭제", Bad) { deleting = Form(category = category, isCategory = true, parentId = category.groupId) }
                         } else {
                             Count(data.openCounts[category.id] ?: 0)
@@ -91,8 +115,8 @@ fun GroupDrawer(viewModel: GroupViewModel) {
                     val children = data.groups.filter { it.parentId == group.id }
                     val own = data.categories.filter { it.groupId == group.id }
                     val all = data.categories.filter { c -> c.groupId == group.id || children.any { it.id == c.groupId } }
-                    val open = group.id !in folded
-                    val toggle = { folded = if (open) folded + group.id else folded - group.id }
+                    val open = group.id in opened
+                    val toggle = { opened = if (open) opened - group.id else opened + group.id }
                     TreeLine(
                         level = level,
                         fold = open,
@@ -100,16 +124,17 @@ fun GroupDrawer(viewModel: GroupViewModel) {
                         heart = { Heart(all.map { it.color }.distinct().take(4).map(::colorOf).ifEmpty { listOf(colorOf(null)) }) },
                         name = group.name,
                         bold = true,
+                        selected = editing && selected == group.id,
                         onClick = if (editing) {
-                            { form = Form(group = group, isCategory = false, parentId = group.parentId) }
+                            { selected = if (selected == group.id) null else group.id }
                         } else {
                             toggle
                         },
                     ) {
                         if (editing) {
-                            EditIcon(IconPath.UP, "위로") { viewModel.moveGroup(group, -1) }
-                            EditIcon(IconPath.DOWN, "아래로") { viewModel.moveGroup(group, 1) }
+                            EditIcon(IconPath.PENCIL, "수정") { form = Form(group = group, isCategory = false, parentId = group.parentId) }
                             EditIcon(IconPath.PLUS, "안에 추가", Accent) {
+                                if (!open) toggle() // 새로 넣은 것이 보이게
                                 form = Form(isCategory = true, parentId = group.id, canChooseKind = group.parentId == null)
                             }
                             // '기타' 그룹은 지울 수 없음
@@ -187,12 +212,14 @@ private fun TreeLine(
     fold: Boolean? = null, // null 이면 접기 화살표 없음 (카테고리)
     onFold: () -> Unit = {},
     bold: Boolean = false,
+    selected: Boolean = false,
     end: @Composable () -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 36.dp)
+            .background(if (selected) Accent.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(8.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(start = (level * 18).dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -213,7 +240,7 @@ private fun TreeLine(
 }
 
 @Composable
-private fun EditIcon(path: String, label: String, color: androidx.compose.ui.graphics.Color = Muted, onClick: () -> Unit) {
+private fun EditIcon(path: String, label: String, color: Color = Muted, onClick: () -> Unit) {
     IconAction(path, color, label, size = 14.dp, touch = 30.dp, onClick = onClick)
 }
 

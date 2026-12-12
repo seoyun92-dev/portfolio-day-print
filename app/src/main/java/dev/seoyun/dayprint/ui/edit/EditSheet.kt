@@ -133,26 +133,51 @@ fun EditSheet(viewModel: EditViewModel) {
                 }
                 AnimatedVisibility(categoryOpen) {
                     Column(Modifier.fillMaxWidth().underline(Line).padding(vertical = 4.dp)) {
-                        (listOf(null) + categories).forEach { choice ->
-                            val selected = choice?.id == draft.categoryId
+                        // 처음엔 1차 그룹만. 지금 고른 카테고리가 있는 곳은 펼쳐 둠
+                        var opened by remember { mutableStateOf(category?.groups?.map { it.first }?.toSet() ?: emptySet()) }
+
+                        @Composable
+                        fun PickRow(level: Int, selected: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
                             Row(
                                 Modifier
                                     .fillMaxWidth()
                                     .background(if (selected) lerp(Surface, Accent, 0.08f) else Color.Transparent)
-                                    .clickable {
-                                        viewModel.update { it.copy(categoryId = choice?.id) }
-                                        categoryOpen = false
-                                    }
-                                    .padding(horizontal = 8.dp, vertical = 9.dp),
+                                    .clickable(onClick = onClick)
+                                    .padding(start = (8 + level * 16).dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                if (choice == null) {
-                                    Box(Modifier.size(13.dp))
-                                    Text("없음", color = Muted, fontSize = 13.sp)
-                                } else {
+                                content = content,
+                            )
+                        }
+
+                        fun choose(id: String?) {
+                            viewModel.update { it.copy(categoryId = id) }
+                            categoryOpen = false
+                        }
+
+                        PickRow(0, draft.categoryId == null, { choose(null) }) {
+                            Box(Modifier.size(13.dp))
+                            Text("없음", color = Muted, fontSize = 13.sp)
+                        }
+                        val shown = mutableSetOf<String>() // 이미 그린 그룹 줄
+                        categories.forEach { choice ->
+                            var visible = true
+                            choice.groups.forEachIndexed { level, (id, name) ->
+                                if (visible) {
+                                    val open = id in opened
+                                    if (shown.add(id)) {
+                                        PickRow(level, false, { opened = if (open) opened - id else opened + id }) {
+                                            LineIcon(if (open) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
+                                            Text(name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    visible = open
+                                }
+                            }
+                            if (visible) {
+                                PickRow(choice.groups.size, choice.id == draft.categoryId, { choose(choice.id) }) {
                                     Heart(listOf(colorOf(choice.color)))
-                                    Text(choice.label, color = Ink, fontSize = 13.sp)
+                                    Text(choice.name, color = Ink, fontSize = 13.sp)
                                 }
                             }
                         }
