@@ -173,7 +173,7 @@ fun DayScreen(
     )
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
-        Header(header, onDateClick = { jumping = true })
+        Header(header, onDateClick = { jumping = true }, realToday = today)
         ViewTabs(CalendarView.DAY, percent, onSelectView) { onSummary(date) }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {

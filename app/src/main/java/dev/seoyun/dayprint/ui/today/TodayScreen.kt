@@ -1,5 +1,10 @@
 package dev.seoyun.dayprint.ui.today
 
+import androidx.compose.foundation.border
+import dev.seoyun.dayprint.ui.theme.Sat
+import androidx.compose.runtime.remember
+import dev.seoyun.dayprint.ui.edit.CalendarDialog
+import dev.seoyun.dayprint.ui.common.LocalHeaderActions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -109,8 +114,17 @@ fun TodayScreen(
 }
 
 @Composable
-fun Header(state: TodayState, onDateClick: (() -> Unit)? = null, action: @Composable () -> Unit = {}) {
+fun Header(
+    state: TodayState,
+    onDateClick: (() -> Unit)? = null,
+    realToday: LocalDate = state.today, // 일 보기처럼 state.today 가 보고 있는 날일 때 넘김
+    action: @Composable () -> Unit = {},
+) {
     val today = state.today
+    val actions = LocalHeaderActions.current
+    // 날짜를 직접 옮기는 화면이 아니면, 고른 날의 일 보기로
+    var picking by remember { mutableStateOf(false) }
+    if (picking) CalendarDialog(false, today, today, { picking = false }) { picked, _ -> actions.openDay(picked) }
     Column(Modifier.padding(start = Pad, end = Pad, top = 10.dp)) {
         // ☰ 오른쪽 끝은 화면별 버튼 자리. 버튼이 있든 없든 높이는 같게
         Row(Modifier.height(22.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -124,51 +138,70 @@ fun Header(state: TodayState, onDateClick: (() -> Unit)? = null, action: @Compos
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 today.dayOfMonth.toString(),
-                if (onDateClick != null) Modifier.clickable(onClick = onDateClick) else Modifier,
+                Modifier.clickable { if (onDateClick != null) onDateClick() else picking = true },
                 fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace,
                 letterSpacing = (-2).sp,
             )
             Column(Modifier.padding(start = 10.dp)) {
                 Text("${today.year}.${today.monthValue}", color = Muted, fontSize = 12.sp)
-                Text("${DayNames[today.dayOfWeek.value - 1]}요일", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "${DayNames[today.dayOfWeek.value - 1]}요일",
+                    color = weekendColor(today, Ink), fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                )
             }
             Spacer(Modifier.weight(1f))
-            Week(state.week, today)
+            Week(state.week, today, realToday, actions.openDay)
         }
-        state.dday?.let { (days, title) ->
-            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        val dday = state.dday
+        if (dday != null) {
+            val (days, title) = dday
+            Row(Modifier.padding(top = 10.dp).clickable(onClick = actions.openDday), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     ddayText(days),
-                    Modifier.background(lerp(Surface, Bad, 0.12f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
-                    color = Bad, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                    Modifier.background(lerp(Surface, Bad, 0.12f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
+                    color = Bad, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                 )
                 Text(title, Modifier.padding(start = 7.dp), fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        } else if (state.ddays.isNotEmpty()) {
+            // 핀이 없어도 목록은 열 수 있게
+            Text(
+                "D-DAY ${state.ddays.size}",
+                Modifier.padding(top = 10.dp).clickable(onClick = actions.openDday),
+                color = Muted, fontSize = 12.sp,
+            )
         }
     }
 }
 
-// 이번 주 월~일: 지난 날은 실행한 카테고리 색 하트, 오늘은 보라 동그라미
+private fun weekendColor(day: LocalDate, other: Color) = when (day.dayOfWeek) {
+    DayOfWeek.SUNDAY -> Bad
+    DayOfWeek.SATURDAY -> Sat
+    else -> other
+}
+
+// 이번 주 월~일: 지난 날은 실행한 카테고리 색 하트, 고른 날은 보라 동그라미.
+// 다른 날을 보고 있으면 오늘은 테두리 동그라미
 @Composable
-private fun Week(week: List<Pair<LocalDate, List<String>>>, today: LocalDate) {
+private fun Week(week: List<Pair<LocalDate, List<String>>>, selected: LocalDate, today: LocalDate, onDay: (LocalDate) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         week.forEach { (day, colors) ->
-            val isToday = day == today
-            Column(Modifier.width(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val isSelected = day == selected
+            Column(Modifier.width(20.dp).clickable { onDay(day) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     DayNames[day.dayOfWeek.value - 1],
-                    color = when {
-                        isToday -> Accent
-                        day.dayOfWeek == DayOfWeek.SUNDAY -> Bad
-                        else -> Muted
-                    },
+                    color = if (isSelected) Accent else weekendColor(day, Muted),
                     fontSize = 11.sp,
-                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                 )
                 Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                    if (isToday) {
+                    if (isSelected) {
                         Box(Modifier.size(18.dp).background(Accent, CircleShape), contentAlignment = Alignment.Center) {
                             Text(day.dayOfMonth.toString(), color = Color.White, fontSize = 9.5.sp, lineHeight = 10.sp, fontFamily = FontFamily.Monospace)
+                        }
+                    } else if (day == today) {
+                        Box(Modifier.size(18.dp).border(1.dp, Accent, CircleShape), contentAlignment = Alignment.Center) {
+                            Text(day.dayOfMonth.toString(), color = Accent, fontSize = 9.5.sp, lineHeight = 10.sp, fontFamily = FontFamily.Monospace)
                         }
                     } else if (day < today) {
                         Heart(colors.map(::colorOf))

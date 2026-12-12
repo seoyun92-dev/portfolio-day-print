@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.ui.theme.Bad
+import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -94,7 +96,7 @@ fun ThreeDayScreen(
     val scroll = rememberScrollState(with(LocalDensity.current) { (HourHeight * startHour).roundToPx() })
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
-        Header(header, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
+        Header(header, onDateClick = { jumping = true }, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
         ViewTabs(CalendarView.THREE, header.percent, onSelectView)
         val first = center.minusDays(1)
         val last = center.plusDays(1)
@@ -128,7 +130,12 @@ fun ThreeDayScreen(
                         ) {
                             Text(
                                 "${DayNames[day.dayOfWeek.value - 1]} ${day.dayOfMonth}",
-                                color = if (day == today) Accent else Ink,
+                                color = when {
+                                    day == today -> Accent
+                                    day.dayOfWeek.value == 7 -> Bad
+                                    day.dayOfWeek.value == 6 -> Sat
+                                    else -> Ink
+                                },
                                 fontSize = 12.sp, fontWeight = FontWeight.Bold,
                             )
                             Row(Modifier.fillMaxWidth()) {

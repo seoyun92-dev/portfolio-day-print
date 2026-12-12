@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.edit
 
+import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -146,7 +147,7 @@ fun CalendarDialog(
                         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
                             DayNames.forEachIndexed { i, name ->
                                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                    Text(name, color = if (i == 6) Bad else Muted, fontSize = 11.sp)
+                                    Text(name, color = if (i == 6) Bad else if (i == 5) Sat else Muted, fontSize = 11.sp)
                                 }
                             }
                         }
@@ -200,6 +201,7 @@ private fun Month(month: YearMonth, picked: List<LocalDate>, onTap: (LocalDate) 
                                 color = when {
                                     selected -> Color.White
                                     day.dayOfWeek == DayOfWeek.SUNDAY -> Bad
+                                    day.dayOfWeek == DayOfWeek.SATURDAY -> Sat
                                     else -> Ink
                                 },
                                 fontSize = 13.sp,

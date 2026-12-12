@@ -54,12 +54,22 @@ data class TaskItem(
         }
 }
 
+// 디데이 목록의 한 줄. 반복 할일이면 다음 회차 기준
+data class DdayItem(
+    val task: Task,
+    val date: LocalDate,
+    val days: Long,
+    val subtasks: List<Subtask>,
+    val occurrence: Occurrence?,
+)
+
 data class TodayState(
     val today: LocalDate = LocalDate.now(),
     val tabs: List<Group> = emptyList(),
     val selectedTab: String? = null, // null 이면 전체
     val week: List<Pair<LocalDate, List<String>>> = emptyList(), // 날짜, 그날 실행한 카테고리 색
     val dday: Pair<Long, String>? = null, // 남은 날, 이름
+    val ddays: List<DdayItem> = emptyList(), // 안 끝낸 디데이, 가까운 순
     val percent: Int = 0,
     val open: List<TaskItem> = emptyList(),
     val finished: List<TaskItem> = emptyList(),
@@ -167,14 +177,35 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             day to colors
         }
 
-        val pinned = tasks.firstOrNull { it.isDday && it.isPinned && it.doneAt == null }
-        val target = pinned?.let { if (it.repeats) it.nextDate(date) else it.endDate ?: it.startDate }
+        val ddays = tasks.filter { it.isDday }.mapNotNull { task ->
+            var own = subtasks.filter { it.taskId == task.id }
+            var occurrence: Occurrence? = null
+            val target = if (task.repeats) {
+                val saved = occurrencesByTask[task.id].orEmpty().associateBy { it.date }
+                // 이미 끝냈거나 지운 회차는 건너뜀
+                var next = task.nextDate(date)
+                while (next != null && saved[next]?.let { it.doneAt != null || it.skipped } == true) {
+                    next = task.nextDate(next.plusDays(1))
+                }
+                next?.let { day ->
+                    val found = saved[day] ?: Occurrence.of(task.id, day)
+                    occurrence = found
+                    own = own.map { it.copy(done = it.id in found.checkedIds) }
+                    found.movedTo ?: day
+                }
+            } else {
+                if (task.doneAt != null) null else task.endDate ?: task.startDate
+            }
+            target?.let { DdayItem(task, it, ChronoUnit.DAYS.between(date, it), own, occurrence) }
+        }.sortedBy { it.days }
+        val pinned = ddays.firstOrNull { it.task.isPinned }
 
         return TodayState(
             today = date,
             tabs = groups.filter { it.parentId == null },
             week = week,
-            dday = if (pinned != null && target != null) ChronoUnit.DAYS.between(date, target) to pinned.title else null,
+            dday = pinned?.let { it.days to it.task.title },
+            ddays = ddays,
             open = items.filter { !it.done },
             finished = items.filter { it.done },
             all = items,
@@ -215,6 +246,15 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectTab(groupId: String?) {
         tab.value = groupId
+    }
+
+    // 핀은 하나만. 꽂힌 것을 다시 누르면 뺌
+    fun togglePin(item: DdayItem) = viewModelScope.launch {
+        val pin = !item.task.isPinned
+        state.value.ddays.forEach {
+            val pinned = pin && it.task.id == item.task.id
+            if (it.task.isPinned != pinned) db.taskDao().saveTask(it.task.copy(isPinned = pinned, updatedAt = now()))
+        }
     }
 
     fun toggleTask(item: TaskItem) = viewModelScope.launch {

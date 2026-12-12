@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -92,7 +93,7 @@ fun MonthScreen(
     val hidden = viewModel.hidden(CalendarView.MONTH)
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
-        Header(header, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
+        Header(header, onDateClick = { jumping = true }, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
         ViewTabs(CalendarView.MONTH, header.percent, onSelectView)
 
         PeriodRow(
@@ -158,7 +159,7 @@ private fun MonthGrid(
         Row(Modifier.fillMaxWidth().line().padding(bottom = 5.dp)) {
             SundayFirst.forEachIndexed { i, name ->
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(name, color = if (i == 0) Bad else Muted, fontSize = 10.5.sp)
+                    Text(name, color = if (i == 0) Bad else if (i == 6) Sat else Muted, fontSize = 10.5.sp)
                 }
             }
         }
@@ -238,6 +239,7 @@ private fun DayNumber(day: LocalDate, today: LocalDate, inMonth: Boolean, colors
                     isToday -> Color.White
                     !inMonth -> Muted.copy(alpha = 0.5f)
                     day.dayOfWeek.value == 7 -> Bad
+                    day.dayOfWeek.value == 6 -> Sat
                     else -> Ink
                 },
                 fontSize = 10.5.sp, lineHeight = 11.sp, fontFamily = FontFamily.Monospace,

@@ -1,5 +1,9 @@
 package dev.seoyun.dayprint
 
+import dev.seoyun.dayprint.ui.today.DdaySheet
+import dev.seoyun.dayprint.ui.common.LocalHeaderActions
+import dev.seoyun.dayprint.ui.common.HeaderActions
+import androidx.compose.runtime.key
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -64,11 +68,27 @@ class MainActivity : ComponentActivity() {
                 val bottomBar = @androidx.compose.runtime.Composable { BottomBar(today.today, tab) { tab = it } }
 
                 var summary by remember { mutableStateOf<LocalDate?>(null) } // 하루 요약을 연 날
+                var ddayOpen by remember { mutableStateOf(false) }
+                var jump by remember { mutableStateOf(0) } // 머리말에서 날짜를 고를 때마다 일 보기를 새로 엶
+                val headerActions = remember {
+                    HeaderActions(
+                        openDay = { date ->
+                            calendarViewModel.day = date
+                            calendarViewModel.view = CalendarView.DAY
+                            tab = MainTab.CALENDAR
+                            jump++
+                        },
+                        openDday = { ddayOpen = true },
+                    )
+                }
 
                 // ☰ 서랍. 캘린더의 좌우 밀기와 겹치지 않게 밀어서 열지는 않음
                 val drawer = rememberDrawerState(DrawerValue.Closed)
                 val scope = rememberCoroutineScope()
-                CompositionLocalProvider(LocalOpenMenu provides { scope.launch { drawer.open() } }) {
+                CompositionLocalProvider(
+                    LocalOpenMenu provides { scope.launch { drawer.open() } },
+                    LocalHeaderActions provides headerActions,
+                ) {
                     ModalNavigationDrawer(
                         drawerContent = { GroupDrawer(groupViewModel) },
                         drawerState = drawer,
@@ -150,21 +170,23 @@ class MainActivity : ComponentActivity() {
                                     }
                                     CalendarView.DAY -> {
                                         val data by calendarViewModel.data.collectAsState()
-                                        DayScreen(
-                                            dayViewModel,
-                                            data = data,
-                                            todayState = today,
-                                            initialDate = calendarViewModel.day,
-                                            onDateChange = { calendarViewModel.day = it },
-                                            onSelectView = {
-                                                calendarViewModel.month = null
-                                                calendarViewModel.view = it
-                                            },
-                                            onSummary = { summary = it },
-                                            onToggle = { todayViewModel.toggleTask(it) },
-                                            onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
-                                            bottomBar = bottomBar,
-                                        )
+                                        key(jump) {
+                                            DayScreen(
+                                                dayViewModel,
+                                                data = data,
+                                                todayState = today,
+                                                initialDate = calendarViewModel.day,
+                                                onDateChange = { calendarViewModel.day = it },
+                                                onSelectView = {
+                                                    calendarViewModel.month = null
+                                                    calendarViewModel.view = it
+                                                },
+                                                onSummary = { summary = it },
+                                                onToggle = { todayViewModel.toggleTask(it) },
+                                                onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
+                                                bottomBar = bottomBar,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -177,6 +199,16 @@ class MainActivity : ComponentActivity() {
                     val data by calendarViewModel.data.collectAsState()
                     val rows by dayViewModel.rows.collectAsState()
                     SummarySheet(data, rows, today, date) { summary = null }
+                }
+                if (ddayOpen) {
+                    DdaySheet(
+                        today,
+                        onPin = { todayViewModel.togglePin(it) },
+                        onEdit = {
+                            ddayOpen = false
+                            editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today)
+                        },
+                    ) { ddayOpen = false }
                 }
                 EditSheet(editViewModel)
             }

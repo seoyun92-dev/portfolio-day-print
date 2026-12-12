@@ -79,7 +79,7 @@ fun YearScreen(
     var picked by remember { mutableStateOf<Int?>(null) } // 고른 해는 1월부터 보이게
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
-        Header(header, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
+        Header(header, onDateClick = { jumping = true }, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
         ViewTabs(CalendarView.YEAR, header.percent, onSelectView)
         PeriodRow(
             "${year}년",

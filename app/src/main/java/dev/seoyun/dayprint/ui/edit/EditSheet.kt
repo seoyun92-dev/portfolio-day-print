@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.edit
 
+import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -359,7 +360,7 @@ private fun RepeatLines(viewModel: EditViewModel, draft: TaskDraft, open: (Picke
                         .clickable { viewModel.update { if (it.repeatDays == bit) it else it.copy(repeatDays = it.repeatDays xor bit) } },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(name, color = if (on) Color.White else Muted, fontSize = 12.5.sp)
+                    Text(name, color = if (on) Color.White else if (i == 6) Bad else if (i == 5) Sat else Muted, fontSize = 12.5.sp)
                 }
             }
         }

@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -106,7 +107,7 @@ fun WeekScreen(
     val scroll = rememberScrollState(with(LocalDensity.current) { (HourHeight * startHour).roundToPx() })
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
-        Header(header, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
+        Header(header, onDateClick = { jumping = true }, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
         ViewTabs(CalendarView.WEEK, header.percent, onSelectView)
         val last = shown.plusDays(6)
         PeriodRow(
@@ -149,6 +150,7 @@ fun WeekScreen(
                                 color = when {
                                     day == today -> Accent
                                     i == 0 -> Bad
+                                    i == 6 -> Sat
                                     else -> Ink
                                 },
                                 fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,

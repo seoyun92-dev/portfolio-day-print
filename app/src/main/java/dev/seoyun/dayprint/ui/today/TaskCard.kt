@@ -304,7 +304,7 @@ fun repeatName(unit: RepeatUnit, lunar: Boolean): String = when (unit) {
 }
 
 fun ddayText(days: Long): String = when {
-    days == 0L -> "D-Day"
+    days == 0L -> "D-DAY"
     days > 0 -> "D-$days"
     else -> "D+${-days}"
 }
