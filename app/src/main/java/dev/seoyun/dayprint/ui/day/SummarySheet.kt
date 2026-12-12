@@ -1,5 +1,9 @@
 package dev.seoyun.dayprint.ui.day
 
+import androidx.compose.runtime.remember
+import dev.seoyun.dayprint.ui.calendar.blocksIn
+import dev.seoyun.dayprint.ui.calendar.progressIn
+import dev.seoyun.dayprint.ui.calendar.Period
 import dev.seoyun.dayprint.ui.today.within
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -152,38 +156,9 @@ fun SummarySheet(
                 Text("${date.monthValue}.${date.dayOfMonth} ${DayNames[date.dayOfWeek.value - 1]}요일", color = Muted, fontSize = 11.5.sp)
             }
 
-            Progress(items)
+            Progress(items.map { it.done to it.progress })
 
-            Section {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Title("시간", Modifier.weight(1f))
-                    Level.entries.forEach { each ->
-                        val selected = each == level
-                        Text(
-                            each.label,
-                            Modifier
-                                .padding(start = 12.dp)
-                                .clickable { level = each }
-                                .drawBehind {
-                                    if (selected) drawRect(Accent, Offset(0f, size.height - 1.5.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.5.dp.toPx()))
-                                }
-                                .padding(vertical = 3.dp),
-                            color = if (selected) Accent else Muted, fontSize = 11.5.sp,
-                        )
-                    }
-                }
-                if (plan.isEmpty() && done.isEmpty()) {
-                    Text("아직 칠한 시간이 없어요", color = Muted, fontSize = 12.sp)
-                } else {
-                    Row {
-                        Text("계획 ${duration(plan.minutes())} · 실행 ${duration(done.minutes())}", Modifier.weight(1f).alignByBaseline(), color = Muted, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace)
-                        Text("위 계획 · 아래 실행", Modifier.alignByBaseline(), color = Muted, fontSize = 10.5.sp)
-                    }
-                    val timeRows = data.rows(level, plan, done, bySub = tab != null)
-                    val longest = timeRows.maxOf { maxOf(it.planned, it.spent) }.coerceAtLeast(1)
-                    timeRows.forEach { TimeBars(it, longest) }
-                }
-            }
+            TimeSection(data, plan, done, level, bySub = tab != null) { level = it }
 
             // 계획 없이 한 일: 실행에만 칠한 것 (수면·식사 같은 '기타'는 맨 아래에 따로)
             val (routine, work) = done.partition { data.isRoutine(it) }
@@ -222,25 +197,100 @@ fun SummarySheet(
     }
 }
 
+@Composable
+private fun TimeSection(data: CalendarData, plan: List<TimeBlock>, done: List<TimeBlock>, level: Level, bySub: Boolean, onLevel: (Level) -> Unit) {
+    Section {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Title("시간", Modifier.weight(1f))
+            Level.entries.forEach { each ->
+                val selected = each == level
+                Text(
+                    each.label,
+                    Modifier
+                        .padding(start = 12.dp)
+                        .clickable { onLevel(each) }
+                        .drawBehind {
+                            if (selected) drawRect(Accent, Offset(0f, size.height - 1.5.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.5.dp.toPx()))
+                        }
+                        .padding(vertical = 3.dp),
+                    color = if (selected) Accent else Muted, fontSize = 11.5.sp,
+                )
+            }
+        }
+        if (plan.isEmpty() && done.isEmpty()) {
+            Text("아직 칠한 시간이 없어요", color = Muted, fontSize = 12.sp)
+        } else {
+            Row {
+                // 하루가 넘어 길어지면 두 줄로
+                val gap = if (maxOf(plan.minutes(), done.minutes()) >= DAY_MINUTES) "\n" else " · "
+                Text("계획 ${duration(plan.minutes())}${gap}실행 ${duration(done.minutes())}", Modifier.weight(1f).alignByBaseline(), color = Muted, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace)
+                Text("위 계획 · 아래 실행", Modifier.alignByBaseline(), color = Muted, fontSize = 10.5.sp)
+            }
+            val timeRows = data.rows(level, plan, done, bySub)
+            val longest = timeRows.maxOf { maxOf(it.planned, it.spent) }.coerceAtLeast(1)
+            timeRows.forEach { TimeBars(it, longest) }
+        }
+    }
+}
+
+// 기간 요약: 캘린더에 보이는 기간의 진행률과 시간. 날짜별 목록은 뺌
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PeriodSheet(data: CalendarData, rows: List<TimeBlock>, today: LocalDate, period: Period, onClose: () -> Unit) {
+    var level by rememberSaveable { mutableStateOf(Level.CATEGORY) }
+    val items = remember(data, period, today) { data.progressIn(period, today) }
+    val plan = remember(data, rows, period, today) { data.blocksIn(rows, period, today, BlockKind.PLAN) }
+    val done = remember(data, rows, period, today) { data.blocksIn(rows, period, today, BlockKind.DONE) }
+
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Surface,
+    ) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            val end = period.end(today)
+            fun short(day: LocalDate) = "%02d.%02d".format(day.monthValue, day.dayOfMonth)
+            Row(verticalAlignment = Alignment.Bottom) {
+                val filtered = if (period.hidden.isEmpty()) "" else " · 필터 적용"
+                Text("${period.name} 요약$filtered", Modifier.weight(1f), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("${period.from.year}.${short(period.from)} – ${short(end)}", color = Muted, fontSize = 11.5.sp)
+            }
+
+            Progress(items)
+            TimeSection(data, plan, done, level, bySub = false) { level = it }
+            DoneSection("기타", data, done.filter { data.isRoutine(it) }, totalsOnly = true)
+        }
+    }
+}
+
 // 실행한 것들을 대상별로 묶어 시간대와 합계를 보여 줌. 없으면 그리지 않음
 @Composable
-private fun DoneSection(title: String, data: CalendarData, blocks: List<TimeBlock>) {
+// totalsOnly: 여러 날을 볼 때는 시간대를 늘어놓지 않고 항목마다 합계와 날 수만
+private fun DoneSection(title: String, data: CalendarData, blocks: List<TimeBlock>, totalsOnly: Boolean = false) {
     if (blocks.isEmpty()) return
     Section {
         Row {
             Title(title, Modifier.weight(1f).alignByBaseline())
             Text(short(blocks.minutes()), Modifier.alignByBaseline(), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
         }
-        blocks.groupBy { it.subject }.forEach { (target, own) -> Line4(data.colorOfSubject(target), data.nameOf(target), ranges(own)) }
+        val groups = blocks.groupBy { it.subject }.toList().sortedByDescending { it.second.minutes() }
+        groups.forEach { (target, own) ->
+            if (totalsOnly) {
+                val days = own.map { it.date }.distinct().size
+                Line4(data.colorOfSubject(target), data.nameOf(target), short(own.minutes()), "${days}일")
+            } else {
+                Line4(data.colorOfSubject(target), data.nameOf(target), ranges(own))
+            }
+        }
     }
 }
 
 // 진행률 막대: 진한 보라 = 완료, 연보라 = 진행 중 할일이 채운 몫
 @Composable
-private fun Progress(items: List<TaskItem>) {
-    val finished = items.count { it.done }
-    val partial = items.filter { !it.done && it.progress > 0f }
-    val part = partial.sumOf { it.progress.toDouble() }.toFloat()
+private fun Progress(items: List<Pair<Boolean, Float>>) {
+    val finished = items.count { it.first }
+    val partial = items.filter { !it.first && it.second > 0f }
+    val part = partial.sumOf { it.second.toDouble() }.toFloat()
     val total = items.size
     val percent = if (total == 0) 0 else ((finished + part) * 100f / total).roundToInt()
 
@@ -307,10 +357,12 @@ private fun TimeBars(row: TimeRow, longest: Int) {
             Box(Modifier.fillMaxWidth(row.planned.toFloat() / longest).height(5.dp).background(soft, RoundedCornerShape(3.dp)))
             Box(Modifier.fillMaxWidth(row.spent.toFloat() / longest).height(5.dp).background(color, RoundedCornerShape(3.dp)))
         }
-        Column(Modifier.width(56.dp), horizontalAlignment = Alignment.End) {
-            Text(duration(row.planned), color = lerp(Surface, color, 0.55f), fontSize = 9.5.sp, lineHeight = 12.sp, fontFamily = FontFamily.Monospace)
+        // 하루가 넘는 줄이 있으면 칸을 넓힘 (막대 길이를 맞추려고 모든 줄이 같은 폭)
+        Column(Modifier.width(if (longest >= DAY_MINUTES) 76.dp else 56.dp), horizontalAlignment = Alignment.End) {
+            Text(duration(row.planned, wrap = true), textAlign = TextAlign.End, color = lerp(Surface, color, 0.55f), fontSize = 9.5.sp, lineHeight = 12.sp, fontFamily = FontFamily.Monospace)
             Text(
-                duration(row.spent),
+                duration(row.spent, wrap = true),
+                textAlign = TextAlign.End,
                 color = if (row.spent == 0) color.copy(alpha = 0.45f) else color,
                 fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace,
             )
@@ -332,7 +384,24 @@ private fun Line4(color: Color, name: String, value: String, sub: String = "", v
     }
 }
 
-private fun duration(minutes: Int) = "%02dh %02dm".format(minutes / 60, minutes % 60)
+private const val DAY_MINUTES = 24 * 60
+
+// 하루가 넘으면 년·개월·일까지 (1일=24시간, 1개월=30일, 1년=365일)
+// wrap: 좁은 칸에서는 날짜 부분과 시간 부분을 두 줄로
+private fun duration(minutes: Int, wrap: Boolean = false): String {
+    val time = "%02dh %02dm".format(minutes % DAY_MINUTES / 60, minutes % 60)
+    val total = minutes / DAY_MINUTES
+    if (total == 0) return time
+    val years = total / 365
+    val months = minOf(total % 365 / 30, 11)
+    val days = total % 365 - months * 30
+    val date = listOfNotNull(
+        "${years}년".takeIf { years > 0 },
+        "${months}개월".takeIf { months > 0 },
+        "${days}일".takeIf { days > 0 },
+    ).joinToString(" ")
+    return date + (if (wrap) "\n" else " ") + time
+}
 
 private fun short(minutes: Int) = if (minutes < 60) "${minutes}m" else duration(minutes)
 

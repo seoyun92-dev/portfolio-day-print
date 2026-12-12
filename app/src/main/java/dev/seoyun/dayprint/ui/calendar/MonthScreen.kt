@@ -80,6 +80,7 @@ fun MonthScreen(
     onOpen: (CalendarEvent, CalendarData) -> Unit,
     onDay: (LocalDate) -> Unit,
     onSelectView: (CalendarView) -> Unit,
+    onSummary: (Period) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
     val data by viewModel.data.collectAsState()
@@ -105,7 +106,9 @@ fun MonthScreen(
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
-        ViewTabs(CalendarView.MONTH, header.percent, onSelectView)
+        val period = Period("월", shown.atDay(1), shown.atEndOfMonth(), hidden)
+        val percent = remember(data, period, today) { percentOfProgress(data.progressIn(period, today)) }
+        ViewTabs(CalendarView.MONTH, percent, onSelectView) { onSummary(period) }
 
         PeriodRow(
             "${shown.year}년 ${shown.monthValue}월",

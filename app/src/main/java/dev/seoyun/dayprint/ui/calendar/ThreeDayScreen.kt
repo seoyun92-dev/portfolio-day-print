@@ -81,6 +81,7 @@ fun ThreeDayScreen(
     onSelectView: (CalendarView) -> Unit,
     onToggle: (TaskItem) -> Unit,
     onToggleSubtask: (TaskItem, Subtask) -> Unit,
+    onSummary: (Period) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
     val data by viewModel.data.collectAsState()
@@ -105,7 +106,9 @@ fun ThreeDayScreen(
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
-        ViewTabs(CalendarView.THREE, header.percent, onSelectView)
+        val period = Period("3일", center.minusDays(1), center.plusDays(1), hidden)
+        val percent = remember(data, period, today) { percentOfProgress(data.progressIn(period, today)) }
+        ViewTabs(CalendarView.THREE, percent, onSelectView) { onSummary(period) }
         val first = center.minusDays(1)
         val last = center.plusDays(1)
         PeriodRow(

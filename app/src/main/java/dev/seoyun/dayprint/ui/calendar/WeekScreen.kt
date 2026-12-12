@@ -90,6 +90,7 @@ fun WeekScreen(
     onSelectView: (CalendarView) -> Unit,
     onToggle: (TaskItem) -> Unit,
     onToggleSubtask: (TaskItem, Subtask) -> Unit,
+    onSummary: (Period) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
     val data by viewModel.data.collectAsState()
@@ -121,7 +122,9 @@ fun WeekScreen(
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
-        ViewTabs(CalendarView.WEEK, header.percent, onSelectView)
+        val period = Period("주", shown, shown.plusDays(6), hidden)
+        val percent = remember(data, period, today) { percentOfProgress(data.progressIn(period, today)) }
+        ViewTabs(CalendarView.WEEK, percent, onSelectView) { onSummary(period) }
         val last = shown.plusDays(6)
         PeriodRow(
             "${shown.monthValue}월 ${shown.dayOfMonth}일 – ${last.monthValue}월 ${last.dayOfMonth}일",

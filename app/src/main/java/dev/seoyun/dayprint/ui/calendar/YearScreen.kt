@@ -65,6 +65,7 @@ fun YearScreen(
     onDay: (LocalDate) -> Unit,
     onMonth: (YearMonth) -> Unit,
     onSelectView: (CalendarView) -> Unit,
+    onSummary: (Period) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
     val data by viewModel.data.collectAsState()
@@ -90,7 +91,9 @@ fun YearScreen(
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
-        ViewTabs(CalendarView.YEAR, header.percent, onSelectView)
+        val period = Period("년", LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31), hidden)
+        val percent = remember(data, period, today) { percentOfProgress(data.progressIn(period, today)) }
+        ViewTabs(CalendarView.YEAR, percent, onSelectView) { onSummary(period) }
         PeriodRow(
             "${year}년",
             if (year != today.year || viewModel.day != today) "올해" else null,

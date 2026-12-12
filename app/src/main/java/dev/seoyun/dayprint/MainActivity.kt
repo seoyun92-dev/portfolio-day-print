@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint
 
+import dev.seoyun.dayprint.ui.day.PeriodSheet
+import dev.seoyun.dayprint.ui.calendar.Period
 import dev.seoyun.dayprint.ui.today.percentOfItems
 import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.DdaySheet
@@ -78,6 +80,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 var summary by remember { mutableStateOf<SummaryRequest?>(null) } // 열어 둔 하루 요약
+                var period by remember { mutableStateOf<Period?>(null) } // 열어 둔 기간 요약
                 var ddayOpen by remember { mutableStateOf(false) }
                 var jump by remember { mutableStateOf(0) } // 머리말에서 날짜를 고를 때마다 일 보기를 새로 엶
                 val headerActions = remember {
@@ -148,6 +151,7 @@ class MainActivity : ComponentActivity() {
                                             calendarViewModel.view = CalendarView.MONTH
                                         },
                                         onSelectView = select,
+                                        onSummary = { period = it },
                                         bottomBar = bottomBar,
                                     )
                                     CalendarView.MONTH -> MonthScreen(
@@ -162,6 +166,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onDay = openDay,
                                         onSelectView = select,
+                                        onSummary = { period = it },
                                         bottomBar = bottomBar,
                                     )
                                     CalendarView.WEEK -> {
@@ -170,7 +175,8 @@ class MainActivity : ComponentActivity() {
                                             calendarViewModel, rows, whole, openDay, select,
                                             onToggle = { todayViewModel.toggleTask(it) },
                                             onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
-                                            bottomBar = bottomBar,
+                                            onSummary = { period = it },
+                                        bottomBar = bottomBar,
                                         )
                                     }
                                     CalendarView.THREE -> {
@@ -179,7 +185,8 @@ class MainActivity : ComponentActivity() {
                                             calendarViewModel, rows, whole, openDay, select,
                                             onToggle = { todayViewModel.toggleTask(it) },
                                             onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
-                                            bottomBar = bottomBar,
+                                            onSummary = { period = it },
+                                        bottomBar = bottomBar,
                                         )
                                     }
                                     CalendarView.DAY -> {
@@ -206,6 +213,11 @@ class MainActivity : ComponentActivity() {
                 }
                 BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
 
+                period?.let { shown ->
+                    val data by calendarViewModel.data.collectAsState()
+                    val rows by dayViewModel.rows.collectAsState()
+                    PeriodSheet(data, rows, today.today, shown) { period = null }
+                }
                 summary?.let { request ->
                     val data by calendarViewModel.data.collectAsState()
                     val rows by dayViewModel.rows.collectAsState()
