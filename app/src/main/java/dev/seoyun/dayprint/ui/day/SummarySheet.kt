@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.day
 
+import dev.seoyun.dayprint.data.repeats
 import androidx.compose.runtime.remember
 import dev.seoyun.dayprint.ui.calendar.blocksIn
 import dev.seoyun.dayprint.ui.calendar.progressIn
@@ -119,8 +120,7 @@ private fun CalendarData.rows(level: Level, plan: List<TimeBlock>, done: List<Ti
     }.sortedWith(compareByDescending<TimeRow> { it.planned }.thenByDescending { it.spent })
 }
 
-// 하루 요약: 진행률, 계획·실행 시간, 놓친 것들
-@OptIn(ExperimentalMaterial3Api::class)
+// 하루 요약과 기간 요약은 같은 틀(SummaryBody)을 씀
 @Composable
 fun SummarySheet(
     data: CalendarData,
@@ -131,12 +131,11 @@ fun SummarySheet(
     dayItems: List<TaskItem>?, // 연 화면이 보여 주던 그날의 할일 (퍼센트가 어긋나지 않게)
     onClose: () -> Unit,
 ) {
-    var level by rememberSaveable { mutableStateOf(Level.CATEGORY) }
     val today = todayState.today
     fun inTab(block: TimeBlock) =
         tab == null || data.groups.firstOrNull { it.id == data.categoryOf(block)?.groupId }.within(tab)
-    val plan = blocksOf(rows, data, date, today, BlockKind.PLAN).filter(::inTab).sortedBy { it.startMin }
-    val done = blocksOf(rows, data, date, today, BlockKind.DONE).filter(::inTab).sortedBy { it.startMin }
+    val plan = blocksOf(rows, data, date, today, BlockKind.PLAN).filter(::inTab)
+    val done = blocksOf(rows, data, date, today, BlockKind.DONE).filter(::inTab)
     val tabName = data.groups.firstOrNull { it.id == tab }?.name
     // 오늘은 필터와 상관없이 오늘 카드 전체, 다른 날은 그날의 할일
     val items: List<TaskItem> = (dayItems ?: if (date == today) {
@@ -144,6 +143,91 @@ fun SummarySheet(
     } else {
         data.events(date, date, today).distinctBy { it.task.id }.mapNotNull { itemOf(data, todayState, date, it.task.id) }
     }).filter { tab == null || it.group.within(tab) }
+    val checked = items.filter { it.done }.map { it.task.id }.toSet()
+
+    SummaryBody(
+        title = if (tabName == null) "하루 요약" else "하루 요약 · $tabName",
+        dateText = "${fullDate(date)} ${DayNames[date.dayOfWeek.value - 1]}요일",
+        data = data,
+        progress = items.map { it.done to it.progress },
+        plan = plan,
+        done = done,
+        isChecked = { taskId, _ -> taskId in checked },
+        multiDay = false,
+        bySub = tab != null,
+        onClose = onClose,
+    )
+}
+
+// 캘린더에 보이는 기간의 요약
+@Composable
+fun PeriodSheet(data: CalendarData, rows: List<TimeBlock>, today: LocalDate, period: Period, onClose: () -> Unit) {
+    val progress = remember(data, period, today) { data.progressIn(period, today) }
+    val plan = remember(data, rows, period, today) { data.blocksIn(rows, period, today, BlockKind.PLAN) }
+    val done = remember(data, rows, period, today) { data.blocksIn(rows, period, today, BlockKind.DONE) }
+    // 반복 할일은 회차(날짜)마다, 나머지는 할일이 끝났는지
+    val checked = remember(data) {
+        val repeated = data.occurrences.filter { it.doneAt != null }.map { it.taskId to (it.movedTo ?: it.date) }.toSet()
+        val tasks = data.tasks.associateBy { it.id }
+        val isChecked: (String, LocalDate) -> Boolean = { taskId, day ->
+            val task = tasks[taskId]
+            if (task?.repeats == true) (taskId to day) in repeated else task?.doneAt != null
+        }
+        isChecked
+    }
+
+    SummaryBody(
+        title = if (period.hidden.isEmpty()) "${period.name} 요약" else "${period.name} 요약 · 필터 적용",
+        dateText = "${fullDate(period.from)} – ${fullDate(period.end(today))}",
+        data = data,
+        progress = progress,
+        plan = plan,
+        done = done,
+        isChecked = checked,
+        multiDay = true,
+        bySub = false,
+        onClose = onClose,
+    )
+}
+
+private fun fullDate(date: LocalDate) = "%d.%02d.%02d".format(date.year, date.monthValue, date.dayOfMonth)
+
+// 진행률 → 시간 → 계획 없이 한 일 → 오래 걸렸는데 → 계획했는데 안 한 일 → 기타
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SummaryBody(
+    title: String,
+    dateText: String,
+    data: CalendarData,
+    progress: List<Pair<Boolean, Float>>,
+    plan: List<TimeBlock>,
+    done: List<TimeBlock>,
+    isChecked: (String, LocalDate) -> Boolean,
+    multiDay: Boolean, // 여러 날이면 항목마다 날 수를 붙이고 위의 몇 개만 먼저 보여 줌
+    bySub: Boolean,
+    onClose: () -> Unit,
+) {
+    var level by rememberSaveable { mutableStateOf(Level.CATEGORY) }
+
+    // 기타(수면·식사 등)는 맨 아래에 따로
+    val (routine, work) = done.partition { data.isRoutine(it) }
+    val planned = plan.map { it.subject to it.date }.toSet()
+    val unplanned = work.filter { (it.subject to it.date) !in planned }
+
+    // 그날 계획보다 오래 했는데 체크 안 한 것
+    val wanted = plan.filter { it.taskId != null }.groupBy { it.subject to it.date }.mapValues { it.value.minutes() }
+    val spent = done.groupBy { it.subject to it.date }
+    val over = wanted.flatMap { (key, want) ->
+        val own = spent[key].orEmpty()
+        val open = !isChecked(key.first.taskId.orEmpty(), key.second)
+        if (open && own.minutes() > want) own else emptyList()
+    }
+
+    // 계획했는데 안 한 일: 할일만, 체크한 것은 빼고
+    val missed = plan.filter {
+        val id = it.taskId
+        id != null && !isChecked(id, it.date) && (it.subject to it.date) !in spent
+    }
 
     ModalBottomSheet(
         onDismissRequest = onClose,
@@ -152,47 +236,44 @@ fun SummarySheet(
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(if (tabName == null) "하루 요약" else "하루 요약 · $tabName", Modifier.weight(1f), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("${date.monthValue}.${date.dayOfMonth} ${DayNames[date.dayOfWeek.value - 1]}요일", color = Muted, fontSize = 11.5.sp)
+                Text(title, Modifier.weight(1f), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(dateText, color = Muted, fontSize = 11.5.sp)
             }
 
-            Progress(items.map { it.done to it.progress })
+            Progress(progress)
+            TimeSection(data, plan, done, level, bySub) { level = it }
+            ListSection("계획 없이 한 일", data, unplanned, multiDay)
+            ListSection("오래 걸렸는데 체크 안 한 일", data, over, multiDay)
+            ListSection("계획했는데 안 한 일", data, missed, multiDay)
+            ListSection("기타", data, routine, multiDay)
+        }
+    }
+}
 
-            TimeSection(data, plan, done, level, bySub = tab != null) { level = it }
+private const val SHOWN_ROWS = 5
 
-            // 계획 없이 한 일: 실행에만 칠한 것 (수면·식사 같은 '기타'는 맨 아래에 따로)
-            val (routine, work) = done.partition { data.isRoutine(it) }
-            val planned = plan.map { it.subject }.toSet()
-            DoneSection("계획 없이 한 일", data, work.filter { it.subject !in planned })
-
-            // 오래 걸렸는데 체크 안 한 일
-            val over = items.filter { !it.done }.mapNotNull { item ->
-                val want = plan.filter { it.taskId == item.task.id }.minutes()
-                val spent = done.filter { it.taskId == item.task.id }.minutes()
-                if (want > 0 && spent > want) item to (spent * 100f / want).roundToInt() else null
-            }
-            if (over.isNotEmpty()) {
-                Section {
-                    Title("오래 걸렸는데 체크 안 한 일")
-                    over.forEach { (item, percent) ->
-                        val sub = if (item.subtasks.isEmpty()) "" else "세부 ${item.subtasks.count { it.done }}/${item.subtasks.size}"
-                        Line4(colorOf(item.category?.color), item.task.title, "$percent%", sub, Accent)
-                    }
-                }
-            }
-
-            // 계획했는데 안 한 일: 할일만, 체크한 것은 빼고
-            val checked = items.filter { it.done }.map { it.task.id }.toSet()
-            val worked = done.map { it.subject }.toSet()
-            val missed = plan.filter { it.taskId != null && it.taskId !in checked && it.subject !in worked }.groupBy { it.subject }
-            if (missed.isNotEmpty()) {
-                Section {
-                    Title("계획했는데 안 한 일")
-                    missed.forEach { (target, blocks) -> Line4(data.colorOfSubject(target), data.nameOf(target), ranges(blocks)) }
-                }
-            }
-
-            DoneSection("기타", data, routine)
+// 대상마다 한 줄: 이름, (여러 날이면) 날 수, 합계 시간. 없으면 그리지 않음
+@Composable
+private fun ListSection(title: String, data: CalendarData, blocks: List<TimeBlock>, multiDay: Boolean) {
+    if (blocks.isEmpty()) return
+    var all by rememberSaveable(title) { mutableStateOf(false) }
+    val groups = blocks.groupBy { it.subject }.toList().sortedByDescending { it.second.minutes() }
+    Section {
+        Row {
+            Title(title, Modifier.weight(1f).alignByBaseline())
+            Text(duration(blocks.minutes()), Modifier.alignByBaseline(), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+        }
+        val shown = if (multiDay && !all) groups.take(SHOWN_ROWS) else groups
+        shown.forEach { (target, own) ->
+            val days = if (multiDay) "%02d일".format(own.map { it.date }.distinct().size) else ""
+            Line4(data.colorOfSubject(target), data.nameOf(target), duration(own.minutes()), days)
+        }
+        if (multiDay && groups.size > SHOWN_ROWS) {
+            Text(
+                if (all) "접기" else "더 보기 (${groups.size - SHOWN_ROWS})",
+                Modifier.fillMaxWidth().clickable { all = !all }.padding(vertical = 4.dp),
+                color = Accent, fontSize = 12.sp, textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -229,58 +310,6 @@ private fun TimeSection(data: CalendarData, plan: List<TimeBlock>, done: List<Ti
             val timeRows = data.rows(level, plan, done, bySub)
             val longest = timeRows.maxOf { maxOf(it.planned, it.spent) }.coerceAtLeast(1)
             timeRows.forEach { TimeBars(it, longest) }
-        }
-    }
-}
-
-// 기간 요약: 캘린더에 보이는 기간의 진행률과 시간. 날짜별 목록은 뺌
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun PeriodSheet(data: CalendarData, rows: List<TimeBlock>, today: LocalDate, period: Period, onClose: () -> Unit) {
-    var level by rememberSaveable { mutableStateOf(Level.CATEGORY) }
-    val items = remember(data, period, today) { data.progressIn(period, today) }
-    val plan = remember(data, rows, period, today) { data.blocksIn(rows, period, today, BlockKind.PLAN) }
-    val done = remember(data, rows, period, today) { data.blocksIn(rows, period, today, BlockKind.DONE) }
-
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Surface,
-    ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-            val end = period.end(today)
-            fun short(day: LocalDate) = "%02d.%02d".format(day.monthValue, day.dayOfMonth)
-            Row(verticalAlignment = Alignment.Bottom) {
-                val filtered = if (period.hidden.isEmpty()) "" else " · 필터 적용"
-                Text("${period.name} 요약$filtered", Modifier.weight(1f), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("${period.from.year}.${short(period.from)} – ${short(end)}", color = Muted, fontSize = 11.5.sp)
-            }
-
-            Progress(items)
-            TimeSection(data, plan, done, level, bySub = false) { level = it }
-            DoneSection("기타", data, done.filter { data.isRoutine(it) }, totalsOnly = true)
-        }
-    }
-}
-
-// 실행한 것들을 대상별로 묶어 시간대와 합계를 보여 줌. 없으면 그리지 않음
-@Composable
-// totalsOnly: 여러 날을 볼 때는 시간대를 늘어놓지 않고 항목마다 합계와 날 수만
-private fun DoneSection(title: String, data: CalendarData, blocks: List<TimeBlock>, totalsOnly: Boolean = false) {
-    if (blocks.isEmpty()) return
-    Section {
-        Row {
-            Title(title, Modifier.weight(1f).alignByBaseline())
-            Text(short(blocks.minutes()), Modifier.alignByBaseline(), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
-        }
-        val groups = blocks.groupBy { it.subject }.toList().sortedByDescending { it.second.minutes() }
-        groups.forEach { (target, own) ->
-            if (totalsOnly) {
-                val days = own.map { it.date }.distinct().size
-                Line4(data.colorOfSubject(target), data.nameOf(target), short(own.minutes()), "${days}일")
-            } else {
-                Line4(data.colorOfSubject(target), data.nameOf(target), ranges(own))
-            }
         }
     }
 }
@@ -358,7 +387,7 @@ private fun TimeBars(row: TimeRow, longest: Int) {
             Box(Modifier.fillMaxWidth(row.spent.toFloat() / longest).height(5.dp).background(color, RoundedCornerShape(3.dp)))
         }
         // 하루가 넘는 줄이 있으면 칸을 넓힘 (막대 길이를 맞추려고 모든 줄이 같은 폭)
-        Column(Modifier.width(if (longest >= DAY_MINUTES) 76.dp else 56.dp), horizontalAlignment = Alignment.End) {
+        Column(Modifier.width(if (longest >= DAY_MINUTES) 82.dp else 74.dp), horizontalAlignment = Alignment.End) {
             Text(duration(row.planned, wrap = true), textAlign = TextAlign.End, color = lerp(Surface, color, 0.55f), fontSize = 9.5.sp, lineHeight = 12.sp, fontFamily = FontFamily.Monospace)
             Text(
                 duration(row.spent, wrap = true),
@@ -371,16 +400,12 @@ private fun TimeBars(row: TimeRow, longest: Int) {
 }
 
 @Composable
-private fun Line4(color: Color, name: String, value: String, sub: String = "", valueColor: Color = Ink) {
-    // 시간이 여러 줄이면 하트와 이름은 첫 줄에 맞춤
+private fun Line4(color: Color, name: String, value: String, days: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         Box(Modifier.padding(top = 3.dp)) { Heart(listOf(color), size = 12.dp) }
-        // 이름 쪽이 남는 폭을 다 가져가야 오른쪽 값이 줄마다 같은 자리에 옴
-        Row(Modifier.weight(1f).alignByBaseline(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(name, Modifier.weight(1f, fill = false).alignByBaseline(), color = Ink, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (sub.isNotEmpty()) Text(sub, Modifier.alignByBaseline(), color = Muted, fontSize = 10.5.sp)
-        }
-        Text(value, Modifier.alignByBaseline(), color = valueColor, fontSize = 12.sp, fontFamily = FontFamily.Monospace, textAlign = TextAlign.End)
+        Text(name, Modifier.weight(1f).alignByBaseline(), color = Ink, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (days.isNotEmpty()) Text(days, Modifier.alignByBaseline(), color = Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+        Text(value, Modifier.alignByBaseline(), color = Ink, fontSize = 12.sp, fontFamily = FontFamily.Monospace, textAlign = TextAlign.End)
     }
 }
 
@@ -389,7 +414,7 @@ private const val DAY_MINUTES = 24 * 60
 // 하루가 넘으면 년·개월·일까지 (1일=24시간, 1개월=30일, 1년=365일)
 // wrap: 좁은 칸에서는 날짜 부분과 시간 부분을 두 줄로
 private fun duration(minutes: Int, wrap: Boolean = false): String {
-    val time = "%02dh %02dm".format(minutes % DAY_MINUTES / 60, minutes % 60)
+    val time = span(minutes % DAY_MINUTES)
     val total = minutes / DAY_MINUTES
     if (total == 0) return time
     val years = total / 365
@@ -397,14 +422,9 @@ private fun duration(minutes: Int, wrap: Boolean = false): String {
     val days = total % 365 - months * 30
     val date = listOfNotNull(
         "${years}년".takeIf { years > 0 },
-        "${months}개월".takeIf { months > 0 },
-        "${days}일".takeIf { days > 0 },
+        "%02d개월".format(months).takeIf { months > 0 },
+        "%02d일".format(days).takeIf { days > 0 || months > 0 },
     ).joinToString(" ")
     return date + (if (wrap) "\n" else " ") + time
 }
 
-private fun short(minutes: Int) = if (minutes < 60) "${minutes}m" else duration(minutes)
-
-private fun clock(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)
-
-private fun ranges(blocks: List<TimeBlock>) = blocks.joinToString("\n") { "${clock(it.startMin)} – ${clock(it.end)}" }

@@ -126,8 +126,8 @@ fun BlockSheet(
                         val diff = spent - planned
                         Text(
                             when {
-                                diff > 0 -> "계획보다 ${span(diff)} 더 함"
-                                diff < 0 -> "계획보다 ${span(abs(diff))} 덜 함"
+                                diff > 0 -> "계획보다 ${words(diff)} 더 함"
+                                diff < 0 -> "계획보다 ${words(abs(diff))} 덜 함"
                                 else -> "계획만큼 함"
                             },
                             Modifier.weight(1f), color = Muted, fontSize = 11.sp,
@@ -177,7 +177,7 @@ private fun TimeLine(label: String, blocks: List<TimeBlock>, total: Int, totalCo
         )
         if (total > 0) {
             Text(
-                "%02dh %02dm".format(total / 60, total % 60),
+                span(total),
                 color = totalColor, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
             )
         }
@@ -186,7 +186,11 @@ private fun TimeLine(label: String, blocks: List<TimeBlock>, total: Int, totalCo
 
 private fun clock(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
 
-private fun span(minutes: Int): String = listOfNotNull(
-    (minutes / 60).takeIf { it > 0 }?.let { "${it}h" },
-    (minutes % 60).takeIf { it > 0 }?.let { "${it}m" },
+// 숫자를 세로로 맞춰 보는 곳: 언제나 두 자리 "02시간 05분"
+internal fun span(minutes: Int): String = "%02d시간 %02d분".format(minutes / 60, minutes % 60)
+
+// 문장 속에서는 "2시간 5분"
+private fun words(minutes: Int): String = listOfNotNull(
+    (minutes / 60).takeIf { it > 0 }?.let { "${it}시간" },
+    (minutes % 60).takeIf { it > 0 }?.let { "${it}분" },
 ).joinToString(" ")
