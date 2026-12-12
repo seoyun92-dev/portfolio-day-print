@@ -8,3 +8,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# 내 일정이 담긴 시작 데이터 (커밋하지 않음)
+app/src/main/assets/seed.json
