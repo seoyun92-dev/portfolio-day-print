@@ -65,6 +65,13 @@ interface TimeBlockDao {
     @Query("SELECT * FROM time_blocks WHERE deleted = 0 AND kind = 'PLAN' AND taskId = :taskId")
     suspend fun plansOf(taskId: String): List<TimeBlock>
 
+    @Query("SELECT * FROM time_blocks WHERE date BETWEEN :from AND :to ORDER BY date, startMin")
+    fun observeRows(from: LocalDate, to: LocalDate): Flow<List<TimeBlock>>
+
+    // 되돌리기 전용. 보통은 삭제 표시만 한다
+    @Query("DELETE FROM time_blocks WHERE id = :id")
+    suspend fun remove(id: String)
+
     @Upsert
     suspend fun save(block: TimeBlock)
 }

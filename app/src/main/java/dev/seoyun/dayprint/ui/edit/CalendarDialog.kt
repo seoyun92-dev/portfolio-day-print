@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +32,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.ui.common.IconAction
+import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
 import dev.seoyun.dayprint.ui.theme.Faint
@@ -86,15 +87,12 @@ fun CalendarDialog(
         onDismissRequest = onClose,
         containerColor = Surface,
         confirmButton = {
-            TextButton(
-                onClick = {
-                    onPick(picked.first(), picked.last())
-                    onClose()
-                },
-                enabled = ready,
-            ) { Text("확인") }
+            IconAction(IconPath.CHECK, if (ready) Accent else Faint, "확인", enabled = ready) {
+                onPick(picked.first(), picked.last())
+                onClose()
+            }
         },
-        dismissButton = { TextButton(onClose) { Text("취소", color = Muted) } },
+        dismissButton = { IconAction(IconPath.CLOSE, Muted, "취소", onClick = onClose) },
         text = {
             Column {
                 // 연도와 월을 각각 눌러서 바로 고름

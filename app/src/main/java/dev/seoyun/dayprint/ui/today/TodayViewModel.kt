@@ -17,6 +17,7 @@ import dev.seoyun.dayprint.data.nextDate
 import dev.seoyun.dayprint.data.repeats
 import dev.seoyun.dayprint.data.now
 import dev.seoyun.dayprint.data.seedSampleIfEmpty
+import dev.seoyun.dayprint.ui.day.repeatBlockId
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -76,7 +77,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             db.categoryDao().observeCategories(),
             combine(db.taskDao().observeTasks(), db.occurrenceDao().observe()) { tasks, occurrences -> tasks to occurrences },
             db.taskDao().observeSubtasks(),
-            db.timeBlockDao().observeBetween(monday, monday.plusDays(6)),
+            db.timeBlockDao().observeRows(monday, monday.plusDays(6)),
         ) { groups, categories, (tasks, occurrences), subtasks, blocks ->
             build(date, monday, groups, categories, tasks, occurrences, subtasks, blocks)
         }
@@ -110,6 +111,8 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         subtasks: List<Subtask>,
         blocks: List<TimeBlock>,
     ): TodayState {
+        val rowIds = blocks.map { it.id }.toSet()
+        val live = blocks.filter { !it.deleted }
         val categoryById = categories.associateBy { it.id }
         val groupById = groups.associateBy { it.id }
         val categoryIdByTask = tasks.associate { it.id to it.categoryId }
@@ -119,13 +122,14 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         fun item(task: Task, occurrence: Occurrence?): TaskItem {
             val category = categoryById[task.categoryId]
             var own = subtasks.filter { it.taskId == task.id }
-            var plan = blocks.filter { it.kind == BlockKind.PLAN && it.date == date && it.taskId == task.id }
+            var plan = live.filter { it.kind == BlockKind.PLAN && it.date == date && it.taskId == task.id }
                 .minByOrNull { it.startMin }
             if (occurrence != null) {
                 // 세부할일 체크는 회차마다 따로
                 own = own.map { it.copy(done = it.id in occurrence.checkedIds) }
                 // 반복 할일의 시간은 할일에 있음 (화면 표시용, 저장하지 않음)
-                plan = task.repeatStartMin?.let {
+                // 일 보기에서 칠했거나 지운 게 있으면 그쪽이 우선
+                if (plan == null && repeatBlockId(task.id, date) !in rowIds) plan = task.repeatStartMin?.let {
                     TimeBlock(kind = BlockKind.PLAN, date = date, startMin = it, endMin = task.repeatEndMin, taskId = task.id)
                 }
             }
@@ -152,7 +156,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
 
         val week = (0L..6L).map { offset ->
             val day = monday.plusDays(offset)
-            val colors = blocks.filter { it.kind == BlockKind.DONE && it.date == day }
+            val colors = live.filter { it.kind == BlockKind.DONE && it.date == day }
                 .mapNotNull { categoryById[it.categoryId ?: categoryIdByTask[it.taskId]]?.color }
                 .distinct()
                 .take(4)

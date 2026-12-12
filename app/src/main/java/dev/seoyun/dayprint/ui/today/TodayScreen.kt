@@ -95,7 +95,7 @@ fun TodayScreen(viewModel: TodayViewModel, onEdit: (TaskItem) -> Unit, onAddDeta
 }
 
 @Composable
-fun Header(state: TodayState, action: @Composable () -> Unit = {}) {
+fun Header(state: TodayState, onDateClick: (() -> Unit)? = null, action: @Composable () -> Unit = {}) {
     val today = state.today
     Column(Modifier.padding(start = Pad, end = Pad, top = 10.dp)) {
         // ☰ 오른쪽 끝은 화면별 버튼 자리. 버튼이 있든 없든 높이는 같게
@@ -107,6 +107,7 @@ fun Header(state: TodayState, action: @Composable () -> Unit = {}) {
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 today.dayOfMonth.toString(),
+                if (onDateClick != null) Modifier.clickable(onClick = onDateClick) else Modifier,
                 fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace,
                 letterSpacing = (-2).sp,
             )

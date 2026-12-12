@@ -14,10 +14,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import dev.seoyun.dayprint.data.Occurrence
+import dev.seoyun.dayprint.ui.calendar.CalendarView
 import dev.seoyun.dayprint.ui.calendar.CalendarViewModel
 import dev.seoyun.dayprint.ui.calendar.MonthScreen
 import dev.seoyun.dayprint.ui.common.BottomBar
 import dev.seoyun.dayprint.ui.common.MainTab
+import dev.seoyun.dayprint.ui.day.DayScreen
+import dev.seoyun.dayprint.ui.day.DayViewModel
 import dev.seoyun.dayprint.ui.edit.EditSheet
 import dev.seoyun.dayprint.ui.edit.EditViewModel
 import dev.seoyun.dayprint.ui.theme.DayprintTheme
@@ -29,6 +32,7 @@ class MainActivity : ComponentActivity() {
 
     private val editViewModel: EditViewModel by viewModels()
     private val calendarViewModel: CalendarViewModel by viewModels()
+    private val dayViewModel: DayViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,18 +54,40 @@ class MainActivity : ComponentActivity() {
                     )
                     MainTab.CALENDAR -> {
                         BackHandler { tab = MainTab.TODAY }
-                        MonthScreen(
-                            calendarViewModel,
-                            header = today,
-                            onOpen = { event, data ->
-                                var subtasks = data.subtasks.filter { it.taskId == event.task.id }
-                                // 반복 할일의 체크는 회차마다 따로
-                                val occurrence: Occurrence? = event.occurrence
-                                if (occurrence != null) subtasks = subtasks.map { it.copy(done = it.id in occurrence.checkedIds) }
-                                editViewModel.openEdit(event.task, subtasks, occurrence, today.today)
-                            },
-                            bottomBar = bottomBar,
-                        )
+                        when (calendarViewModel.view) {
+                            CalendarView.MONTH -> MonthScreen(
+                                calendarViewModel,
+                                header = today,
+                                onOpen = { event, data ->
+                                    var subtasks = data.subtasks.filter { it.taskId == event.task.id }
+                                    // 반복 할일의 체크는 회차마다 따로
+                                    val occurrence: Occurrence? = event.occurrence
+                                    if (occurrence != null) subtasks = subtasks.map { it.copy(done = it.id in occurrence.checkedIds) }
+                                    editViewModel.openEdit(event.task, subtasks, occurrence, today.today)
+                                },
+                                onDay = {
+                                    calendarViewModel.day = it
+                                    calendarViewModel.view = CalendarView.DAY
+                                },
+                                onSelectView = {
+                                    calendarViewModel.day = today.today
+                                    calendarViewModel.view = it
+                                },
+                                bottomBar = bottomBar,
+                            )
+                            CalendarView.DAY -> {
+                                val data by calendarViewModel.data.collectAsState()
+                                DayScreen(
+                                    dayViewModel,
+                                    data = data,
+                                    todayState = today,
+                                    initialDate = calendarViewModel.day,
+                                    onDateChange = { calendarViewModel.day = it },
+                                    onSelectView = { calendarViewModel.view = it },
+                                    bottomBar = bottomBar,
+                                )
+                            }
+                        }
                     }
                 }
                 EditSheet(editViewModel)

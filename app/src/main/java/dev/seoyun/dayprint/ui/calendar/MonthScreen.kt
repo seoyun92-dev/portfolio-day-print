@@ -76,6 +76,8 @@ fun MonthScreen(
     viewModel: CalendarViewModel,
     header: TodayState,
     onOpen: (CalendarEvent, CalendarData) -> Unit,
+    onDay: (LocalDate) -> Unit,
+    onSelectView: (CalendarView) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
     val data by viewModel.data.collectAsState()
@@ -89,8 +91,8 @@ fun MonthScreen(
     val hidden = viewModel.monthHidden
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
-        Header(header) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
-        ViewTabs(header.percent)
+        Header(header, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
+        ViewTabs(CalendarView.MONTH, header.percent, onSelectView)
 
         // 연·월을 누르면 달력에서 바로 이동
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -111,7 +113,7 @@ fun MonthScreen(
 
         HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->
             val month = thisMonth.plusMonths((page - START_PAGE).toLong())
-            MonthGrid(month, data, hidden, today) { onOpen(it, data) }
+            MonthGrid(month, data, hidden, today, onDay) { onOpen(it, data) }
         }
 
         bottomBar()
@@ -137,43 +139,13 @@ private fun FilterButton(active: Boolean, onClick: () -> Unit) {
     }
 }
 
-// 년·주·3일·일은 아직 화면이 없음
-@Composable
-private fun ViewTabs(percent: Int) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp)
-            .drawBehind { drawRect(Line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        listOf("년", "월", "주", "3일", "일").forEach { name ->
-            val selected = name == "월"
-            Text(
-                name,
-                Modifier
-                    .drawBehind {
-                        if (selected) drawRect(Ink, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))
-                    }
-                    .padding(vertical = 8.dp),
-                color = if (selected) Ink else Muted,
-                fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            )
-        }
-        Box(Modifier.weight(1f))
-        Text("$percent%", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-    }
-}
-
 @Composable
 private fun MonthGrid(
     month: YearMonth,
     data: CalendarData,
     hidden: Set<String>,
     today: LocalDate,
+    onDay: (LocalDate) -> Unit,
     onOpen: (CalendarEvent) -> Unit,
 ) {
     val first = month.atDay(1)
@@ -201,7 +173,7 @@ private fun MonthGrid(
         }
         repeat(weeks) { week ->
             val start = gridStart.plusDays(week * 7L)
-            Week(start, month, today, data, hidden, layoutWeek(events, start), isLast = week == weeks - 1, onOpen)
+            Week(start, month, today, data, hidden, layoutWeek(events, start), isLast = week == weeks - 1, onDay, onOpen)
         }
     }
 }
@@ -215,6 +187,7 @@ private fun Week(
     hidden: Set<String>,
     placed: List<Pair<CalendarEvent, Int>>,
     isLast: Boolean,
+    onDay: (LocalDate) -> Unit,
     onOpen: (CalendarEvent) -> Unit,
 ) {
     val end = start.plusDays(6)
@@ -226,7 +199,8 @@ private fun Week(
                 val day = start.plusDays(offset)
                 val inMonth = YearMonth.from(day) == month
                 val overflow = placed.count { (event, lane) -> lane >= MAX_LANES && day >= event.start && day <= event.end }
-                Box(Modifier.weight(1f).height(WeekHeight)) {
+                // 날짜 칸을 누르면 그날 일 보기 (막대를 누르면 수정)
+                Box(Modifier.weight(1f).height(WeekHeight).clickable { onDay(day) }) {
                     DayNumber(day, today, inMonth, if (inMonth && day < today) data.doneColors(day, hidden) else emptyList())
                     if (overflow > 0) {
                         Text(

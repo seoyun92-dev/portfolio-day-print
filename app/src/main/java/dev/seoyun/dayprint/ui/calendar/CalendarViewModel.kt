@@ -22,6 +22,10 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     var monthHidden by mutableStateOf(prefs.getStringSet("monthHidden", emptySet()).orEmpty().toSet())
         private set
 
+    // 월 ↔ 일 전환과 보고 있는 날
+    var view by mutableStateOf(CalendarView.MONTH)
+    var day by mutableStateOf<LocalDate>(LocalDate.now())
+
     fun hideInMonth(categoryIds: Set<String>) {
         monthHidden = categoryIds
         prefs.edit().putStringSet("monthHidden", categoryIds).apply()

@@ -15,15 +15,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -75,6 +80,17 @@ private val RibbonShape = GenericShape { size, _ ->
 @Composable
 fun TaskCard(item: TaskItem, today: LocalDate, onToggle: () -> Unit, onToggleSubtask: (Subtask) -> Unit, onEdit: () -> Unit) {
     var expanded by rememberSaveable(item.key) { mutableStateOf(false) }
+    // 방금 펼친 카드는 세부할일이 보이게 목록을 밀어 올림
+    var reveal by remember { mutableStateOf(false) }
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(reveal) {
+        if (reveal) {
+            withFrameNanos { } // 펼친 높이가 잡힌 다음에
+            withFrameNanos { }
+            requester.bringIntoView()
+            reveal = false
+        }
+    }
     val color = colorOf(item.category?.color)
     val fade = with(LocalDensity.current) { 70.dp.toPx() }
     val radius = with(LocalDensity.current) { 12.dp.toPx() }
@@ -82,6 +98,7 @@ fun TaskCard(item: TaskItem, today: LocalDate, onToggle: () -> Unit, onToggleSub
     Box(
         Modifier
             .fillMaxWidth()
+            .bringIntoViewRequester(requester)
             // 카드 아래쪽에 카테고리 색이 연하게 번짐
             .drawBehind {
                 drawRoundRect(
@@ -148,7 +165,10 @@ fun TaskCard(item: TaskItem, today: LocalDate, onToggle: () -> Unit, onToggleSub
                     fontWeight = FontWeight.SemiBold,
                 )
                 if (item.subtasks.isNotEmpty()) {
-                    Box(Modifier.size(28.dp).clickable { expanded = !expanded }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(28.dp).clickable {
+                        expanded = !expanded
+                        reveal = expanded
+                    }, contentAlignment = Alignment.Center) {
                         LineIcon(if (expanded) IconPath.DOWN else IconPath.RIGHT, Muted, size = 14.dp)
                     }
                 }

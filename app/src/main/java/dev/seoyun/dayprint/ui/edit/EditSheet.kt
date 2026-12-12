@@ -61,6 +61,7 @@ import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.monthDayBit
 import dev.seoyun.dayprint.data.toLunar
 import dev.seoyun.dayprint.ui.common.Heart
+import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.theme.Accent
@@ -97,18 +98,14 @@ fun EditSheet(viewModel: EditViewModel) {
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.95f).padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("취소", Modifier.clickable { viewModel.close() }.padding(vertical = 6.dp), color = Muted, fontSize = 13.sp)
+                IconAction(IconPath.CLOSE, Muted, "취소", Modifier.offset(x = (-15).dp)) { viewModel.close() }
                 Text(
                     if (draft.original == null) "할일 추가" else "할일 수정",
                     Modifier.weight(1f).padding(horizontal = 12.dp),
                     fontSize = 14.5.sp, fontWeight = FontWeight.Bold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
-                Text(
-                    "저장",
-                    Modifier.clickable { viewModel.save() }.padding(vertical = 6.dp),
-                    color = if (draft.title.isBlank()) Faint else Accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
-                )
+                IconAction(IconPath.CHECK, if (draft.title.isBlank()) Faint else Accent, "저장", Modifier.offset(x = 13.dp), size = 24.dp) { viewModel.save() }
             }
 
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -237,14 +234,18 @@ fun EditSheet(viewModel: EditViewModel) {
                         color = Accent, fontSize = 12.5.sp,
                     )
                 }
+            }
 
-                if (draft.original != null) {
-                    Text(
-                        "할일 삭제",
-                        Modifier.align(Alignment.CenterHorizontally).clickable { picker = Picker.DELETE }.padding(16.dp),
-                        color = Bad, fontSize = 12.5.sp,
-                    )
-                }
+            // 삭제는 내용이 늘어나도 항상 아래 같은 자리에
+            if (draft.original != null) {
+                IconAction(
+                    IconPath.TRASH, Bad, "할일 삭제",
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(top = 8.dp, bottom = 16.dp)
+                        .background(Bad.copy(alpha = 0.12f), CircleShape),
+                    size = 22.dp, touch = 52.dp,
+                ) { picker = Picker.DELETE }
             }
         }
     }
@@ -289,13 +290,20 @@ fun EditSheet(viewModel: EditViewModel) {
                                 viewModel.skip()
                             }) { Text("이번만", color = Accent) }
                         }
-                        TextButton({
-                            picker = null
-                            viewModel.delete()
-                        }) { Text(if (repeating) "전체" else "삭제", color = Bad) }
+                        if (repeating) {
+                            TextButton({
+                                picker = null
+                                viewModel.delete()
+                            }) { Text("전체", color = Bad) }
+                        } else {
+                            IconAction(IconPath.TRASH, Bad, "삭제") {
+                                picker = null
+                                viewModel.delete()
+                            }
+                        }
                     }
                 },
-                dismissButton = { TextButton({ picker = null }) { Text("취소", color = Muted) } },
+                dismissButton = { IconAction(IconPath.CLOSE, Muted, "취소") { picker = null } },
                 containerColor = Surface,
             )
         }
@@ -537,12 +545,12 @@ private fun TimeDialog(initial: Int, onClose: () -> Unit, onPick: (Int) -> Unit)
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = {
-            TextButton({
+            IconAction(IconPath.CHECK, Accent, "확인") {
                 onPick(state.hour * 60 + state.minute)
                 onClose()
-            }) { Text("확인") }
+            }
         },
-        dismissButton = { TextButton(onClose) { Text("취소", color = Muted) } },
+        dismissButton = { IconAction(IconPath.CLOSE, Muted, "취소", onClick = onClose) },
         text = { TimePicker(state) },
         containerColor = Surface,
     )
