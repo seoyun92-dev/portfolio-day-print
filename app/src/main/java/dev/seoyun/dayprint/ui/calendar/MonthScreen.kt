@@ -82,34 +82,25 @@ fun MonthScreen(
 ) {
     val data by viewModel.data.collectAsState()
     val today = header.today
-    val pager = rememberPagerState(initialPage = START_PAGE) { PAGES }
     val scope = rememberCoroutineScope()
     val thisMonth = YearMonth.from(today)
+    val initial = START_PAGE + ChronoUnit.MONTHS.between(thisMonth, viewModel.month ?: thisMonth).toInt()
+    val pager = rememberPagerState(initialPage = initial) { PAGES }
     val shown = thisMonth.plusMonths((pager.currentPage - START_PAGE).toLong())
     var jumping by remember { mutableStateOf(false) }
     var filtering by remember { mutableStateOf(false) }
-    val hidden = viewModel.monthHidden
+    val hidden = viewModel.hidden(CalendarView.MONTH)
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         Header(header, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
         ViewTabs(CalendarView.MONTH, header.percent, onSelectView)
 
-        // 연·월을 누르면 달력에서 바로 이동
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "${shown.year}년 ${shown.monthValue}월 ▾",
-                Modifier.clickable { jumping = true }.padding(vertical = 4.dp),
-                fontSize = 14.sp, fontWeight = FontWeight.Bold,
-            )
-            Box(Modifier.weight(1f))
-            if (shown != thisMonth) {
-                Text(
-                    "이번 달",
-                    Modifier.clickable { scope.launch { pager.animateScrollToPage(START_PAGE) } }.padding(4.dp),
-                    color = Accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
+        PeriodRow(
+            "${shown.year}년 ${shown.monthValue}월",
+            if (shown != thisMonth) "이번 달" else null,
+            onLabel = { jumping = true },
+            onReset = { scope.launch { pager.animateScrollToPage(START_PAGE) } },
+        )
 
         HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->
             val month = thisMonth.plusMonths((page - START_PAGE).toLong())
@@ -119,7 +110,7 @@ fun MonthScreen(
         bottomBar()
     }
 
-    if (filtering) FilterSheet(data, hidden, viewModel::hideInMonth) { filtering = false }
+    if (filtering) FilterSheet("월 보기에 표시", data, hidden, { viewModel.hide(CalendarView.MONTH, it) }) { filtering = false }
 
     if (jumping) {
         val first = shown.atDay(1)
@@ -132,7 +123,7 @@ fun MonthScreen(
 
 // 걸러 보는 중이면 보라색 + 작은 점
 @Composable
-private fun FilterButton(active: Boolean, onClick: () -> Unit) {
+fun FilterButton(active: Boolean, onClick: () -> Unit) {
     Box(Modifier.size(width = 28.dp, height = 22.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         LineIcon(IconPath.FILTER, if (active) Accent else Faint, size = 19.dp, strokeWidth = 1.7f)
         if (active) Box(Modifier.align(Alignment.TopEnd).padding(end = 2.dp).size(6.dp).background(Accent, CircleShape))

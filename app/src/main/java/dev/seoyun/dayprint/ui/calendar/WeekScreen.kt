@@ -1,0 +1,323 @@
+package dev.seoyun.dayprint.ui.calendar
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.data.BlockKind
+import dev.seoyun.dayprint.data.DateType
+import dev.seoyun.dayprint.data.Subtask
+import dev.seoyun.dayprint.data.TimeBlock
+import dev.seoyun.dayprint.ui.day.PaintTarget
+import dev.seoyun.dayprint.ui.day.end
+import dev.seoyun.dayprint.ui.day.target
+import dev.seoyun.dayprint.ui.edit.CalendarDialog
+import dev.seoyun.dayprint.ui.theme.Accent
+import dev.seoyun.dayprint.ui.theme.Bad
+import dev.seoyun.dayprint.ui.theme.Bg
+import dev.seoyun.dayprint.ui.theme.Ink
+import dev.seoyun.dayprint.ui.theme.Line
+import dev.seoyun.dayprint.ui.theme.Muted
+import dev.seoyun.dayprint.ui.theme.Surface
+import dev.seoyun.dayprint.ui.today.Header
+import dev.seoyun.dayprint.ui.today.TaskItem
+import dev.seoyun.dayprint.ui.today.TodayState
+import dev.seoyun.dayprint.ui.today.colorOf
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.launch
+
+private const val PAGES = 5200
+private const val THIS_PAGE = PAGES / 2 // 이번 주
+private const val MAX_BARS = 3
+private val HourHeight = 34.dp
+private val Gutter = 20.dp
+private val SundayFirst = listOf("일", "월", "화", "수", "목", "금", "토")
+
+private fun sundayOf(date: LocalDate): LocalDate = date.minusDays((date.dayOfWeek.value % 7).toLong())
+
+@Composable
+fun WeekScreen(
+    viewModel: CalendarViewModel,
+    rows: List<TimeBlock>,
+    header: TodayState,
+    onDay: (LocalDate) -> Unit,
+    onSelectView: (CalendarView) -> Unit,
+    onToggle: (TaskItem) -> Unit,
+    onToggleSubtask: (TaskItem, Subtask) -> Unit,
+    bottomBar: @Composable () -> Unit,
+) {
+    val data by viewModel.data.collectAsState()
+    val today = header.today
+    val pager = rememberPagerState(initialPage = THIS_PAGE) { PAGES }
+    val scope = rememberCoroutineScope()
+    val thisWeek = sundayOf(today)
+    val shown = thisWeek.plusWeeks((pager.currentPage - THIS_PAGE).toLong())
+    var jumping by remember { mutableStateOf(false) }
+    var filtering by remember { mutableStateOf(false) }
+    var opened by remember { mutableStateOf<Opened?>(null) } // 시트를 연 블록
+    val hidden = viewModel.hidden(CalendarView.WEEK)
+    val now = nowMinute()
+    // 주를 넘겨도 보던 시각이 유지되게 하나로 씀
+    val startHour = (now / 60 - 6).coerceAtLeast(0)
+    val scroll = rememberScrollState(with(LocalDensity.current) { (HourHeight * startHour).roundToPx() })
+
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+        Header(header, action = { FilterButton(active = hidden.isNotEmpty()) { filtering = true } })
+        ViewTabs(CalendarView.WEEK, header.percent, onSelectView)
+        val last = shown.plusDays(6)
+        PeriodRow(
+            "${shown.monthValue}월 ${shown.dayOfMonth}일 – ${last.monthValue}월 ${last.dayOfMonth}일",
+            if (shown != thisWeek) "이번 주" else null,
+            onLabel = { jumping = true },
+            onReset = { scope.launch { pager.animateScrollToPage(THIS_PAGE) } },
+        )
+
+        HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->
+            val start = thisWeek.plusWeeks((page - THIS_PAGE).toLong())
+            val days = (0L..6L).map { start.plusDays(it) }
+            // 오늘은 계획 | 실행 두 칸이라 넓게
+            val weights = days.map { if (it == today) 2f else 1f }
+            val bars = remember(data, start, today, hidden) {
+                val ranges = data.events(start, start.plusDays(6), today)
+                    .filter { it.task.dateType == DateType.RANGE && (it.task.categoryId ?: NO_CATEGORY) !in hidden }
+                layoutWeek(ranges, start)
+            }
+            val painted = remember(data, rows, start, today, hidden) {
+                days.map { day -> kindsOf(day, today).map { it to data.painted(rows, day, today, it, hidden) } }
+            }
+
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                    .background(Surface, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+            ) {
+                // 요일·날짜. 누르면 그날 일 보기
+                Row(Modifier.fillMaxWidth().padding(start = Gutter)) {
+                    days.forEachIndexed { i, day ->
+                        Column(
+                            Modifier.weight(weights[i]).todayTint(day == today).clickable { onDay(day) }.padding(vertical = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                "${SundayFirst[i]} ${day.dayOfMonth}",
+                                color = when {
+                                    day == today -> Accent
+                                    i == 0 -> Bad
+                                    else -> Ink
+                                },
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                            )
+                            Row(Modifier.fillMaxWidth()) {
+                                kindsOf(day, today).forEach {
+                                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                        Text(it.label, color = Muted, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Bars(bars, start, today, weights)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+
+                Row(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
+                    Column(Modifier.width(Gutter)) {
+                        val current = today in days
+                        repeat(24) { hour ->
+                            val isNow = current && now / 60 == hour
+                            Text(
+                                hour.toString().padStart(2, '0'),
+                                Modifier.height(HourHeight).padding(top = 3.dp),
+                                color = if (isNow) Accent else Muted,
+                                fontSize = 9.sp, fontFamily = FontFamily.Monospace,
+                                fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                    days.forEachIndexed { i, day ->
+                        DayColumn(
+                            painted[i],
+                            nowMin = if (day == today) now else null,
+                            modifier = Modifier.weight(weights[i]),
+                        ) { opened = Opened(day, it) }
+                    }
+                }
+            }
+        }
+
+        bottomBar()
+    }
+
+    opened?.let { OpenedSheet(it, data, rows, header, onToggle, onToggleSubtask) { opened = null } }
+
+    if (filtering) {
+        FilterSheet("주 보기에 표시", data, hidden, { viewModel.hide(CalendarView.WEEK, it) }) { filtering = false }
+    }
+
+    if (jumping) {
+        CalendarDialog(false, shown, shown, { jumping = false }) { date, _ ->
+            val weeks = ChronoUnit.WEEKS.between(thisWeek, sundayOf(date)).toInt()
+            scope.launch { pager.scrollToPage((THIS_PAGE + weeks).coerceIn(0, PAGES - 1)) }
+        }
+    }
+}
+
+private fun Modifier.todayTint(today: Boolean) =
+    if (today) background(lerp(Surface, Accent, 0.07f)) else this
+
+// 요일 아래 기간 할일 막대 (월 보기와 같은 모양)
+@Composable
+private fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, today: LocalDate, weights: List<Float>) {
+    if (placed.isEmpty()) return
+    val end = start.plusDays(6)
+    val lanes = minOf(placed.maxOf { it.second } + 1, MAX_BARS)
+    val more = placed.count { it.second >= MAX_BARS }
+
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = Gutter, top = 4.dp, bottom = 3.dp).height(15.dp * lanes)) {
+        val unit = maxWidth / weights.sum()
+        placed.filter { it.second < MAX_BARS }.forEach { (event, lane) ->
+            val from = ChronoUnit.DAYS.between(start, maxOf(event.start, start)).toInt()
+            val to = ChronoUnit.DAYS.between(start, minOf(event.end, end)).toInt()
+            val x = unit * weights.take(from).sum()
+            val width = unit * weights.subList(from, to + 1).sum()
+            val color = colorOf(event.color)
+            val cutLeft = event.start < start
+            val shape = RoundedCornerShape(
+                topStart = if (cutLeft) 0.dp else 3.dp, bottomStart = if (cutLeft) 0.dp else 3.dp,
+                topEnd = if (event.end > end) 0.dp else 3.dp, bottomEnd = if (event.end > end) 0.dp else 3.dp,
+            )
+            Box(
+                Modifier
+                    .offset(x = x + 1.dp, y = 15.dp * lane)
+                    .width(width - 2.dp)
+                    .height(13.dp)
+                    .alpha(if (event.done) 0.4f else if (event.end < today) 0.6f else 1f)
+                    .clip(shape)
+                    .background(lerp(Surface, color, 0.22f))
+                    .drawBehind { if (!cutLeft) drawRect(color, size = Size(2.5.dp.toPx(), size.height)) },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    event.task.title,
+                    Modifier.padding(start = 4.dp),
+                    color = lerp(Ink, color, 0.75f),
+                    fontSize = 9.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium,
+                    textDecoration = if (event.done) TextDecoration.LineThrough else null,
+                    maxLines = 1, softWrap = false,
+                )
+            }
+        }
+    }
+    if (more > 0) Text("+$more", Modifier.padding(start = Gutter), color = Muted, fontSize = 9.sp)
+}
+
+// 블록이 세로로 이어지는 타임라인
+@Composable
+private fun DayColumn(sides: List<Pair<BlockKind, List<Painted>>>, nowMin: Int?, modifier: Modifier, onOpen: (PaintTarget) -> Unit) {
+    val open by rememberUpdatedState(onOpen)
+    Box(
+        modifier
+            .height(HourHeight * 24)
+            .todayTint(nowMin != null)
+            .drawBehind {
+                val row = HourHeight.toPx()
+                repeat(24) { drawLine(Line.copy(alpha = 0.7f), Offset(0f, row * (it + 1)), Offset(size.width, row * (it + 1)), 1.dp.toPx()) }
+            },
+    ) {
+        Row(Modifier.fillMaxSize()) {
+            sides.forEach { (kind, blocks) ->
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(horizontal = 1.dp)
+                        .pointerInput(blocks) {
+                            detectTapGestures { position ->
+                                val minute = (position.y / HourHeight.toPx() * 60).toInt()
+                                blocks.at(minute)?.let { open(it.block.target) }
+                            }
+                        },
+                ) {
+                    blocks.forEach { Block(it, kind) }
+                }
+            }
+        }
+        if (nowMin != null) {
+            Box(Modifier.offset(y = HourHeight * (nowMin / 60f)).fillMaxWidth().height(2.dp).background(Accent))
+        }
+    }
+}
+
+// 실행은 진한 색, 계획은 연한 색 + 왼쪽 색 선. 1시간 이상만 이름
+@Composable
+private fun Block(painted: Painted, kind: BlockKind) {
+    val block = painted.block
+    val length = block.end - block.startMin
+    val plan = kind == BlockKind.PLAN
+    Box(
+        Modifier
+            .offset(y = HourHeight * (block.startMin / 60f))
+            .fillMaxWidth()
+            .height(maxOf(HourHeight * (length / 60f) - 1.dp, 3.dp))
+            .clip(RoundedCornerShape(3.dp))
+            .background(if (plan) lerp(Surface, painted.color, 0.22f) else painted.color)
+            .drawBehind { if (plan) drawRect(painted.color, size = Size(2.dp.toPx(), size.height)) },
+    ) {
+        if (length >= 60) {
+            Text(
+                painted.name,
+                Modifier.padding(start = if (plan) 4.dp else 2.dp, top = 2.dp),
+                color = if (plan) lerp(Ink, painted.color, 0.75f) else Color.White,
+                fontSize = 8.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+            )
+        }
+    }
+}

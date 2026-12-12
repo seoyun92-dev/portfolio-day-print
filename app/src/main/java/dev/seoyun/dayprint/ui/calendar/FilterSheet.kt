@@ -41,7 +41,7 @@ private enum class Mark { ON, PARTIAL, OFF }
 // 숨긴 것만 기억한다. 그래야 새로 만든 카테고리는 처음부터 보임
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilterSheet(data: CalendarData, hidden: Set<String>, onChange: (Set<String>) -> Unit, onClose: () -> Unit) {
+fun FilterSheet(title: String, data: CalendarData, hidden: Set<String>, onChange: (Set<String>) -> Unit, onClose: () -> Unit) {
     val topGroups = data.groups.filter { it.parentId == null }
     val groupById = data.groups.associateBy { it.id }
     val all = data.categories.map { it.id }.toSet() + NO_CATEGORY
@@ -53,7 +53,7 @@ fun FilterSheet(data: CalendarData, hidden: Set<String>, onChange: (Set<String>)
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("월 보기에 표시", Modifier.weight(1f), fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                Text(title, Modifier.weight(1f), fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
                 // 모두 해제 · 모두 선택
                 Box(Modifier.clickable { onChange(all) }.padding(5.dp)) { CheckMark(Mark.OFF) }
                 Box(Modifier.clickable { onChange(emptySet()) }.padding(5.dp)) { CheckMark(Mark.ON) }

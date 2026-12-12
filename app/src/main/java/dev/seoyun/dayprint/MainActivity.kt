@@ -18,6 +18,9 @@ import dev.seoyun.dayprint.data.Occurrence
 import dev.seoyun.dayprint.ui.calendar.CalendarView
 import dev.seoyun.dayprint.ui.calendar.CalendarViewModel
 import dev.seoyun.dayprint.ui.calendar.MonthScreen
+import dev.seoyun.dayprint.ui.calendar.ThreeDayScreen
+import dev.seoyun.dayprint.ui.calendar.WeekScreen
+import dev.seoyun.dayprint.ui.calendar.YearScreen
 import dev.seoyun.dayprint.ui.common.BottomBar
 import dev.seoyun.dayprint.ui.common.MainTab
 import dev.seoyun.dayprint.ui.day.DayScreen
@@ -60,7 +63,28 @@ class MainActivity : ComponentActivity() {
                     )
                     MainTab.CALENDAR -> {
                         BackHandler { tab = MainTab.TODAY }
+                        // 다른 보기에서 옮겨 갈 때는 오늘·이번 달부터
+                        val select = { view: CalendarView ->
+                            calendarViewModel.day = today.today
+                            calendarViewModel.month = null
+                            calendarViewModel.view = view
+                        }
+                        val openDay = { date: LocalDate ->
+                            calendarViewModel.day = date
+                            calendarViewModel.view = CalendarView.DAY
+                        }
                         when (calendarViewModel.view) {
+                            CalendarView.YEAR -> YearScreen(
+                                calendarViewModel,
+                                header = today,
+                                onDay = openDay,
+                                onMonth = {
+                                    calendarViewModel.month = it
+                                    calendarViewModel.view = CalendarView.MONTH
+                                },
+                                onSelectView = select,
+                                bottomBar = bottomBar,
+                            )
                             CalendarView.MONTH -> MonthScreen(
                                 calendarViewModel,
                                 header = today,
@@ -71,16 +95,28 @@ class MainActivity : ComponentActivity() {
                                     if (occurrence != null) subtasks = subtasks.map { it.copy(done = it.id in occurrence.checkedIds) }
                                     editViewModel.openEdit(event.task, subtasks, occurrence, today.today)
                                 },
-                                onDay = {
-                                    calendarViewModel.day = it
-                                    calendarViewModel.view = CalendarView.DAY
-                                },
-                                onSelectView = {
-                                    calendarViewModel.day = today.today
-                                    calendarViewModel.view = it
-                                },
+                                onDay = openDay,
+                                onSelectView = select,
                                 bottomBar = bottomBar,
                             )
+                            CalendarView.WEEK -> {
+                                val rows by dayViewModel.rows.collectAsState()
+                                WeekScreen(
+                                    calendarViewModel, rows, today, openDay, select,
+                                    onToggle = { todayViewModel.toggleTask(it) },
+                                    onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
+                                    bottomBar = bottomBar,
+                                )
+                            }
+                            CalendarView.THREE -> {
+                                val rows by dayViewModel.rows.collectAsState()
+                                ThreeDayScreen(
+                                    calendarViewModel, rows, today, openDay, select,
+                                    onToggle = { todayViewModel.toggleTask(it) },
+                                    onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
+                                    bottomBar = bottomBar,
+                                )
+                            }
                             CalendarView.DAY -> {
                                 val data by calendarViewModel.data.collectAsState()
                                 DayScreen(
@@ -89,7 +125,10 @@ class MainActivity : ComponentActivity() {
                                     todayState = today,
                                     initialDate = calendarViewModel.day,
                                     onDateChange = { calendarViewModel.day = it },
-                                    onSelectView = { calendarViewModel.view = it },
+                                    onSelectView = {
+                                        calendarViewModel.month = null
+                                        calendarViewModel.view = it
+                                    },
                                     onSummary = { summary = it },
                                     onToggle = { todayViewModel.toggleTask(it) },
                                     onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },

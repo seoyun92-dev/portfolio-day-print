@@ -22,9 +22,8 @@ import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
 
-enum class CalendarView { MONTH, DAY }
+enum class CalendarView { YEAR, MONTH, WEEK, THREE, DAY }
 
-// 년·주·3일은 아직 화면이 없음
 @Composable
 fun ViewTabs(current: CalendarView, percent: Int, onSelect: (CalendarView) -> Unit, onPercent: (() -> Unit)? = null) {
     Row(
@@ -36,12 +35,12 @@ fun ViewTabs(current: CalendarView, percent: Int, onSelect: (CalendarView) -> Un
         horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        listOf("년" to null, "월" to CalendarView.MONTH, "주" to null, "3일" to null, "일" to CalendarView.DAY).forEach { (name, view) ->
+        listOf("년", "월", "주", "3일", "일").zip(CalendarView.entries).forEach { (name, view) ->
             val selected = view == current
             Text(
                 name,
                 Modifier
-                    .clickable(enabled = view != null) { view?.let(onSelect) }
+                    .clickable { onSelect(view) }
                     .drawBehind {
                         if (selected) drawRect(Ink, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))
                     }
