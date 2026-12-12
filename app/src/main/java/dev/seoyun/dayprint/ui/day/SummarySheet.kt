@@ -1,0 +1,310 @@
+package dev.seoyun.dayprint.ui.day
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.data.BlockKind
+import dev.seoyun.dayprint.data.TimeBlock
+import dev.seoyun.dayprint.ui.calendar.CalendarData
+import dev.seoyun.dayprint.ui.calendar.events
+import dev.seoyun.dayprint.ui.common.Heart
+import dev.seoyun.dayprint.ui.theme.Accent
+import dev.seoyun.dayprint.ui.theme.Ink
+import dev.seoyun.dayprint.ui.theme.Line
+import dev.seoyun.dayprint.ui.theme.Muted
+import dev.seoyun.dayprint.ui.theme.Surface
+import dev.seoyun.dayprint.ui.today.DayNames
+import dev.seoyun.dayprint.ui.today.TaskItem
+import dev.seoyun.dayprint.ui.today.TodayState
+import dev.seoyun.dayprint.ui.today.colorOf
+import java.time.LocalDate
+import kotlin.math.roundToInt
+
+// 진행률 범례의 하트 색 (완료는 Accent)
+private val LightAccent = Color(0xFFB9A8EE)
+private val Rest = Color(0xFFDCDFE6)
+
+private enum class Level(val label: String) { GROUP("그룹"), CATEGORY("카테고리"), TASK("할일") }
+
+// 시간 비교 한 줄
+private data class TimeRow(val name: String, val colors: List<Color>, val planned: Int, val spent: Int)
+
+// 블록이 가리키는 것: 할일이면 할일, 아니면 '기타' 카테고리
+private val TimeBlock.subject: PaintTarget
+    get() = if (taskId != null) PaintTarget(taskId, null) else PaintTarget(null, categoryId)
+
+private fun List<TimeBlock>.minutes() = sumOf { it.end - it.startMin }
+
+private fun CalendarData.categoryOf(block: TimeBlock) =
+    categories.firstOrNull { it.id == (tasks.firstOrNull { t -> t.id == block.taskId }?.categoryId ?: block.categoryId) }
+
+private fun CalendarData.nameOf(target: PaintTarget) =
+    tasks.firstOrNull { it.id == target.taskId }?.title
+        ?: categories.firstOrNull { it.id == target.categoryId }?.name
+        ?: "미지정"
+
+private fun CalendarData.colorOfSubject(target: PaintTarget): Color {
+    val task = tasks.firstOrNull { it.id == target.taskId }
+    return colorOf(categories.firstOrNull { it.id == (task?.categoryId ?: target.categoryId) }?.color)
+}
+
+private fun CalendarData.rows(level: Level, plan: List<TimeBlock>, done: List<TimeBlock>): List<TimeRow> {
+    fun key(block: TimeBlock): String = when (level) {
+        Level.TASK -> block.taskId ?: block.categoryId.orEmpty()
+        Level.CATEGORY -> categoryOf(block)?.id.orEmpty()
+        Level.GROUP -> {
+            val group = groups.firstOrNull { it.id == categoryOf(block)?.groupId }
+            group?.parentId ?: group?.id.orEmpty()
+        }
+    }
+    val planned = plan.groupBy(::key)
+    val spent = done.groupBy(::key)
+    return (planned.keys + spent.keys).map { id ->
+        val blocks = planned[id].orEmpty() + spent[id].orEmpty()
+        val colors = blocks.mapNotNull { categoryOf(it)?.color }.distinct().take(4).map { colorOf(it) }
+            .ifEmpty { listOf(colorOf(null)) }
+        val name = when (level) {
+            Level.TASK -> nameOf(blocks.first().subject)
+            Level.CATEGORY -> categories.firstOrNull { it.id == id }?.name
+            Level.GROUP -> groups.firstOrNull { it.id == id }?.name
+        } ?: "미지정"
+        TimeRow(name, colors, planned[id].orEmpty().minutes(), spent[id].orEmpty().minutes())
+    }.sortedWith(compareByDescending<TimeRow> { it.planned }.thenByDescending { it.spent })
+}
+
+// 하루 요약: 진행률, 계획·실행 시간, 놓친 것들
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SummarySheet(data: CalendarData, rows: List<TimeBlock>, todayState: TodayState, date: LocalDate, onClose: () -> Unit) {
+    var level by rememberSaveable { mutableStateOf(Level.CATEGORY) }
+    val today = todayState.today
+    val plan = blocksOf(rows, data, date, today, BlockKind.PLAN).sortedBy { it.startMin }
+    val done = blocksOf(rows, data, date, today, BlockKind.DONE).sortedBy { it.startMin }
+    // 오늘은 필터와 상관없이 오늘 카드 전체, 다른 날은 그날의 할일
+    val items: List<TaskItem> = if (date == today) {
+        todayState.all
+    } else {
+        data.events(date, date, today).distinctBy { it.task.id }.mapNotNull { itemOf(data, todayState, date, it.task.id) }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Surface,
+    ) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("하루 요약", Modifier.weight(1f), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("${date.monthValue}.${date.dayOfMonth} ${DayNames[date.dayOfWeek.value - 1]}요일", color = Muted, fontSize = 11.5.sp)
+            }
+
+            Progress(items)
+
+            Section {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Title("시간", Modifier.weight(1f))
+                    Level.entries.forEach { each ->
+                        val selected = each == level
+                        Text(
+                            each.label,
+                            Modifier
+                                .padding(start = 12.dp)
+                                .clickable { level = each }
+                                .drawBehind {
+                                    if (selected) drawRect(Accent, Offset(0f, size.height - 1.5.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.5.dp.toPx()))
+                                }
+                                .padding(vertical = 3.dp),
+                            color = if (selected) Accent else Muted, fontSize = 11.5.sp,
+                        )
+                    }
+                }
+                if (plan.isEmpty() && done.isEmpty()) {
+                    Text("아직 칠한 시간이 없어요", color = Muted, fontSize = 12.sp)
+                } else {
+                    Row {
+                        Text("계획 ${duration(plan.minutes())} · 실행 ${duration(done.minutes())}", Modifier.weight(1f).alignByBaseline(), color = Muted, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace)
+                        Text("위 계획 · 아래 실행", Modifier.alignByBaseline(), color = Muted, fontSize = 10.5.sp)
+                    }
+                    val timeRows = data.rows(level, plan, done)
+                    val longest = timeRows.maxOf { maxOf(it.planned, it.spent) }.coerceAtLeast(1)
+                    timeRows.forEach { TimeBars(it, longest) }
+                }
+            }
+
+            // 계획 없이 한 일: 실행에만 칠한 것
+            val planned = plan.map { it.subject }.toSet()
+            val surprise = done.filter { it.subject !in planned }.groupBy { it.subject }
+            if (surprise.isNotEmpty()) {
+                Section {
+                    Row {
+                        Title("계획 없이 한 일", Modifier.weight(1f).alignByBaseline())
+                        Text(short(surprise.values.flatten().minutes()), Modifier.alignByBaseline(), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                    }
+                    surprise.forEach { (target, blocks) -> Line4(data.colorOfSubject(target), data.nameOf(target), ranges(blocks)) }
+                }
+            }
+
+            // 오래 걸렸는데 체크 안 한 일
+            val over = items.filter { !it.done }.mapNotNull { item ->
+                val want = plan.filter { it.taskId == item.task.id }.minutes()
+                val spent = done.filter { it.taskId == item.task.id }.minutes()
+                if (want > 0 && spent > want) item to (spent * 100f / want).roundToInt() else null
+            }
+            if (over.isNotEmpty()) {
+                Section {
+                    Title("오래 걸렸는데 체크 안 한 일")
+                    over.forEach { (item, percent) ->
+                        val sub = if (item.subtasks.isEmpty()) "" else "세부 ${item.subtasks.count { it.done }}/${item.subtasks.size}"
+                        Line4(colorOf(item.category?.color), item.task.title, "$percent%", sub, Accent)
+                    }
+                }
+            }
+
+            // 계획했는데 안 한 일: 할일만, 체크한 것은 빼고
+            val checked = items.filter { it.done }.map { it.task.id }.toSet()
+            val worked = done.map { it.subject }.toSet()
+            val missed = plan.filter { it.taskId != null && it.taskId !in checked && it.subject !in worked }.groupBy { it.subject }
+            if (missed.isNotEmpty()) {
+                Section {
+                    Title("계획했는데 안 한 일")
+                    missed.forEach { (target, blocks) -> Line4(data.colorOfSubject(target), data.nameOf(target), ranges(blocks)) }
+                }
+            }
+        }
+    }
+}
+
+// 진행률 막대: 진한 보라 = 완료, 연보라 = 진행 중 할일이 채운 몫
+@Composable
+private fun Progress(items: List<TaskItem>) {
+    val finished = items.count { it.done }
+    val partial = items.filter { !it.done && it.progress > 0f }
+    val part = partial.sumOf { it.progress.toDouble() }.toFloat()
+    val total = items.size
+    val percent = if (total == 0) 0 else ((finished + part) * 100f / total).roundToInt()
+
+    Section {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("$percent%", color = Accent, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+            Row(
+                Modifier.weight(1f).padding(start = 12.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(lerp(Surface, Accent, 0.16f)),
+            ) {
+                if (total > 0) {
+                    val solid = finished.toFloat() / total
+                    val light = part / total
+                    if (solid > 0f) Box(Modifier.weight(solid).height(6.dp).background(Accent))
+                    if (light > 0f) Box(Modifier.weight(light).height(6.dp).background(LightAccent))
+                    if (solid + light < 1f) Box(Modifier.weight(1f - solid - light))
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Count(Accent, "완료", finished)
+            Count(LightAccent, "진행 중", partial.size)
+            Count(Rest, "남음", total - finished - partial.size)
+            Text("할일 ${total}개", Modifier.weight(1f), color = Muted, fontSize = 11.sp, textAlign = TextAlign.End)
+        }
+    }
+}
+
+@Composable
+private fun Count(color: Color, label: String, count: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Heart(listOf(color), size = 10.dp)
+        // 한글과 숫자는 글자체가 달라 밑선에 맞춰야 나란함
+        Text(label, Modifier.alignByBaseline(), color = Muted, fontSize = 12.sp)
+        Text("$count", Modifier.alignByBaseline(), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+    }
+}
+
+// 상자 없이 얇은 구분선으로만 나눔
+@Composable
+private fun Section(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind { drawLine(Line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
+            .padding(vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun Title(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, color = Muted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+}
+
+@Composable
+private fun TimeBars(row: TimeRow, longest: Int) {
+    val color = row.colors.first()
+    val soft = lerp(Surface, color, 0.3f)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Heart(row.colors, size = 12.dp)
+        Text(row.name, Modifier.width(72.dp), color = Ink, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Box(Modifier.fillMaxWidth(row.planned.toFloat() / longest).height(5.dp).background(soft, RoundedCornerShape(3.dp)))
+            Box(Modifier.fillMaxWidth(row.spent.toFloat() / longest).height(5.dp).background(color, RoundedCornerShape(3.dp)))
+        }
+        Column(Modifier.width(56.dp), horizontalAlignment = Alignment.End) {
+            Text(duration(row.planned), color = lerp(Surface, color, 0.55f), fontSize = 9.5.sp, lineHeight = 12.sp, fontFamily = FontFamily.Monospace)
+            Text(
+                duration(row.spent),
+                color = if (row.spent == 0) color.copy(alpha = 0.45f) else color,
+                fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Line4(color: Color, name: String, value: String, sub: String = "", valueColor: Color = Ink) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Heart(listOf(color), size = 12.dp)
+        Text(name, Modifier.weight(1f, fill = false).alignByBaseline(), color = Ink, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (sub.isNotEmpty()) Text(sub, Modifier.alignByBaseline(), color = Muted, fontSize = 10.5.sp)
+        Text(value, Modifier.weight(1f).alignByBaseline(), color = valueColor, fontSize = 12.sp, fontFamily = FontFamily.Monospace, textAlign = TextAlign.End)
+    }
+}
+
+private fun duration(minutes: Int) = "%02dh %02dm".format(minutes / 60, minutes % 60)
+
+private fun short(minutes: Int) = if (minutes < 60) "${minutes}m" else duration(minutes)
+
+private fun clock(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)
+
+private fun ranges(blocks: List<TimeBlock>) = blocks.joinToString("\n") { "${clock(it.startMin)} – ${clock(it.end)}" }

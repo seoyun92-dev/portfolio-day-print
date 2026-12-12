@@ -65,12 +65,18 @@ private val Pad = 16.dp // 모든 제목·카드·목록의 시작선
 val DayNames = listOf("월", "화", "수", "목", "금", "토", "일")
 
 @Composable
-fun TodayScreen(viewModel: TodayViewModel, onEdit: (TaskItem) -> Unit, onAddDetail: (String) -> Unit, bottomBar: @Composable () -> Unit) {
+fun TodayScreen(
+    viewModel: TodayViewModel,
+    onEdit: (TaskItem) -> Unit,
+    onAddDetail: (String) -> Unit,
+    onSummary: () -> Unit,
+    bottomBar: @Composable () -> Unit,
+) {
     val state by viewModel.state.collectAsState()
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Header(state)
-        Tabs(state, viewModel::selectTab)
+        Tabs(state, viewModel::selectTab, onSummary)
 
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
@@ -163,7 +169,7 @@ private fun Week(week: List<Pair<LocalDate, List<String>>>, today: LocalDate) {
 }
 
 @Composable
-private fun Tabs(state: TodayState, onSelect: (String?) -> Unit) {
+private fun Tabs(state: TodayState, onSelect: (String?) -> Unit, onSummary: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -189,7 +195,11 @@ private fun Tabs(state: TodayState, onSelect: (String?) -> Unit) {
             )
         }
         Spacer(Modifier.weight(1f))
-        Text("${state.percent}%", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+        Text(
+            "${state.percent}%",
+            Modifier.clickable(onClick = onSummary).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+            color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+        )
     }
 }
 

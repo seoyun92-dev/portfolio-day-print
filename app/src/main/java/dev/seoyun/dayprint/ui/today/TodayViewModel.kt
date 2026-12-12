@@ -62,6 +62,7 @@ data class TodayState(
     val percent: Int = 0,
     val open: List<TaskItem> = emptyList(),
     val finished: List<TaskItem> = emptyList(),
+    val all: List<TaskItem> = emptyList(), // 필터와 상관없이 전부 (하루 요약)
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -173,6 +174,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             dday = if (pinned != null && target != null) ChronoUnit.DAYS.between(date, target) to pinned.title else null,
             open = items.filter { !it.done },
             finished = items.filter { it.done },
+            all = items,
         )
     }
 

@@ -2,15 +2,16 @@ package dev.seoyun.dayprint
 
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import dev.seoyun.dayprint.data.Occurrence
@@ -21,11 +22,13 @@ import dev.seoyun.dayprint.ui.common.BottomBar
 import dev.seoyun.dayprint.ui.common.MainTab
 import dev.seoyun.dayprint.ui.day.DayScreen
 import dev.seoyun.dayprint.ui.day.DayViewModel
+import dev.seoyun.dayprint.ui.day.SummarySheet
 import dev.seoyun.dayprint.ui.edit.EditSheet
 import dev.seoyun.dayprint.ui.edit.EditViewModel
 import dev.seoyun.dayprint.ui.theme.DayprintTheme
 import dev.seoyun.dayprint.ui.today.TodayScreen
 import dev.seoyun.dayprint.ui.today.TodayViewModel
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     private val todayViewModel: TodayViewModel by viewModels()
@@ -45,11 +48,14 @@ class MainActivity : ComponentActivity() {
                 val today by todayViewModel.state.collectAsState()
                 val bottomBar = @androidx.compose.runtime.Composable { BottomBar(today.today, tab) { tab = it } }
 
+                var summary by remember { mutableStateOf<LocalDate?>(null) } // 하루 요약을 연 날
+
                 when (tab) {
                     MainTab.TODAY -> TodayScreen(
                         todayViewModel,
                         onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
                         onAddDetail = { editViewModel.openNew(it, today.today) },
+                        onSummary = { summary = today.today },
                         bottomBar = bottomBar,
                     )
                     MainTab.CALENDAR -> {
@@ -84,6 +90,7 @@ class MainActivity : ComponentActivity() {
                                     initialDate = calendarViewModel.day,
                                     onDateChange = { calendarViewModel.day = it },
                                     onSelectView = { calendarViewModel.view = it },
+                                    onSummary = { summary = it },
                                     onToggle = { todayViewModel.toggleTask(it) },
                                     onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
                                     bottomBar = bottomBar,
@@ -91,6 +98,11 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
+                summary?.let { date ->
+                    val data by calendarViewModel.data.collectAsState()
+                    val rows by dayViewModel.rows.collectAsState()
+                    SummarySheet(data, rows, today, date) { summary = null }
                 }
                 EditSheet(editViewModel)
             }

@@ -26,7 +26,7 @@ enum class CalendarView { MONTH, DAY }
 
 // 년·주·3일은 아직 화면이 없음
 @Composable
-fun ViewTabs(current: CalendarView, percent: Int, onSelect: (CalendarView) -> Unit) {
+fun ViewTabs(current: CalendarView, percent: Int, onSelect: (CalendarView) -> Unit, onPercent: (() -> Unit)? = null) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -52,6 +52,12 @@ fun ViewTabs(current: CalendarView, percent: Int, onSelect: (CalendarView) -> Un
             )
         }
         Box(Modifier.weight(1f))
-        Text("$percent%", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+        Text(
+            "$percent%",
+            Modifier
+                .clickable(enabled = onPercent != null) { onPercent?.invoke() }
+                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+            color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+        )
     }
 }

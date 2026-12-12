@@ -51,7 +51,7 @@ fun TimeBlock.isFor(target: PaintTarget) =
     if (target.taskId != null) taskId == target.taskId else taskId == null && categoryId == target.categoryId
 
 // 시트에서 체크할 할일. 반복 할일은 회차를 알 수 있을 때만
-private fun itemOf(data: CalendarData, todayState: TodayState, date: LocalDate, taskId: String): TaskItem? {
+internal fun itemOf(data: CalendarData, todayState: TodayState, date: LocalDate, taskId: String): TaskItem? {
     if (date == todayState.today) {
         // 밀려서 따라온 회차까지 오늘 카드와 똑같이
         (todayState.open + todayState.finished).firstOrNull { it.task.id == taskId }?.let { return it }
