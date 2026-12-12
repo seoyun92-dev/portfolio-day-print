@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
@@ -42,8 +43,6 @@ private enum class Mark { ON, PARTIAL, OFF }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilterSheet(title: String, data: CalendarData, hidden: Set<String>, onChange: (Set<String>) -> Unit, onClose: () -> Unit) {
-    val topGroups = data.groups.filter { it.parentId == null }
-    val groupById = data.groups.associateBy { it.id }
     val all = data.categories.map { it.id }.toSet() + NO_CATEGORY
 
     ModalBottomSheet(
@@ -59,26 +58,41 @@ fun FilterSheet(title: String, data: CalendarData, hidden: Set<String>, onChange
                 Box(Modifier.clickable { onChange(emptySet()) }.padding(5.dp)) { CheckMark(Mark.ON) }
             }
 
-            // 카테고리가 있는 그룹만
-            val tree = topGroups.map { group ->
-                group to data.categories.filter { it.groupId == group.id || groupById[it.groupId]?.parentId == group.id }
-            }.filter { it.second.isNotEmpty() }
-
-            tree.forEach { (group, categories) ->
+            // 1차 › (2차) › 카테고리. 카테고리가 있는 그룹만
+            @Composable
+            fun GroupLine(name: String, categories: List<Category>, level: Int) {
                 val ids = categories.map { it.id }.toSet()
                 val mark = when {
                     ids.none { it in hidden } -> Mark.ON
                     ids.all { it in hidden } -> Mark.OFF
                     else -> Mark.PARTIAL
                 }
-                FilterLine(group.name, mark, bold = true) {
+                FilterLine(name, mark, bold = true, level = level) {
                     onChange(if (mark == Mark.ON) hidden + ids else hidden - ids)
                 }
-                categories.forEach { category ->
-                    val on = category.id !in hidden
-                    FilterLine(category.name, if (on) Mark.ON else Mark.OFF, color = colorOf(category.color), indent = true) {
-                        onChange(if (on) hidden + category.id else hidden - category.id)
+            }
+
+            @Composable
+            fun CategoryLine(category: Category, level: Int) {
+                val on = category.id !in hidden
+                FilterLine(category.name, if (on) Mark.ON else Mark.OFF, color = colorOf(category.color), level = level) {
+                    onChange(if (on) hidden + category.id else hidden - category.id)
+                }
+            }
+
+            data.groups.filter { it.parentId == null }.forEach { group ->
+                val subs = data.groups.filter { it.parentId == group.id }
+                    .map { sub -> sub to data.categories.filter { it.groupId == sub.id } }
+                    .filter { it.second.isNotEmpty() }
+                val own = data.categories.filter { it.groupId == group.id }
+                val all = subs.flatMap { it.second } + own
+                if (all.isNotEmpty()) {
+                    GroupLine(group.name, all, 0)
+                    subs.forEach { (sub, categories) ->
+                        GroupLine(sub.name, categories, 1)
+                        categories.forEach { CategoryLine(it, 2) }
                     }
+                    own.forEach { CategoryLine(it, 1) }
                 }
             }
 
@@ -96,11 +110,11 @@ private fun FilterLine(
     mark: Mark,
     bold: Boolean = false,
     color: Color? = null,
-    indent: Boolean = false,
+    level: Int = 0,
     onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = if (indent) 14.dp else 0.dp, top = 9.dp, bottom = 9.dp, end = 5.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = (level * 16).dp, top = 9.dp, bottom = 9.dp, end = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

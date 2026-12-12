@@ -128,24 +128,24 @@ fun TaskCard(
             },
     ) {
         item.category?.let { category ->
-            // 책갈피 리본: 카드 왼쪽으로 8dp 튀어나옴
-            Row(
+            // 책갈피 리본: 카드 왼쪽으로 8dp 튀어나옴. 윗줄은 그룹 경로, 아랫줄은 카테고리
+            val path = listOfNotNull(item.topGroup?.name, item.group?.name).joinToString(" › ")
+            Column(
                 Modifier
                     .offset(x = (-8).dp, y = 9.dp)
                     .widthIn(max = 200.dp)
-                    .height(26.dp)
+                    .height(36.dp)
                     .background(color, RibbonShape)
-                    .padding(start = 13.dp, end = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    .padding(start = 13.dp, end = 22.dp),
+                verticalArrangement = Arrangement.Center,
             ) {
-                item.group?.let {
-                    Text(it.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text("›", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                if (path.isNotEmpty()) {
+                    Text(path, color = Color.White.copy(alpha = 0.85f), fontSize = 9.5.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(category.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(category.name, color = Color.White, fontSize = 13.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Canvas(Modifier.offset(x = (-8).dp, y = 35.dp).size(width = 7.dp, height = 6.dp)) {
+            // 리본 아래 접힌 삼각형
+            Canvas(Modifier.offset(x = (-8).dp, y = 45.dp).size(width = 7.dp, height = 6.dp)) {
                 val triangle = Path().apply {
                     moveTo(0f, 0f)
                     lineTo(size.width, 0f)
@@ -159,7 +159,7 @@ fun TaskCard(
         if (showWhen) When(item, today, color, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 12.dp))
 
         Column(
-            Modifier.padding(start = 12.dp, end = 12.dp, top = 42.dp, bottom = 10.dp),
+            Modifier.padding(start = 12.dp, end = 12.dp, top = 52.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

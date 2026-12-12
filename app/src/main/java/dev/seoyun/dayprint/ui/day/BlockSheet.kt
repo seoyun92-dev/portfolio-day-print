@@ -63,7 +63,7 @@ internal fun itemOf(data: CalendarData, todayState: TodayState, date: LocalDate,
     if (occurrence != null) subtasks = subtasks.map { it.copy(done = it.id in occurrence.checkedIds) }
     val category = data.categories.firstOrNull { it.id == task.categoryId }
     val group = data.groups.firstOrNull { it.id == category?.groupId }
-    return TaskItem(task, category, group, subtasks, null, occurrence)
+    return TaskItem(task, category, group, subtasks, null, occurrence, data.groups.firstOrNull { it.id == group?.parentId })
 }
 
 // 블록 하나를 눌렀을 때: 그날 계획·실행 시간 비교, 할일·세부할일 체크
@@ -95,7 +95,8 @@ fun BlockSheet(
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
             // 윗줄 그룹 › 카테고리, 아랫줄 하트 · 이름 · 체크
-            val path = listOfNotNull(group?.name, if (task != null) category?.name else null).joinToString(" › ")
+            val top = data.groups.firstOrNull { it.id == group?.parentId }
+            val path = listOfNotNull(top?.name, group?.name, if (task != null) category?.name else null).joinToString(" › ")
             if (path.isNotEmpty()) Text(path, color = Muted, fontSize = 11.sp)
             Row(
                 Modifier.padding(top = 2.dp, bottom = 14.dp).height(28.dp),

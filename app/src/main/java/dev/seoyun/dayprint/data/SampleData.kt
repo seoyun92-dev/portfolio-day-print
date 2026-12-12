@@ -39,7 +39,10 @@ private fun JSONObject.text(key: String): String? = if (isNull(key)) null else g
 private suspend fun AppDatabase.insert(seed: JSONObject) {
     seed.getJSONArray("groups").objects().forEachIndexed { i, g ->
         categoryDao().saveGroup(
-            Group(id = g.getString("id"), name = g.getString("name"), isRoutine = g.getBoolean("routine"), position = i),
+            Group(
+                id = g.getString("id"), name = g.getString("name"), parentId = g.text("parent"),
+                isRoutine = g.getBoolean("routine"), position = i,
+            ),
         )
     }
     seed.getJSONArray("categories").objects().forEachIndexed { i, c ->

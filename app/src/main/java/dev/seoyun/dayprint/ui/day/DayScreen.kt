@@ -500,7 +500,9 @@ private fun pathOf(data: CalendarData, target: PaintTarget): String {
     val categoryId = data.tasks.firstOrNull { it.id == target.taskId }?.categoryId ?: target.categoryId
     val category = data.categories.firstOrNull { it.id == categoryId } ?: return ""
     val group = data.groups.firstOrNull { it.id == category.groupId } ?: return category.name
-    return if (target.taskId == null) group.name else "${group.name} › ${category.name}"
+    val top = data.groups.firstOrNull { it.id == group.parentId }
+    val groups = listOfNotNull(top?.name, group.name).joinToString(" › ")
+    return if (target.taskId == null) groups else "$groups › ${category.name}"
 }
 
 // 좁은 칸 위에만 덮는 팔레트. 실행 탭이면 왼쪽, 계획 탭이면 오른쪽

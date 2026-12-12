@@ -51,6 +51,7 @@ import dev.seoyun.dayprint.data.Group
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
+import dev.seoyun.dayprint.ui.common.LocalOpenMenu
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
 import dev.seoyun.dayprint.ui.theme.Bg
@@ -113,7 +114,10 @@ fun Header(state: TodayState, onDateClick: (() -> Unit)? = null, action: @Compos
     Column(Modifier.padding(start = Pad, end = Pad, top = 10.dp)) {
         // ☰ 오른쪽 끝은 화면별 버튼 자리. 버튼이 있든 없든 높이는 같게
         Row(Modifier.height(22.dp), verticalAlignment = Alignment.CenterVertically) {
-            LineIcon(IconPath.MENU, Ink, size = 22.dp)
+            val openMenu = LocalOpenMenu.current
+            Box(Modifier.size(width = 40.dp, height = 22.dp).clickable(onClick = openMenu), contentAlignment = Alignment.CenterStart) {
+                LineIcon(IconPath.MENU, Ink, size = 22.dp)
+            }
             Spacer(Modifier.weight(1f))
             action()
         }

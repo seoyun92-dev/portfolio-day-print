@@ -113,7 +113,7 @@ class DayViewModel(application: Application) : AndroidViewModel(application) {
     fun addRoutine(name: String, color: String, groups: List<Group>, categories: List<Category>) {
         if (name.isBlank()) return
         viewModelScope.launch {
-            val group = groups.firstOrNull { it.isRoutine }
+            val group = groups.firstOrNull { it.isRoutine && it.parentId == null }
                 ?: Group(name = "기타", position = groups.size, isRoutine = true).also { db.categoryDao().saveGroup(it) }
             val count = categories.count { it.groupId == group.id }
             val category = Category(

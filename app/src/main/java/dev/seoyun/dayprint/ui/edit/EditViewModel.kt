@@ -68,10 +68,12 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         db.categoryDao().observeGroups(),
         db.categoryDao().observeCategories(),
     ) { groups, categories ->
-        val groupById = groups.associateBy { it.id }
-        categories.sortedWith(compareBy({ groupById[it.groupId]?.position }, { it.position })).map {
-            val group = groupById[it.groupId]?.name
-            CategoryChoice(it.id, if (group == null) it.name else "$group › ${it.name}", it.color)
+        // 서랍과 같은 순서: 1차 그룹 안에서 2차 그룹 먼저, 그다음 바로 딸린 카테고리
+        fun choices(groupId: String, path: String) = categories.filter { it.groupId == groupId }
+            .map { CategoryChoice(it.id, "$path › ${it.name}", it.color) }
+        groups.filter { it.parentId == null }.flatMap { group ->
+            groups.filter { it.parentId == group.id }.flatMap { choices(it.id, "${group.name} › ${it.name}") } +
+                choices(group.id, group.name)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

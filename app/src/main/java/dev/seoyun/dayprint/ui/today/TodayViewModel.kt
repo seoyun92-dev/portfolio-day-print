@@ -40,6 +40,7 @@ data class TaskItem(
     val subtasks: List<Subtask>,
     val plan: TimeBlock?, // 오늘 계획 블록 (여러 개면 가장 이른 것)
     val occurrence: Occurrence? = null, // 반복 할일이면 이 카드의 회차
+    val topGroup: Group? = null, // group 이 2차 그룹이면 그 위의 1차 그룹
 ) {
     val done: Boolean get() = if (occurrence != null) occurrence.doneAt != null else task.doneAt != null
     val key: String get() = occurrence?.id ?: task.id
@@ -135,7 +136,8 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
                     TimeBlock(kind = BlockKind.PLAN, date = date, startMin = it, endMin = task.repeatEndMin, taskId = task.id)
                 }
             }
-            return TaskItem(task, category, groupById[category?.groupId], own, plan, occurrence)
+            val group = groupById[category?.groupId]
+            return TaskItem(task, category, group, own, plan, occurrence, groupById[group?.parentId])
         }
 
         val (repeating, single) = tasks.partition { it.repeats }

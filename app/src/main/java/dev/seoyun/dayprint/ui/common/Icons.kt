@@ -31,6 +31,7 @@ object IconPath {
     const val TRASH = "M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M10 11v6 M14 11v6"
     const val UNDO = "M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11"
     const val ERASER = "M7 21h13 M5 11l9-9 7 7-10 10H8l-4-4a2 2 0 0 1 0-3z M9 7l7 7"
+    const val UP = "M6 15l6-6 6 6"
     const val DOWN = "M6 9l6 6 6-6"
     const val TODAY = "M6.5 2h11a4.5 4.5 0 0 1 4.5 4.5v11a4.5 4.5 0 0 1-4.5 4.5h-11a4.5 4.5 0 0 1-4.5-4.5v-11a4.5 4.5 0 0 1 4.5-4.5z"
     const val CALENDAR = "M5.5 4.5h13a2.5 2.5 0 0 1 2.5 2.5v11.5a2.5 2.5 0 0 1-2.5 2.5h-13a2.5 2.5 0 0 1-2.5-2.5V7a2.5 2.5 0 0 1 2.5-2.5z M8 2.5v4 M16 2.5v4 M3 10h18"
@@ -57,9 +58,14 @@ fun Heart(colors: List<Color>, size: Dp = 13.dp) {
     val quadrants = listOf(Offset(12f, 0f), Offset(0f, 0f), Offset(0f, 12f), Offset(12f, 12f))
     Canvas(Modifier.size(size)) {
         scale(this.size.width / 24f, pivot = Offset.Zero) {
-            clipPath(shape) {
-                quadrants.forEachIndexed { i, start ->
-                    drawRect(colors[i % colors.size], topLeft = start, size = Size(12f, 12f))
+            // 한 색이면 통째로 칠함. 네 조각으로 나눠 칠하면 경계선이 희미하게 보임
+            if (colors.all { it == colors[0] }) {
+                drawPath(shape, colors[0])
+            } else {
+                clipPath(shape) {
+                    quadrants.forEachIndexed { i, start ->
+                        drawRect(colors[i % colors.size], topLeft = start, size = Size(12f, 12f))
+                    }
                 }
             }
         }
