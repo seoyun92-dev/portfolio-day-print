@@ -65,7 +65,13 @@ class MainActivity : ComponentActivity() {
             DayprintTheme {
                 var tab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
                 val today by todayViewModel.state.collectAsState()
-                val bottomBar = @androidx.compose.runtime.Composable { BottomBar(today.today, tab) { tab = it } }
+                val bottomBar = @androidx.compose.runtime.Composable {
+                    BottomBar(todayViewModel.day ?: today.today, tab) {
+                        // 오늘 탭에서 한 번 더 누르면 오늘로
+                        if (it == MainTab.TODAY && tab == MainTab.TODAY) todayViewModel.day = null
+                        tab = it
+                    }
+                }
 
                 var summary by remember { mutableStateOf<LocalDate?>(null) } // 하루 요약을 연 날
                 var ddayOpen by remember { mutableStateOf(false) }
@@ -98,8 +104,8 @@ class MainActivity : ComponentActivity() {
                             MainTab.TODAY -> TodayScreen(
                                 todayViewModel,
                                 onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
-                                onAddDetail = { editViewModel.openNew(it, today.today) },
-                                onSummary = { summary = today.today },
+                                onAddDetail = { title, date -> editViewModel.openNew(title, today.today, date = date) },
+                                onSummary = { summary = it },
                                 bottomBar = bottomBar,
                             )
                             MainTab.SOMEDAY -> {

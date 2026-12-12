@@ -1,5 +1,11 @@
 package dev.seoyun.dayprint.ui.today
 
+import kotlinx.coroutines.launch
+import java.time.temporal.ChronoUnit
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -75,45 +81,85 @@ import java.time.LocalDate
 private val Pad = 16.dp // 모든 제목·카드·목록의 시작선
 val DayNames = listOf("월", "화", "수", "목", "금", "토", "일")
 
+private const val DAY_PAGES = 4000
+private const val TODAY_INDEX = DAY_PAGES / 2
+
 @Composable
 fun TodayScreen(
     viewModel: TodayViewModel,
     onEdit: (TaskItem) -> Unit,
-    onAddDetail: (String) -> Unit,
-    onSummary: () -> Unit,
+    onAddDetail: (String, LocalDate) -> Unit,
+    onSummary: (LocalDate) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
-    val state by viewModel.state.collectAsState()
+    val real by viewModel.state.collectAsState()
+    val today = real.today
+    fun pageOf(day: LocalDate) = TODAY_INDEX + ChronoUnit.DAYS.between(today, day).toInt()
+
+    // 좌우로 밀면 하루씩
+    val pager = rememberPagerState(initialPage = pageOf(viewModel.day ?: today)) { DAY_PAGES }
+    val scope = rememberCoroutineScope()
+    val date = today.plusDays((pager.currentPage - TODAY_INDEX).toLong())
+    LaunchedEffect(pager.currentPage) { viewModel.day = date.takeIf { it != today } }
+    // 하단 탭을 다시 눌러 오늘로 돌아온 경우 등
+    LaunchedEffect(viewModel.day, today) {
+        val page = pageOf(viewModel.day ?: today)
+        if (page != pager.currentPage) pager.scrollToPage(page)
+    }
+    val go: (LocalDate) -> Unit = { day -> scope.launch { pager.scrollToPage(pageOf(day)) } }
+
+    val flow = remember(date) { viewModel.stateOf(date) }
+    val viewed by flow.collectAsState(initial = real)
+    // 디데이는 언제나 진짜 오늘 기준
+    val header = viewed.copy(today = date, dday = real.dday, ddays = real.ddays)
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Header(state)
-        FilterTabs(state.tabs, state.subTabs, state.selectedTab, viewModel::selectTab) {
+        Header(header, realToday = today, onDay = go) {
+            if (date != today) {
+                Text(
+                    "오늘",
+                    Modifier.clickable { go(today) }.padding(horizontal = 4.dp),
+                    color = Accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        FilterTabs(header.tabs, header.subTabs, header.selectedTab, viewModel::selectTab) {
             Text(
-                "${state.percent}%",
-                Modifier.clickable(onClick = onSummary).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                "${header.percent}%",
+                Modifier.clickable { onSummary(date) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
                 color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
             )
         }
 
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 20.dp, end = Pad, top = 12.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item { SectionTitle("진행 중", state.open.size) }
-            items(state.open, key = { it.key }) { item ->
-                TaskCard(item, state.today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) })
-            }
-            if (state.finished.isNotEmpty()) {
-                item { SectionTitle("완료", state.finished.size) }
-                items(state.finished, key = { it.key }) { item ->
-                    TaskCard(item, state.today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) })
-                }
-            }
+        HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { index ->
+            val day = today.plusDays((index - TODAY_INDEX).toLong())
+            val pageFlow = remember(day) { viewModel.stateOf(day) }
+            val state by pageFlow.collectAsState(initial = if (day == today) real else null)
+            state?.let { DayList(it, today, viewModel, onEdit) }
         }
 
-        QuickAdd(viewModel::addTask, onAddDetail)
+        QuickAdd({ viewModel.addTask(it, date) }, { onAddDetail(it, date) })
         bottomBar()
+    }
+}
+
+@Composable
+private fun DayList(state: TodayState, today: LocalDate, viewModel: TodayViewModel, onEdit: (TaskItem) -> Unit) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = Pad, top = 12.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item { SectionTitle("진행 중", state.open.size) }
+        items(state.open, key = { it.key }) { item ->
+            TaskCard(item, today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) })
+        }
+        if (state.finished.isNotEmpty()) {
+            item { SectionTitle("완료", state.finished.size) }
+            items(state.finished, key = { it.key }) { item ->
+                TaskCard(item, today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) })
+            }
+        }
     }
 }
 
@@ -122,13 +168,15 @@ fun Header(
     state: TodayState,
     onDateClick: (() -> Unit)? = null,
     realToday: LocalDate = state.today, // 일 보기처럼 state.today 가 보고 있는 날일 때 넘김
+    onDay: ((LocalDate) -> Unit)? = null, // 있으면 날짜·요일을 눌러도 이 화면에 머묾
     action: @Composable () -> Unit = {},
 ) {
     val today = state.today
     val actions = LocalHeaderActions.current
     // 날짜를 직접 옮기는 화면이 아니면, 고른 날의 일 보기로
     var picking by remember { mutableStateOf(false) }
-    if (picking) CalendarDialog(false, today, today, { picking = false }) { picked, _ -> actions.openDay(picked) }
+    val openDay = onDay ?: actions.openDay
+    if (picking) CalendarDialog(false, today, today, { picking = false }) { picked, _ -> openDay(picked) }
     Column(Modifier.padding(start = Pad, end = Pad, top = 10.dp)) {
         // ☰ 오른쪽 끝은 화면별 버튼 자리. 버튼이 있든 없든 높이는 같게
         Row(Modifier.height(22.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -154,7 +202,7 @@ fun Header(
                 )
             }
             Spacer(Modifier.weight(1f))
-            Week(state.week, today, realToday, actions.openDay)
+            Week(state.week, today, realToday, openDay)
         }
         val dday = state.dday
         if (dday != null) {

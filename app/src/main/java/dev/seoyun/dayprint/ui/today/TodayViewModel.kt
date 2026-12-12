@@ -1,5 +1,9 @@
 package dev.seoyun.dayprint.ui.today
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.flow.Flow
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -87,32 +91,42 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
     private val today = MutableStateFlow(LocalDate.now())
     private val tab = MutableStateFlow<String?>(null)
 
-    private val data = today.flatMapLatest { date ->
+    var day by mutableStateOf<LocalDate?>(null) // 오늘 탭에서 보고 있는 날. null 이면 오늘
+
+    private val data = today.flatMapLatest { dataOf(it, it) }
+
+    val state = combine(data, tab, ::applyTab)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TodayState())
+
+    // 오늘 탭에서 날짜를 넘길 때의 그날 내용
+    fun stateOf(date: LocalDate) = combine(today.flatMapLatest { dataOf(date, it) }, tab, ::applyTab)
+
+    private fun dataOf(date: LocalDate, real: LocalDate): Flow<TodayState> {
         val monday = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        combine(
+        return combine(
             db.categoryDao().observeGroups(),
             db.categoryDao().observeCategories(),
             combine(db.taskDao().observeTasks(), db.occurrenceDao().observe()) { tasks, occurrences -> tasks to occurrences },
             db.taskDao().observeSubtasks(),
             db.timeBlockDao().observeRows(monday, monday.plusDays(6)),
         ) { groups, categories, (tasks, occurrences), subtasks, blocks ->
-            build(date, monday, groups, categories, tasks, occurrences, subtasks, blocks)
+            build(date, real, monday, groups, categories, tasks, occurrences, subtasks, blocks)
         }
     }
 
-    val state = combine(data, tab) { state, selected ->
+    private fun applyTab(state: TodayState, selected: String?): TodayState {
         fun List<TaskItem>.filtered() =
             if (selected == null) this else filter { it.group.within(selected) }
         val open = state.open.filtered()
         val finished = state.finished.filtered()
         val all = open + finished
-        state.copy(
+        return state.copy(
             selectedTab = selected,
             open = open,
             finished = finished,
             percent = if (all.isEmpty()) 0 else (all.sumOf { it.progress.toDouble() } / all.size * 100).roundToInt(),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TodayState())
+    }
 
     init {
         viewModelScope.launch { db.seedSampleIfEmpty(getApplication()) }
@@ -120,6 +134,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun build(
         date: LocalDate,
+        real: LocalDate, // 진짜 오늘
         monday: LocalDate,
         groups: List<Group>,
         categories: List<Category>,
@@ -156,9 +171,12 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
 
         val (repeating, single) = tasks.partition { it.repeats }
         val items = (
-            single.filter { it.isOn(date) }.map { item(it, null) } +
+            single.filter { it.isOn(date, real) }.map { item(it, null) } +
                 repeating.flatMap { task ->
-                    dueOccurrences(task, occurrencesByTask[task.id].orEmpty(), date).map { item(task, it) }
+                    val saved = occurrencesByTask[task.id].orEmpty()
+                    // 밀린 회차가 따라오는 건 오늘만. 다른 날은 그날 회차만
+                    val shown = if (date == real) dueOccurrences(task, saved, date) else occurrencesOn(task, saved, date)
+                    shown.map { item(task, it) }
                 }
             ).sortedWith(
             // 하루종일 → 시간순 → 시간 없음 → 따라오는 할일
@@ -237,11 +255,22 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             }
     }
 
-    private fun Task.isOn(date: LocalDate): Boolean = when (dateType) {
+    private fun occurrencesOn(task: Task, saved: List<Occurrence>, date: LocalDate): List<Occurrence> {
+        val from = task.repeatFrom ?: task.startDate ?: return emptyList()
+        val byDate = saved.associateBy { it.date }
+        val own = if (date >= from && task.matches(date)) listOf(byDate[date] ?: Occurrence.of(task.id, date)) else emptyList()
+        return (own + saved.filter { it.movedTo == date })
+            .distinctBy { it.id }
+            .filter { !it.skipped && (it.movedTo ?: it.date) == date }
+    }
+
+    private fun Task.isOn(date: LocalDate, real: LocalDate): Boolean = when (dateType) {
         DateType.DAY -> startDate == date
         DateType.RANGE -> startDate != null && endDate != null && date >= startDate && date <= endDate
         // 끝낼 때까지 따라오고, 끝낸 날까지만 보임
-        DateType.FOLLOW -> doneAt == null || Instant.ofEpochMilli(doneAt).atZone(ZoneId.systemDefault()).toLocalDate() == date
+        DateType.FOLLOW ->
+            if (doneAt == null) date == real
+            else Instant.ofEpochMilli(doneAt).atZone(ZoneId.systemDefault()).toLocalDate() == date
         DateType.KEEP -> false
     }
 
@@ -302,8 +331,8 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         db.taskDao().saveTask(Task(title = title.trim(), dateType = DateType.KEEP))
     }
 
-    fun addTask(title: String) = viewModelScope.launch {
+    fun addTask(title: String, date: LocalDate) = viewModelScope.launch {
         if (title.isBlank()) return@launch
-        db.taskDao().saveTask(Task(title = title.trim(), dateType = DateType.DAY, startDate = today.value))
+        db.taskDao().saveTask(Task(title = title.trim(), dateType = DateType.DAY, startDate = date))
     }
 }
