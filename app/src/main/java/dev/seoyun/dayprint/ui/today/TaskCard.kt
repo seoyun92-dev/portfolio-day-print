@@ -90,7 +90,7 @@ internal fun RibbonTag(name: String, color: Color, modifier: Modifier = Modifier
             Modifier
                 .widthIn(max = 180.dp)
                 .height(24.dp)
-                .background(lerp(Surface, color, 0.18f), RibbonShape)
+                .background(lerp(Surface, color, 0.32f), RibbonShape)
                 .padding(start = 10.dp, end = 18.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
