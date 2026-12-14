@@ -41,9 +41,14 @@ import kotlinx.coroutines.delay
 
 // 보고 있는 기간. 누르면 달력에서 바로 이동, 오른쪽은 지금으로 돌아가기
 @Composable
-fun PeriodRow(label: String, reset: String?, onLabel: () -> Unit, onReset: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("$label ▾", Modifier.clickable(onClick = onLabel).padding(vertical = 4.dp), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+fun PeriodRow(label: String?, reset: String?, onLabel: () -> Unit, onReset: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // 이름이 없어도 빈 글자를 두어 줄 높이와 버튼 위치를 같게
+        Text(
+            if (label == null) "" else "$label ▾",
+            Modifier.clickable(enabled = label != null, onClick = onLabel).padding(vertical = 4.dp),
+            fontSize = 14.sp, fontWeight = FontWeight.Bold,
+        )
         Box(Modifier.weight(1f))
         if (reset != null) {
             Text(

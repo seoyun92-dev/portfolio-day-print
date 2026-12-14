@@ -1,5 +1,10 @@
 package dev.seoyun.dayprint.ui.today
 
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import dev.seoyun.dayprint.ui.calendar.PeriodRow
 import kotlinx.coroutines.launch
 import java.time.temporal.ChronoUnit
 import androidx.compose.runtime.rememberCoroutineScope
@@ -115,15 +120,7 @@ fun TodayScreen(
     val header = viewed.copy(today = date, dday = real.dday, ddays = real.ddays)
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Header(header, realToday = today, onDay = go) {
-            if (date != today) {
-                Text(
-                    "오늘",
-                    Modifier.clickable { go(today) }.padding(horizontal = 4.dp),
-                    color = Accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
+        Header(header, realToday = today, onDay = go)
         FilterTabs(header.tabs, header.subTabs, header.selectedTab, viewModel::selectTab) {
             Text(
                 "${header.percent}%",
@@ -132,11 +129,26 @@ fun TodayScreen(
             )
         }
 
-        HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { index ->
-            val day = today.plusDays((index - TODAY_INDEX).toLong())
-            val pageFlow = remember(day) { viewModel.stateOf(day) }
-            val state by pageFlow.collectAsState(initial = if (day == today) real else null)
-            state?.let { DayList(it, today, viewModel, onEdit) }
+        // 날짜마다의 목록 스크롤 상태
+        val lists = remember { mutableStateMapOf<LocalDate, LazyListState>() }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { index ->
+                val day = today.plusDays((index - TODAY_INDEX).toLong())
+                val pageFlow = remember(day) { viewModel.stateOf(day) }
+                val state by pageFlow.collectAsState(initial = if (day == today) real else null)
+                val list = rememberLazyListState()
+                DisposableEffect(day) {
+                    lists[day] = list
+                    onDispose { lists.remove(day) }
+                }
+                state?.let { DayList(it, today, viewModel, onEdit, list) }
+            }
+            // 캘린더의 "오늘"과 같은 자리. 목록을 스크롤해도 그대로 있음
+            // 스크롤해서 카드가 밑으로 지나갈 때만 줄 전체에 바탕색
+            if (date != today) PeriodRow(
+                null, "오늘", onLabel = {}, onReset = { go(today) },
+                modifier = if (lists[date]?.canScrollBackward == true) Modifier.background(Bg) else Modifier,
+            )
         }
 
         QuickAdd("${addDayText(date, today)} 할일 적기", { viewModel.addTask(it, date) }, { onAddDetail(it, date) })
@@ -145,9 +157,10 @@ fun TodayScreen(
 }
 
 @Composable
-private fun DayList(state: TodayState, today: LocalDate, viewModel: TodayViewModel, onEdit: (TaskItem) -> Unit) {
+private fun DayList(state: TodayState, today: LocalDate, viewModel: TodayViewModel, onEdit: (TaskItem) -> Unit, list: LazyListState) {
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = list,
         contentPadding = PaddingValues(start = 20.dp, end = Pad, top = 12.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
