@@ -186,8 +186,8 @@ private fun TimeLine(label: String, blocks: List<TimeBlock>, total: Int, totalCo
 
 private fun clock(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
 
-// 숫자를 세로로 맞춰 보는 곳: 언제나 두 자리 "02시간 05분"
-internal fun span(minutes: Int): String = "%02d시간 %02d분".format(minutes / 60, minutes % 60)
+// 숫자를 세로로 맞춰 보는 곳: 언제나 두 자리 "02h 05m"
+internal fun span(minutes: Int): String = "%02dh %02dm".format(minutes / 60, minutes % 60)
 
 // 문장 속에서는 "2시간 5분"
 private fun words(minutes: Int): String = listOfNotNull(

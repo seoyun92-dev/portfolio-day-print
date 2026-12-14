@@ -28,6 +28,12 @@ interface CategoryDao {
 
     @Upsert
     suspend fun saveCategory(category: Category)
+
+    @Query("SELECT * FROM stat_buckets WHERE deleted = 0 ORDER BY position")
+    fun observeBuckets(): Flow<List<StatBucket>>
+
+    @Upsert
+    suspend fun saveBucket(bucket: StatBucket)
 }
 
 @Dao

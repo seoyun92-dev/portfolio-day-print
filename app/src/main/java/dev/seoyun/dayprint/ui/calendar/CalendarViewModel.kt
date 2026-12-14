@@ -59,5 +59,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         data.copy(allGroups = groups)
     }.combine(db.categoryDao().observeAllCategories()) { data, categories ->
         data.copy(allCategories = categories)
+    }.combine(db.categoryDao().observeBuckets()) { data, buckets ->
+        data.copy(buckets = buckets)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CalendarData())
 }

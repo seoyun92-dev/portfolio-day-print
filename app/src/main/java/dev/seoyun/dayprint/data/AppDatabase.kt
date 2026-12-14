@@ -8,10 +8,11 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
 @Database(
-    entities = [Group::class, Category::class, Task::class, Subtask::class, TimeBlock::class, Occurrence::class],
-    version = 2,
+    entities = [Group::class, Category::class, Task::class, Subtask::class, TimeBlock::class, Occurrence::class, StatBucket::class],
+    version = 3,
     // 2: 반복 (tasks 에 열 추가, occurrences 테이블)
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    // 3: 통계 분류 (stat_buckets 테이블, categories 에 bucketId)
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {

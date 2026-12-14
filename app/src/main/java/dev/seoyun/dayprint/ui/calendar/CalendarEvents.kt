@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.data.StatBucket
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.DateType
@@ -24,6 +25,7 @@ data class CalendarData(
     // 삭제한 것까지. 시간 기록을 그릴 때만 쓰고, 고르는 목록에는 위의 것을 씀
     val allGroups: List<Group> = emptyList(),
     val allCategories: List<Category> = emptyList(),
+    val buckets: List<StatBucket> = emptyList(), // 통계 분류
 )
 
 // 달력에 그릴 막대 하나

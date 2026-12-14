@@ -1,5 +1,8 @@
 package dev.seoyun.dayprint
 
+import dev.seoyun.dayprint.ui.stats.StatViewModel
+import dev.seoyun.dayprint.ui.stats.SettingsScreen
+import dev.seoyun.dayprint.ui.stats.BucketScreen
 import dev.seoyun.dayprint.ui.day.PeriodSheet
 import dev.seoyun.dayprint.ui.calendar.Period
 import dev.seoyun.dayprint.ui.today.percentOfItems
@@ -64,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private val calendarViewModel: CalendarViewModel by viewModels()
     private val dayViewModel: DayViewModel by viewModels()
     private val groupViewModel: GroupViewModel by viewModels()
+    private val statViewModel: StatViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,6 +107,13 @@ class MainActivity : ComponentActivity() {
                 var summary by remember { mutableStateOf<SummaryRequest?>(null) } // 열어 둔 하루 요약
                 var period by remember { mutableStateOf<Period?>(null) } // 열어 둔 기간 요약
                 var ddayOpen by remember { mutableStateOf(false) }
+                var bucketsOpen by rememberSaveable { mutableStateOf(false) } // 통계 분류 화면
+                // 요약 시트에서 '분류 편집'
+                val editBuckets = {
+                    summary = null
+                    period = null
+                    bucketsOpen = true
+                }
                 var jump by remember { mutableStateOf(0) } // 머리말에서 날짜를 고를 때마다 일 보기를 새로 엶
                 val headerActions = remember {
                     HeaderActions(
@@ -139,7 +150,11 @@ class MainActivity : ComponentActivity() {
                             val data by calendarViewModel.data.collectAsState()
                             data.categories.firstOrNull { it.id == id }
                         }
-                        if (opened != null) {
+                        if (bucketsOpen) {
+                            BackHandler { bucketsOpen = false }
+                            val data by calendarViewModel.data.collectAsState()
+                            BucketScreen(data, statViewModel) { bucketsOpen = false }
+                        } else if (opened != null) {
                             BackHandler { categoryId = null }
                             val data by calendarViewModel.data.collectAsState()
                             val rows by dayViewModel.rows.collectAsState()
@@ -154,6 +169,10 @@ class MainActivity : ComponentActivity() {
                                 bottomBar = bottomBar,
                             )
                         } else when (tab) {
+                            MainTab.SETTINGS -> {
+                                BackHandler { tab = MainTab.TODAY }
+                                SettingsScreen(onStats = { bucketsOpen = true }, bottomBar = bottomBar)
+                            }
                             MainTab.TODAY -> {
                                 BackHandler(enabled = fromMonth) {
                                     fromMonth = false
@@ -285,12 +304,12 @@ class MainActivity : ComponentActivity() {
                 period?.let { shown ->
                     val data by calendarViewModel.data.collectAsState()
                     val rows by dayViewModel.rows.collectAsState()
-                    PeriodSheet(data, rows, today.today, shown) { period = null }
+                    PeriodSheet(data, rows, today.today, shown, onEditBuckets = editBuckets) { period = null }
                 }
                 summary?.let { request ->
                     val data by calendarViewModel.data.collectAsState()
                     val rows by dayViewModel.rows.collectAsState()
-                    SummarySheet(data, rows, today, request.date, request.tab, request.items) { summary = null }
+                    SummarySheet(data, rows, today, request.date, request.tab, request.items, onEditBuckets = editBuckets) { summary = null }
                 }
                 if (ddayOpen) {
                     DdaySheet(

@@ -25,6 +25,13 @@ enum class RepeatUnit {
     NONE, DAILY, WEEKLY, MONTHLY, YEARLY,
 }
 
+// 통계 분류의 목표: 지난 기간과 비교할 때 색을 정함
+enum class StatGoal {
+    MORE, // 늘리고 싶음
+    LESS, // 줄이고 싶음
+    NONE, // 상관없음
+}
+
 enum class BlockKind {
     PLAN, // 계획
     DONE, // 실행
@@ -47,6 +54,19 @@ data class Category(
     val groupId: String,
     val name: String,
     val color: String, // "#RRGGBB"
+    val position: Int = 0,
+    val updatedAt: Long = now(),
+    val deleted: Boolean = false,
+    val bucketId: String? = null, // 통계 분류. null 이면 '미분류'
+)
+
+// 통계에서 시간을 묶어 보는 분류. 이름·색·목표를 직접 정함
+@Entity(tableName = "stat_buckets")
+data class StatBucket(
+    @PrimaryKey val id: String = newId(),
+    val name: String,
+    val color: String, // "#RRGGBB"
+    val goal: StatGoal = StatGoal.NONE,
     val position: Int = 0,
     val updatedAt: Long = now(),
     val deleted: Boolean = false,

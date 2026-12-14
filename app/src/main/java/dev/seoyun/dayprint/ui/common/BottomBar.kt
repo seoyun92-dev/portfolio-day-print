@@ -23,9 +23,8 @@ import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Surface
 import java.time.LocalDate
 
-enum class MainTab { TODAY, CALENDAR, SOMEDAY }
+enum class MainTab { TODAY, CALENDAR, SOMEDAY, SETTINGS }
 
-// 설정은 아직 화면이 없음
 @Composable
 fun BottomBar(today: LocalDate, selected: MainTab, onSelect: (MainTab) -> Unit) {
     Row(
@@ -47,8 +46,8 @@ fun BottomBar(today: LocalDate, selected: MainTab, onSelect: (MainTab) -> Unit) 
         Box(Modifier.weight(1f).fillMaxHeight().clickable { onSelect(MainTab.SOMEDAY) }, contentAlignment = Alignment.Center) {
             LineIcon(IconPath.INBOX, if (selected == MainTab.SOMEDAY) Accent else Faint, size = 21.dp, strokeWidth = 1.5f)
         }
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            LineIcon(IconPath.GEAR, Faint, size = 21.dp, strokeWidth = 1.5f)
+        Box(Modifier.weight(1f).fillMaxHeight().clickable { onSelect(MainTab.SETTINGS) }, contentAlignment = Alignment.Center) {
+            LineIcon(IconPath.GEAR, if (selected == MainTab.SETTINGS) Accent else Faint, size = 21.dp, strokeWidth = 1.5f)
         }
     }
 }
