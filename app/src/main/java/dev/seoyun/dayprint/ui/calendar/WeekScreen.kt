@@ -233,7 +233,7 @@ fun WeekScreen(
 }
 
 private fun Modifier.todayTint(today: Boolean) =
-    if (today) background(lerp(Surface, Accent, 0.07f)) else this
+    if (today) background(lerp(Surface, Accent, 0.03f)) else this
 
 // 요일 아래 기간 할일 막대 (월 보기와 같은 모양: 배경만, 각지게)
 @Composable
@@ -311,26 +311,24 @@ private fun DayColumn(sides: List<Pair<BlockKind, List<Painted>>>, nowMin: Int?,
     }
 }
 
-// 실행은 진한 색, 계획은 연한 색 + 왼쪽 색 선. 1시간 이상만 이름
+// 연한 배경 + 진한 글자 (계획이 더 연함). 1시간 이상만 이름
 @Composable
 private fun Block(painted: Painted, kind: BlockKind) {
     val block = painted.block
     val length = block.end - block.startMin
-    val plan = kind == BlockKind.PLAN
     Box(
         Modifier
             .offset(y = HourHeight * (block.startMin / 60f))
             .fillMaxWidth()
-            .height(maxOf(HourHeight * (length / 60f) - 1.dp, 3.dp))
+            .height(maxOf(HourHeight * (length / 60f) - 2.dp, 3.dp))
             .clip(RoundedCornerShape(3.dp))
-            .background(if (plan) lerp(Surface, painted.color, 0.22f) else painted.color)
-            .drawBehind { if (plan) drawRect(painted.color, size = Size(2.dp.toPx(), size.height)) },
+            .background(kind.fill(painted.color)),
     ) {
         if (length >= 60) {
             Text(
                 painted.name,
-                Modifier.padding(start = if (plan) 4.dp else 2.dp, top = 2.dp),
-                color = if (plan) lerp(Ink, painted.color, 0.75f) else Color.White,
+                Modifier.padding(start = 3.dp, top = 2.dp),
+                color = kind.ink(painted.color),
                 fontSize = 8.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
             )

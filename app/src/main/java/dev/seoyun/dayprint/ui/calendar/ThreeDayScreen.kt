@@ -240,12 +240,13 @@ private fun Strip(kind: BlockKind, blocks: List<Painted>, nowMin: Int?, modifier
                 val row = HourHeight.toPx()
                 val inset = 4.dp.toPx()
                 val radius = CornerRadius(3.dp.toPx())
+                val gap = 1.dp.toPx()
                 repeat(24) { drawLine(Line, Offset(0f, row * (it + 1)), Offset(size.width, row * (it + 1)), 1.dp.toPx()) }
 
                 // 시간 줄마다 잘라서 그림. 처음과 끝만 둥글게
                 blocks.forEach { painted ->
                     val block = painted.block
-                    val color = if (kind == BlockKind.PLAN) lerp(Surface, painted.color, 0.38f) else painted.color
+                    val color = kind.fill(painted.color)
                     var from = block.startMin
                     while (from < block.end) {
                         val hour = from / 60
@@ -255,8 +256,10 @@ private fun Strip(kind: BlockKind, blocks: List<Painted>, nowMin: Int?, modifier
                         val path = Path().apply {
                             addRoundRect(
                                 RoundRect(
-                                    left = (from - hour * 60) / 60f * size.width, top = hour * row + inset,
-                                    right = (to - hour * 60) / 60f * size.width, bottom = (hour + 1) * row - inset,
+                                    left = (from - hour * 60) / 60f * size.width + if (from == block.startMin) gap else 0f,
+                                    top = hour * row + inset,
+                                    right = (to - hour * 60) / 60f * size.width - if (to == block.end) gap else 0f,
+                                    bottom = (hour + 1) * row - inset,
                                     topLeftCornerRadius = first, topRightCornerRadius = last,
                                     bottomRightCornerRadius = last, bottomLeftCornerRadius = first,
                                 ),

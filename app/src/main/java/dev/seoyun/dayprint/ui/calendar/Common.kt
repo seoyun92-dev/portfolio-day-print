@@ -1,6 +1,7 @@
 package dev.seoyun.dayprint.ui.calendar
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
@@ -32,6 +33,8 @@ import dev.seoyun.dayprint.ui.day.blocksOf
 import dev.seoyun.dayprint.ui.day.end
 import dev.seoyun.dayprint.ui.day.isFor
 import dev.seoyun.dayprint.ui.theme.Accent
+import dev.seoyun.dayprint.ui.theme.Ink
+import dev.seoyun.dayprint.ui.theme.Surface
 import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.TodayState
 import dev.seoyun.dayprint.ui.today.colorOf
@@ -94,6 +97,11 @@ fun kindsOf(date: LocalDate, today: LocalDate): List<BlockKind> = when {
 }
 
 val BlockKind.label: String get() = if (this == BlockKind.PLAN) "계획" else "실행"
+
+// 타임테이블 블록은 연한 배경 + 진한 글자. 계획은 실행보다 더 연하게
+fun BlockKind.fill(color: Color): Color = lerp(Surface, color, if (this == BlockKind.PLAN) 0.08f else 0.3f)
+
+fun BlockKind.ink(color: Color): Color = lerp(Ink, color, if (this == BlockKind.PLAN) 0.75f else 0.55f)
 
 // 누른 시각의 블록. 짧은 블록은 누르기 어려워서 10분까지는 가까운 것으로
 fun List<Painted>.at(minute: Int): Painted? {
