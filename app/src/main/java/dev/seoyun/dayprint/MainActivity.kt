@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     ModalNavigationDrawer(
                         drawerContent = {
-                            GroupDrawer(groupViewModel) {
+                            GroupDrawer(groupViewModel, open = drawer.isOpen) {
                                 categoryId = it.id
                                 scope.launch { drawer.close() }
                             }

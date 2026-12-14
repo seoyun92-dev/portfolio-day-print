@@ -86,6 +86,7 @@ import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
 import dev.seoyun.dayprint.ui.theme.Accent
+import dev.seoyun.dayprint.ui.theme.Bad
 import dev.seoyun.dayprint.ui.theme.Bg
 import dev.seoyun.dayprint.ui.theme.Faint
 import dev.seoyun.dayprint.ui.theme.Ink
@@ -522,6 +523,7 @@ private fun androidx.compose.foundation.layout.BoxScope.Palette(viewModel: DayVi
     val left = viewModel.side == BlockKind.DONE
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Category?>(null) }
+    var removing by remember { mutableStateOf<Category?>(null) }
     var held by remember { mutableStateOf<PaintTarget?>(null) } // 길게 눌러 말풍선을 띄운 것
 
     val todays = data.events(date, date, today).distinctBy { it.task.id }
@@ -590,7 +592,7 @@ private fun androidx.compose.foundation.layout.BoxScope.Palette(viewModel: DayVi
                                 held = null
                             }
                             BubbleAction(IconPath.TRASH, "삭제") {
-                                viewModel.removeRoutine(category)
+                                removing = category
                                 held = null
                             }
                         }
@@ -607,6 +609,21 @@ private fun androidx.compose.foundation.layout.BoxScope.Palette(viewModel: DayVi
             viewModel.addRoutine(name, color, data.groups, data.categories)
             adding = false
         }
+    }
+    removing?.let { category ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            containerColor = Surface,
+            title = { Text("'${category.name}' 삭제", fontSize = 16.sp) },
+            text = { Text("할일은 남고 '카테고리 없음'이 돼요. 지난 시간 기록의 이름·색도 사라져요.", fontSize = 13.sp) },
+            confirmButton = {
+                IconAction(IconPath.TRASH, Bad, "삭제") {
+                    viewModel.removeRoutine(category)
+                    removing = null
+                }
+            },
+            dismissButton = { IconAction(IconPath.CLOSE, Muted, "취소") { removing = null } },
+        )
     }
     editing?.let { category ->
         RoutineDialog("기타 수정", category.name, category.color, { editing = null }) { name, color ->

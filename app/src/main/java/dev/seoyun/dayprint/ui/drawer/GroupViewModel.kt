@@ -84,6 +84,24 @@ class GroupViewModel(application: Application) : AndroidViewModel(application) {
         dao.saveCategory(category.copy(deleted = true, updatedAt = now()))
     }
 
+    // 편집을 시작할 때(before)와 달라진 게 있는지
+    fun changed(before: GroupData): Boolean =
+        before.groups.map { it.copy(updatedAt = 0) }.toSet() != data.value.groups.map { it.copy(updatedAt = 0) }.toSet() ||
+            before.categories.map { it.copy(updatedAt = 0) }.toSet() != data.value.categories.map { it.copy(updatedAt = 0) }.toSet()
+
+    // 편집 전으로 되돌리기: 바뀌거나 지운 것은 예전 값으로, 새로 만든 것은 삭제
+    fun restore(before: GroupData) = viewModelScope.launch {
+        val current = data.value
+        db.withTransaction {
+            before.groups.filter { it !in current.groups }.forEach { dao.saveGroup(it.copy(updatedAt = now())) }
+            before.categories.filter { it !in current.categories }.forEach { dao.saveCategory(it.copy(updatedAt = now())) }
+            current.groups.filter { c -> before.groups.none { it.id == c.id } }
+                .forEach { dao.saveGroup(it.copy(deleted = true, updatedAt = now())) }
+            current.categories.filter { c -> before.categories.none { it.id == c.id } }
+                .forEach { dao.saveCategory(it.copy(deleted = true, updatedAt = now())) }
+        }
+    }
+
     private fun <T> MutableList<T>.swap(index: Int, step: Int): Boolean {
         val other = index + step
         if (index < 0 || other !in indices) return false

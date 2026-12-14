@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,9 +50,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,6 +69,7 @@ import dev.seoyun.dayprint.data.toLunar
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
+import dev.seoyun.dayprint.ui.common.KeepSheetStill
 import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
@@ -109,7 +115,7 @@ fun EditSheet(viewModel: EditViewModel) {
                 IconAction(IconPath.CHECK, if (draft.title.isBlank()) Faint else Accent, "저장", Modifier.offset(x = 13.dp), size = 24.dp) { viewModel.save() }
             }
 
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f).nestedScroll(KeepSheetStill).verticalScroll(rememberScrollState())) {
                 // 제목. 왼쪽 동그라미로 완료 (새 할일에는 없음)
                 Row(
                     Modifier.fillMaxWidth().underline(Accent, 1.5.dp).padding(vertical = 8.dp),
@@ -251,7 +257,12 @@ fun EditSheet(viewModel: EditViewModel) {
                     }
                     draft.subtasks.forEach { subtask ->
                         key(subtask.id) {
-                            SubtaskLine(viewModel, subtask, color, autoFocus = subtask.id == focusSubtask) { focusSubtask = null }
+                            SubtaskLine(
+                                viewModel, subtask, color,
+                                autoFocus = subtask.id == focusSubtask,
+                                onFocused = { focusSubtask = null },
+                                onNext = { focusSubtask = viewModel.addSubtask(after = subtask.id) },
+                            )
                         }
                     }
                     Text(
@@ -432,8 +443,16 @@ private fun MonthDays(viewModel: EditViewModel, days: Int) {
 }
 
 @Composable
-private fun SubtaskLine(viewModel: EditViewModel, subtask: Subtask, color: Color, autoFocus: Boolean, onFocused: () -> Unit) {
+private fun SubtaskLine(
+    viewModel: EditViewModel,
+    subtask: Subtask,
+    color: Color,
+    autoFocus: Boolean,
+    onFocused: () -> Unit,
+    onNext: () -> Unit,
+) {
     val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     LaunchedEffect(autoFocus) {
         if (autoFocus) {
             focus.requestFocus()
@@ -453,6 +472,8 @@ private fun SubtaskLine(viewModel: EditViewModel, subtask: Subtask, color: Color
                 textDecoration = if (subtask.done) TextDecoration.LineThrough else null,
                 fontSize = 12.5.sp,
             ),
+            // 엔터: 적은 게 있으면 다음 줄, 빈 줄이면 키보드 닫기
+            onNext = { if (subtask.title.isBlank()) focusManager.clearFocus() else onNext() },
         )
         CloseButton { viewModel.removeSubtask(subtask) }
     }
@@ -543,6 +564,7 @@ private fun Field(
     modifier: Modifier,
     style: TextStyle,
     singleLine: Boolean = true,
+    onNext: (() -> Unit)? = null,
 ) {
     BasicTextField(
         value = value,
@@ -550,6 +572,8 @@ private fun Field(
         modifier = modifier,
         textStyle = style,
         singleLine = singleLine,
+        keyboardOptions = KeyboardOptions(imeAction = if (onNext != null) ImeAction.Next else ImeAction.Default),
+        keyboardActions = if (onNext != null) KeyboardActions(onNext = { onNext() }) else KeyboardActions.Default,
         cursorBrush = SolidColor(Accent),
         decorationBox = { field ->
             Box {

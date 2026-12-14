@@ -126,9 +126,13 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // 화면에서 바로 포커스를 줄 수 있게 새 ID를 돌려준다
-    fun addSubtask(): String {
+    // after 가 있으면 그 줄 바로 아래에, 없으면 맨 뒤에
+    fun addSubtask(after: String? = null): String {
         val id = newId()
-        update { it.copy(subtasks = it.subtasks + Subtask(id = id, taskId = "", title = "")) }
+        update { d ->
+            val at = d.subtasks.indexOfFirst { it.id == after }.let { if (it < 0) d.subtasks.size else it + 1 }
+            d.copy(subtasks = d.subtasks.toMutableList().apply { add(at, Subtask(id = id, taskId = "", title = "")) })
+        }
         return id
     }
 
