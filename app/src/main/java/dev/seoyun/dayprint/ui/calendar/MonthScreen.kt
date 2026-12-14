@@ -158,7 +158,7 @@ private fun MonthGrid(
     val weeks = (ChronoUnit.DAYS.between(gridStart, month.atEndOfMonth()).toInt() / 7) + 1
     val events = remember(data, month, today, hidden) {
         data.events(gridStart, gridStart.plusDays(weeks * 7L - 1), today)
-            .filter { (it.task.categoryId ?: NO_CATEGORY) !in hidden }
+            .filter { data.filterId(it.task.categoryId) !in hidden }
     }
 
     Column(

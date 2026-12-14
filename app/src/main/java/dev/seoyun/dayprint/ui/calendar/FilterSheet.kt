@@ -41,6 +41,10 @@ import dev.seoyun.dayprint.ui.today.colorOf
 
 const val NO_CATEGORY = "" // 카테고리 없는 할일
 
+// 필터에서 묶이는 곳. 삭제한 카테고리는 '카테고리 없음'으로
+fun CalendarData.filterId(categoryId: String?): String =
+    categoryId?.takeIf { id -> categories.any { it.id == id } } ?: NO_CATEGORY
+
 private enum class Mark { ON, PARTIAL, OFF }
 
 // 숨긴 것만 기억한다. 그래야 새로 만든 카테고리는 처음부터 보임

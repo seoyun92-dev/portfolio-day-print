@@ -79,7 +79,7 @@ fun CalendarData.doneColors(date: LocalDate, hidden: Set<String>): List<String> 
     val categoryByTask = tasks.associate { it.id to it.categoryId }
     return blocks.filter { it.kind == BlockKind.DONE && it.date == date }
         .map { it.categoryId ?: categoryByTask[it.taskId] }
-        .filter { (it ?: NO_CATEGORY) !in hidden }
+        .filter { filterId(it) !in hidden }
         .mapNotNull { colors[it] }
         .distinct()
         .take(4)

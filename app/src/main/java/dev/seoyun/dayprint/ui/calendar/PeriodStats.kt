@@ -16,7 +16,7 @@ data class Period(val name: String, val from: LocalDate, val to: LocalDate, val 
 fun CalendarData.progressIn(period: Period, today: LocalDate): List<Pair<Boolean, Float>> {
     val byTask = subtasks.groupBy { it.taskId }
     return events(period.from, period.end(today), today)
-        .filter { (it.task.categoryId ?: NO_CATEGORY) !in period.hidden }
+        .filter { filterId(it.task.categoryId) !in period.hidden }
         .map { event ->
             val own = byTask[event.task.id].orEmpty()
             val checked = event.occurrence?.checkedIds
@@ -49,5 +49,5 @@ fun CalendarData.blocksIn(rows: List<TimeBlock>, period: Period, today: LocalDat
         }
     }
     val categoryByTask = tasks.associate { it.id to it.categoryId }
-    return (saved + repeating).filter { (categoryByTask[it.taskId] ?: it.categoryId ?: NO_CATEGORY) !in period.hidden }
+    return (saved + repeating).filter { filterId(categoryByTask[it.taskId] ?: it.categoryId) !in period.hidden }
 }

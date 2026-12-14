@@ -141,7 +141,7 @@ fun WeekScreen(
             val weights = days.map { if (it == today) 2f else 1f }
             val bars = remember(data, start, today, hidden) {
                 val ranges = data.events(start, start.plusDays(6), today)
-                    .filter { it.task.dateType == DateType.RANGE && (it.task.categoryId ?: NO_CATEGORY) !in hidden }
+                    .filter { it.task.dateType == DateType.RANGE && data.filterId(it.task.categoryId) !in hidden }
                 layoutWeek(ranges, start)
             }
             val painted = remember(data, rows, start, today, hidden) {

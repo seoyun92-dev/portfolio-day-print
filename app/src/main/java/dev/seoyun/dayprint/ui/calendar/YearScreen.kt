@@ -194,7 +194,7 @@ private fun CalendarData.doneColorMap(hidden: Set<String>): Map<LocalDate, List<
         .groupBy { it.date }
         .mapValues { (_, list) ->
             list.map { it.categoryId ?: categoryByTask[it.taskId] }
-                .filter { (it ?: NO_CATEGORY) !in hidden }
+                .filter { filterId(it) !in hidden }
                 .mapNotNull { colorById[it] }
                 .distinct()
                 .take(4)
