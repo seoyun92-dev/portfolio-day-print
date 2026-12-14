@@ -337,8 +337,8 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         db.taskDao().saveTask(Task(title = title.trim(), dateType = DateType.KEEP))
     }
 
-    fun addTask(title: String, date: LocalDate) = viewModelScope.launch {
+    fun addTask(title: String, date: LocalDate, categoryId: String? = null) = viewModelScope.launch {
         if (title.isBlank()) return@launch
-        db.taskDao().saveTask(Task(title = title.trim(), dateType = DateType.DAY, startDate = date))
+        db.taskDao().saveTask(Task(title = title.trim(), dateType = DateType.DAY, startDate = date, categoryId = categoryId))
     }
 }

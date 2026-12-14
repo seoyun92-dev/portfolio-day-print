@@ -147,6 +147,8 @@ class MainActivity : ComponentActivity() {
                                 onToggle = { todayViewModel.toggleTask(it) },
                                 onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
                                 onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
+                                onAdd = { todayViewModel.addTask(it, today.today, opened.id) },
+                                onAddDetail = { editViewModel.openNew(it, today.today, categoryId = opened.id) },
                                 bottomBar = bottomBar,
                             )
                         } else when (tab) {
@@ -277,6 +279,10 @@ class MainActivity : ComponentActivity() {
                 if (ddayOpen) {
                     DdaySheet(
                         today,
+                        onAdd = {
+                            ddayOpen = false
+                            editViewModel.openNew("", today.today, isDday = true)
+                        },
                         onPin = { todayViewModel.togglePin(it) },
                         onEdit = {
                             ddayOpen = false

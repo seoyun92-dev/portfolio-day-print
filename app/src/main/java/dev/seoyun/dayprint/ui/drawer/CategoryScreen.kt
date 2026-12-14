@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -46,6 +47,7 @@ import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.day.duration
 import dev.seoyun.dayprint.ui.day.repeatBlockId
+import dev.seoyun.dayprint.ui.today.QuickAdd
 import dev.seoyun.dayprint.ui.theme.Bg
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Muted
@@ -69,6 +71,8 @@ fun CategoryScreen(
     onToggle: (TaskItem) -> Unit,
     onToggleSubtask: (TaskItem, dev.seoyun.dayprint.data.Subtask) -> Unit,
     onEdit: (TaskItem) -> Unit,
+    onAdd: (String) -> Unit, // 오늘 날짜, 이 카테고리로
+    onAddDetail: (String) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
     val today = todayState.today
@@ -178,7 +182,7 @@ fun CategoryScreen(
         cards(prefix, list)
     }
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(IconPath.LEFT, Ink, "뒤로", size = 20.dp, touch = 40.dp, onClick = onBack)
             val bold = SpanStyle(color = Ink, fontWeight = FontWeight.Bold)
@@ -235,6 +239,7 @@ fun CategoryScreen(
                 item { Text("이 카테고리의 할일이 없어요", color = Muted, fontSize = 12.sp) }
             }
         }
+        QuickAdd("오늘 할일 적기", onAdd, onAddDetail)
         bottomBar()
     }
 }

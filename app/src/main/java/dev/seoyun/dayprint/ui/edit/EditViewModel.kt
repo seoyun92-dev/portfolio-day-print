@@ -84,11 +84,18 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun openNew(title: String, today: LocalDate, dateType: DateType = DateType.DAY, date: LocalDate = today) {
+    fun openNew(
+        title: String,
+        today: LocalDate,
+        dateType: DateType = DateType.DAY,
+        date: LocalDate = today,
+        categoryId: String? = null,
+        isDday: Boolean = false,
+    ) {
         draft = TaskDraft(
-            original = null, today = today, title = title, categoryId = null,
+            original = null, today = today, title = title, categoryId = categoryId,
             dateType = dateType, date = date, endDate = date, allDay = false,
-            startMin = null, endMin = null, isDday = false, memo = "", subtasks = emptyList(),
+            startMin = null, endMin = null, isDday = isDday, memo = "", subtasks = emptyList(),
         )
     }
 

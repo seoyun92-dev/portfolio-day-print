@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.common.IconPath
+import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
 import dev.seoyun.dayprint.ui.theme.Faint
@@ -47,14 +48,20 @@ import dev.seoyun.dayprint.ui.theme.Surface
 // ⑨-2 디데이 모아보기: 가까운 순. 핀 꽂은 하나가 머리말에 뜸. 줄을 누르면 그 할일 수정
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DdaySheet(state: TodayState, onPin: (DdayItem) -> Unit, onEdit: (DdayItem) -> Unit, onClose: () -> Unit) {
+fun DdaySheet(state: TodayState, onAdd: () -> Unit, onPin: (DdayItem) -> Unit, onEdit: (DdayItem) -> Unit, onClose: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Surface,
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-            Text("D-DAY", Modifier.padding(bottom = 8.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("D-DAY", Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                // 아래 핀과 같은 세로줄
+                Box(Modifier.size(40.dp).clickable(onClick = onAdd), contentAlignment = Alignment.Center) {
+                    LineIcon(IconPath.PLUS, Accent, size = 18.dp, strokeWidth = 2.4f)
+                }
+            }
             if (state.ddays.isEmpty()) {
                 Text("D-DAY로 표시한 할일이 없어요", Modifier.padding(vertical = 12.dp), color = Muted, fontSize = 13.sp)
             }
