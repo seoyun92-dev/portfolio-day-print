@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.data.BlockKind
+import dev.seoyun.dayprint.data.DateType
 import androidx.compose.runtime.LaunchedEffect
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
@@ -232,8 +234,8 @@ private fun Week(
                 // 보는 달에 하루도 걸치지 않는 일정
                 outside = YearMonth.from(event.end) < month || YearMonth.from(event.start) > month,
                 width = cell * span - 4.dp,
-                cutLeft = event.start < start,
-                cutRight = event.end > end,
+                filled = event.isPeriod(),
+                timed = data.isTimed(event),
                 modifier = Modifier.offset(x = cell * column + 2.dp, y = 22.dp + 15.dp * lane),
             ) { onOpen(event) }
         }
@@ -278,26 +280,27 @@ private fun EventBar(
     past: Boolean,
     outside: Boolean,
     width: Dp,
-    cutLeft: Boolean,
-    cutRight: Boolean,
+    filled: Boolean,
+    timed: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val color = colorOf(event.color)
     val range = event.start != event.end
-    val shape = RoundedCornerShape(
-        topStart = if (cutLeft) 0.dp else 3.dp, bottomStart = if (cutLeft) 0.dp else 3.dp,
-        topEnd = if (cutRight) 0.dp else 3.dp, bottomEnd = if (cutRight) 0.dp else 3.dp,
-    )
     Box(
         modifier
             .width(width)
             .height(13.dp)
             // 다른 달 일정이 가장 흐리고, 다음이 끝낸 일, 지난 일정 순
             .alpha(if (outside) 0.3f else if (event.done) 0.4f else if (past) 0.6f else 1f)
-            .clip(shape)
-            .background(lerp(Surface, color, if (range) 0.22f else 0.12f))
-            .drawBehind { if (!cutLeft) drawRect(color, size = Size(2.5.dp.toPx(), size.height)) }
+            // 기간·하루종일은 배경만, 시간이 있으면 왼쪽 띠만, 시간을 안 정했으면 글자만
+            .then(
+                when {
+                    filled -> Modifier.background(lerp(Surface, color, if (range) 0.22f else 0.12f))
+                    timed -> Modifier.drawBehind { drawRect(color, size = Size(2.5.dp.toPx(), size.height)) }
+                    else -> Modifier
+                },
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -310,6 +313,17 @@ private fun EventBar(
             maxLines = 1, softWrap = false,
         )
     }
+}
+
+// 기간이거나 하루종일인 일정
+private fun CalendarEvent.isPeriod() = task.allDay || task.dateType == DateType.RANGE || start != end
+
+// 하루 안의 시간이 정해진 일정인지
+private fun CalendarData.isTimed(event: CalendarEvent): Boolean {
+    val task = event.task
+    if (event.isPeriod()) return false
+    return task.repeatStartMin != null ||
+        blocks.any { it.taskId == task.id && it.kind == BlockKind.PLAN && it.date == event.start && !it.deleted }
 }
 
 private fun Modifier.line() = drawBehind {

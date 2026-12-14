@@ -235,7 +235,7 @@ fun WeekScreen(
 private fun Modifier.todayTint(today: Boolean) =
     if (today) background(lerp(Surface, Accent, 0.07f)) else this
 
-// 요일 아래 기간 할일 막대 (월 보기와 같은 모양)
+// 요일 아래 기간 할일 막대 (월 보기와 같은 모양: 배경만, 각지게)
 @Composable
 private fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, today: LocalDate, weights: List<Float>) {
     if (placed.isEmpty()) return
@@ -251,20 +251,13 @@ private fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, today
             val x = unit * weights.take(from).sum()
             val width = unit * weights.subList(from, to + 1).sum()
             val color = colorOf(event.color)
-            val cutLeft = event.start < start
-            val shape = RoundedCornerShape(
-                topStart = if (cutLeft) 0.dp else 3.dp, bottomStart = if (cutLeft) 0.dp else 3.dp,
-                topEnd = if (event.end > end) 0.dp else 3.dp, bottomEnd = if (event.end > end) 0.dp else 3.dp,
-            )
             Box(
                 Modifier
                     .offset(x = x + 1.dp, y = 15.dp * lane)
                     .width(width - 2.dp)
                     .height(13.dp)
                     .alpha(if (event.done) 0.4f else if (event.end < today) 0.6f else 1f)
-                    .clip(shape)
-                    .background(lerp(Surface, color, 0.22f))
-                    .drawBehind { if (!cutLeft) drawRect(color, size = Size(2.5.dp.toPx(), size.height)) },
+                    .background(lerp(Surface, color, 0.22f)),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
