@@ -29,7 +29,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.TimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,6 +38,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -87,6 +88,7 @@ import dev.seoyun.dayprint.ui.today.DayNames
 import dev.seoyun.dayprint.ui.today.colorOf
 import dev.seoyun.dayprint.ui.today.repeatName
 import java.time.LocalDate
+import kotlinx.coroutines.flow.drop
 
 private enum class Picker { DATE, RANGE, UNTIL, MOVE, START_TIME, END_TIME, DELETE }
 
@@ -222,17 +224,35 @@ fun EditSheet(viewModel: EditViewModel) {
                 if (draft.dateType == DateType.DAY) RepeatLines(viewModel, draft) { picker = it }
 
                 if (!draft.someday) {
-                    Line9("하루종일") { Toggle(draft.allDay) { on -> viewModel.update { it.copy(allDay = on) } } }
-                    if (!draft.allDay) {
-                        Line9("시간") {
-                            val start = draft.startMin
-                            if (start == null) {
-                                Value("시간 정하기", Faint) { picker = Picker.START_TIME }
-                            } else {
-                                Value(clock(start)) { picker = Picker.START_TIME }
-                                Value("–", Muted)
-                                Value(draft.endMin?.let(::clock) ?: "끝 시간") { picker = Picker.END_TIME }
-                                CloseButton { viewModel.update { it.copy(startMin = null, endMin = null) } }
+                    // 시간을 안 정한 할일은 곧 하루종일
+                    val start = draft.startMin
+                    val allDay = draft.allDay || start == null
+                    Line9("하루종일") {
+                        Toggle(allDay) { on ->
+                            viewModel.update { it.copy(allDay = on) }
+                            if (!on) picker = Picker.START_TIME // 끄면 바로 시간 고르기
+                        }
+                    }
+                    if (!allDay && start != null) {
+                        Line9("시간", divider = false) {
+                            Value(clock(start)) { picker = Picker.START_TIME }
+                            Value("–", Muted)
+                            Value(draft.endMin?.let(::clock) ?: "끝 시간") { picker = Picker.END_TIME }
+                            CloseButton { viewModel.update { it.copy(startMin = null, endMin = null) } }
+                        }
+                        // 끝 시간을 조금씩 밀고 당기기. 누를 때마다 쌓임
+                        Row(
+                            Modifier.fillMaxWidth().underline(Line).padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(-30, -10, 10, 30).forEach { step ->
+                                TimeChip(if (step > 0) "+$step" else "−${-step}", Modifier.weight(1f), color = Ink) {
+                                    viewModel.update {
+                                        val from = it.startMin ?: return@update it
+                                        val end = (it.endMin ?: (from + 60)) + step
+                                        it.copy(endMin = end.coerceIn(minOf(from + 10, 24 * 60), 24 * 60))
+                                    }
+                                }
                             }
                         }
                     }
@@ -297,7 +317,6 @@ fun EditSheet(viewModel: EditViewModel) {
         Picker.RANGE -> CalendarDialog(true, draft.date, draft.endDate, { picker = null }) { start, end ->
             viewModel.update { it.copy(date = start, endDate = end) }
         }
-        // 시작을 고르면 끝은 1시간 뒤로
         Picker.UNTIL -> CalendarDialog(false, draft.repeatUntil ?: draft.date, draft.repeatUntil ?: draft.date, { picker = null }) { date, _ ->
             viewModel.update { it.copy(repeatUntil = maxOf(date, it.date)) }
         }
@@ -307,16 +326,9 @@ fun EditSheet(viewModel: EditViewModel) {
                 viewModel.update { it.copy(occurrenceDate = date) }
             }
         }
-        Picker.START_TIME -> TimeDialog("시작 시간", draft.startMin ?: 9 * 60, { picker = null }) { start ->
-            viewModel.update {
-                val end = it.endMin?.takeIf { end -> end > start } ?: minOf(start + 60, 24 * 60)
-                it.copy(startMin = start, endMin = end)
-            }
-        }
-        // 끝이 시작보다 이르면 시작 10분 뒤로 (자정 넘기기는 아직 안 됨)
-        Picker.END_TIME -> TimeDialog("끝 시간", draft.endMin ?: draft.startMin ?: 10 * 60, { picker = null }) { end ->
-            viewModel.update { it.copy(endMin = maxOf(end, (it.startMin ?: 0) + 10)) }
-        }
+        Picker.START_TIME, Picker.END_TIME -> TimeSheet(
+            draft.startMin, draft.endMin, picker == Picker.END_TIME, { picker = null },
+        ) { start, end -> viewModel.update { it.copy(startMin = start, endMin = end) } }
         Picker.DELETE -> if (draft.occurrence != null) {
             ChoiceSheet(
                 "반복 할일 삭제", { picker = null },
@@ -581,21 +593,90 @@ private fun Modifier.underline(color: Color, width: Dp = 1.dp) = drawBehind {
     drawRect(color, Offset(0f, size.height - width.toPx()), Size(size.width, width.toPx()))
 }
 
+// 시작·끝을 한 시트에서. 시작을 바꾸면 길이는 그대로, 처음 고르면 1시간
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeDialog(title: String, initial: Int, onClose: () -> Unit, onPick: (Int) -> Unit) {
-    val state = rememberTimePickerState(initialHour = (initial / 60) % 24, initialMinute = initial % 60, is24Hour = true)
+private fun TimeSheet(startMin: Int?, endMin: Int?, endFirst: Boolean, onClose: () -> Unit, onPick: (Int, Int) -> Unit) {
+    var start by remember { mutableStateOf(startMin ?: 9 * 60) }
+    var length by remember {
+        mutableStateOf(if (startMin != null && endMin != null && endMin > startMin) endMin - startMin else 60)
+    }
+    var onEnd by remember { mutableStateOf(endFirst) }
+    var reset by remember { mutableStateOf(0) } // 길이 버튼을 누르면 시계를 다시 맞춤
+    val end = (start + length).coerceIn(0, 24 * 60)
     ModalSheet(
-        title,
+        "시간",
         onClose,
         action = {
             SheetCheck("확인") {
-                onPick(state.hour * 60 + state.minute)
+                // 끝이 시작보다 이르면 시작 10분 뒤로 (자정 넘기기는 아직 안 됨)
+                onPick(start, minOf(start + maxOf(length, 10), 24 * 60))
                 onClose()
             }
         },
     ) {
-        Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) { TimePicker(state) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TimeTab("시작", start, !onEnd, Modifier.weight(1f)) { onEnd = false }
+            TimeTab("끝", end, onEnd, Modifier.weight(1f)) { onEnd = true }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("30분" to 30, "1시간" to 60, "2시간" to 120, "3시간" to 180).forEach { (label, minutes) ->
+                TimeChip(label, Modifier.weight(1f), selected = length == minutes) {
+                    length = minutes
+                    reset++
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
+            key(onEnd, reset) {
+                val state = remember {
+                    val shown = if (onEnd) end else start
+                    TimePickerState((shown / 60) % 24, shown % 60, is24Hour = true)
+                }
+                LaunchedEffect(state) {
+                    snapshotFlow { state.hour * 60 + state.minute }.drop(1).collect { picked ->
+                        if (!onEnd) start = picked
+                        // 끝에서 00:00 은 24:00
+                        else length = (if (picked == 0) 24 * 60 else picked) - start
+                    }
+                }
+                TimePicker(state)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimeTab(label: String, minutes: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier
+            .clickable(onClick = onClick)
+            .underline(if (selected) Accent else Line, 2.dp)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(label, color = if (selected) Accent else Muted, fontSize = 11.5.sp)
+        Text(clock(minutes), color = if (selected) Accent else Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun TimeChip(
+    text: String,
+    modifier: Modifier,
+    selected: Boolean = false,
+    color: Color = Muted,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier
+            .height(28.dp)
+            .background(if (selected) Accent.copy(alpha = 0.08f) else Color.Transparent, CircleShape)
+            .border(1.dp, if (selected) Accent else Line, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (selected) Accent else color, fontSize = 12.sp)
     }
 }
 

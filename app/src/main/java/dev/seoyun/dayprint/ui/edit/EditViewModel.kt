@@ -191,7 +191,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                     startDate = if (d.someday) null else d.date,
                     endDate = if (d.dateType == DateType.RANGE) d.endDate else null,
                     followSince = if (d.dateType == DateType.FOLLOW) base.followSince ?: d.today else null,
-                    allDay = !d.someday && d.allDay,
+                    allDay = !d.someday && (d.allDay || d.startMin == null),
                     isDday = !d.someday && d.isDday,
                     isPinned = !d.someday && d.isDday && base.isPinned,
                     doneAt = if (repeating) null else doneAt, // 반복은 회차에 저장

@@ -186,13 +186,12 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
                     shown.map { item(task, it) }
                 }
             ).sortedWith(
-            // 하루종일 → 시간순 → 시간 없음 → 따라오는 할일
+            // 하루종일(시간 없음) → 시간순 → 따라오는 할일
             compareBy<TaskItem> {
                 when {
-                    it.task.dateType == DateType.FOLLOW -> 3
-                    it.task.allDay -> 0
-                    it.plan != null -> 1
-                    else -> 2
+                    it.task.dateType == DateType.FOLLOW -> 2
+                    it.task.allDay || it.plan == null -> 0
+                    else -> 1
                 }
             }.thenBy { it.plan?.startMin ?: 0 },
         )

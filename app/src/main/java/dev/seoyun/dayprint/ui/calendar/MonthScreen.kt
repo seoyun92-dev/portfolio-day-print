@@ -234,7 +234,8 @@ private fun Week(
                 // 보는 달에 하루도 걸치지 않는 일정
                 outside = YearMonth.from(event.end) < month || YearMonth.from(event.start) > month,
                 width = cell * span - 4.dp,
-                filled = event.isPeriod(),
+                // 하루 할일은 시간을 안 정했으면 하루종일
+                filled = event.isPeriod() || (event.task.dateType == DateType.DAY && !data.isTimed(event)),
                 timed = data.isTimed(event),
                 modifier = Modifier.offset(x = cell * column + 2.dp, y = 22.dp + 15.dp * lane),
             ) { onOpen(event) }
@@ -293,7 +294,7 @@ private fun EventBar(
             .height(13.dp)
             // 다른 달 일정이 가장 흐리고, 다음이 끝낸 일, 지난 일정 순
             .alpha(if (outside) 0.3f else if (event.done) 0.4f else if (past) 0.6f else 1f)
-            // 기간·하루종일은 배경만, 시간이 있으면 왼쪽 띠만, 시간을 안 정했으면 글자만
+            // 기간·하루종일(시간 없음)은 배경만, 시간이 있으면 왼쪽 띠만, 따라오는 할일은 글자만
             .then(
                 when {
                     filled -> Modifier.background(lerp(Surface, color, if (range) 0.22f else 0.12f))

@@ -284,7 +284,9 @@ private fun When(item: TaskItem, today: LocalDate, color: Color, dateLabel: Stri
     val task = item.task
     val plan = item.plan
     var strong = "오늘"
-    var light = if (task.allDay) "하루종일" else ""
+    // 날짜만 있고 시간이 없으면 하루종일
+    val allDay = task.allDay || (plan == null && (task.dateType == DateType.DAY || task.dateType == DateType.RANGE))
+    var light = if (allDay) "하루종일" else ""
     val due = item.dueDate
     when {
         // 밀린 회차: 언제 것인지 보여 줌
@@ -309,7 +311,7 @@ private fun When(item: TaskItem, today: LocalDate, color: Color, dateLabel: Stri
     if (dateLabel != null) {
         strong = dateLabel
         light = plan?.let { p -> clock(p.startMin) + (p.endMin?.let { " – ${clock(it)}" } ?: "") }
-            ?: if (task.allDay) "하루종일" else ""
+            ?: if (allDay) "하루종일" else ""
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(strong, color = Ink, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
