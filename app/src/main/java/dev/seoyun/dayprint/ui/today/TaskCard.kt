@@ -55,6 +55,7 @@ import dev.seoyun.dayprint.data.RepeatUnit
 import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
+import dev.seoyun.dayprint.ui.common.LocalPaintTask
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Faint
 import dev.seoyun.dayprint.ui.theme.Ink
@@ -121,6 +122,7 @@ fun TaskCard(
     var expanded by rememberSaveable(item.key) { mutableStateOf(false) }
     var copying by remember { mutableStateOf(false) }
     val copyTask = LocalCopyTask.current
+    val paintTask = LocalPaintTask.current
     if (copying) {
         // ✓ 는 고른 날에 바로 복사, 왼쪽 글자는 내용을 고친 뒤 추가
         val from = item.dueDate ?: item.task.startDate ?: today
@@ -195,6 +197,9 @@ fun TaskCard(
                         }, contentAlignment = Alignment.Center) {
                             LineIcon(if (expanded) IconPath.DOWN else IconPath.RIGHT, Muted, size = 14.dp)
                         }
+                    }
+                    Box(Modifier.size(28.dp).clickable { paintTask(item) }, contentAlignment = Alignment.Center) {
+                        LineIcon(IconPath.BRUSH, Muted, size = 15.dp)
                     }
                     Box(Modifier.size(28.dp).clickable { copying = true }, contentAlignment = Alignment.Center) {
                         LineIcon(IconPath.COPY, Muted, size = 15.dp)

@@ -59,6 +59,16 @@ class DayViewModel(application: Application) : AndroidViewModel(application) {
         erasing = false
     }
 
+    // 카드에서 색칠하러 옴. 날짜를 미리 맞춰 둬야 showDate 가 고른 걸 지우지 않음
+    fun paintFrom(date: LocalDate, kind: BlockKind, new: PaintTarget) {
+        shownDate = date
+        side = kind
+        target = new
+        erasing = false
+        anchor = null
+        paletteOpen = false
+    }
+
     // 칠하기를 끝내고 할일 적기로
     fun closePaint() {
         target = null

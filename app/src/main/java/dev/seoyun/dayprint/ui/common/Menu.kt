@@ -14,3 +14,6 @@ val LocalHeaderActions = staticCompositionLocalOf { HeaderActions() }
 
 // 카드의 복사 버튼에서 날짜를 골랐을 때. 마지막 값이 true 면 고쳐서 추가
 val LocalCopyTask = staticCompositionLocalOf<(TaskItem, LocalDate, Boolean) -> Unit> { { _, _, _ -> } }
+
+// 카드의 붓 버튼: 그 할일을 골라 둔 채 일 보기로
+val LocalPaintTask = staticCompositionLocalOf<(TaskItem) -> Unit> { { } }

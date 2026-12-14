@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.Occurrence
 import dev.seoyun.dayprint.ui.calendar.CalendarView
@@ -44,8 +45,10 @@ import dev.seoyun.dayprint.ui.calendar.YearScreen
 import dev.seoyun.dayprint.ui.common.BottomBar
 import dev.seoyun.dayprint.ui.common.MainTab
 import dev.seoyun.dayprint.ui.common.LocalOpenMenu
+import dev.seoyun.dayprint.ui.common.LocalPaintTask
 import dev.seoyun.dayprint.ui.day.DayScreen
 import dev.seoyun.dayprint.ui.day.DayViewModel
+import dev.seoyun.dayprint.ui.day.PaintTarget
 import dev.seoyun.dayprint.ui.day.SummarySheet
 import dev.seoyun.dayprint.ui.drawer.CategoryScreen
 import dev.seoyun.dayprint.ui.drawer.GroupDrawer
@@ -136,6 +139,31 @@ class MainActivity : ComponentActivity() {
                     LocalOpenMenu provides { scope.launch { drawer.open() } },
                     LocalHeaderActions provides headerActions,
                     LocalCopyTask provides { item, date, edit -> editViewModel.copy(item, date, edit) },
+                    LocalPaintTask provides { item ->
+                        val now = today.today
+                        val start = item.task.startDate
+                        // 칠할 날: 보고 있는 날. 카테고리 모아보기는 그 할일의 날(기간이면 오늘에 가까운 쪽)
+                        val date = when {
+                            categoryId == null && tab == MainTab.TODAY -> todayViewModel.day ?: now
+                            categoryId == null -> now
+                            item.dueDate != null -> item.dueDate ?: now
+                            start == null || item.task.dateType == DateType.FOLLOW -> now
+                            now < start -> start
+                            now > (item.task.endDate ?: start) -> item.task.endDate ?: start
+                            else -> now
+                        }
+                        categoryId = null
+                        calendarViewModel.day = date
+                        calendarViewModel.view = CalendarView.DAY
+                        tab = MainTab.CALENDAR
+                        fromMonth = false
+                        dayViewModel.paintFrom(
+                            date,
+                            if (date > now) BlockKind.PLAN else BlockKind.DONE,
+                            PaintTarget(item.task.id, null),
+                        )
+                        jump++
+                    },
                 ) {
                     ModalNavigationDrawer(
                         drawerContent = {
