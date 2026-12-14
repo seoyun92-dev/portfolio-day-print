@@ -1,16 +1,12 @@
 package dev.seoyun.dayprint.ui.drawer
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -27,29 +23,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.Group
+import dev.seoyun.dayprint.ui.common.ColorPicker
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
@@ -80,17 +67,9 @@ internal data class Form(
     val canChooseKind: Boolean = false,
 )
 
-private val Presets = listOf(
-    "#E04848", "#E8713A", "#E8A93A", "#C9A800", "#8DB33A", "#00A45E", "#2FA37A", "#2BA6A6",
-    "#3A9BC8", "#4A5FD0", "#7B4FE0", "#D13EC0", "#D9619A", "#9A7B4F", "#5B6B8C", "#404040",
-)
+private const val DefaultColor = "#E04848" // 새 카테고리의 처음 색
 
 private val LabelWidth = 72.dp // 값·리본이 시작하는 세로선
-
-private fun hsvOf(hex: String) = FloatArray(3).also { android.graphics.Color.colorToHSV(colorOf(hex).toArgb(), it) }
-
-private fun hexOf(h: Float, s: Float, v: Float) =
-    "#%06X".format(0xFFFFFF and android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,20 +87,7 @@ internal fun FormSheet(
     var parentsOpen by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf(setOf<String>()) } // 펼친 1차 그룹
 
-    var color by remember { mutableStateOf(form.category?.color ?: Presets.first()) }
-    // 색상 값은 따로 들고 있음: 검정·흰색에서 색상이 0 으로 돌아가지 않게
-    var hue by remember { mutableFloatStateOf(hsvOf(color)[0]) }
-    var sat by remember { mutableFloatStateOf(hsvOf(color)[1]) }
-    var bright by remember { mutableFloatStateOf(hsvOf(color)[2]) }
-    var typed by remember { mutableStateOf<String?>(null) } // 색 코드를 적는 중
-    val pick = { hex: String ->
-        val hsv = hsvOf(hex)
-        hue = hsv[0]
-        sat = hsv[1]
-        bright = hsv[2]
-        color = hex.uppercase()
-        typed = null
-    }
+    var color by remember { mutableStateOf(form.category?.color ?: DefaultColor) }
 
     // 그룹으로 고를 수 있는 것
     val top = data.groups.filter { it.parentId == null }
@@ -251,86 +217,7 @@ internal fun FormSheet(
                         }
                     }
 
-                    Presets.chunked(8).forEach { line ->
-                        Row(Modifier.fillMaxWidth()) {
-                            line.forEach { each ->
-                                Column(
-                                    Modifier
-                                        .weight(1f)
-                                        .height(40.dp)
-                                        .clickable { pick(each) }
-                                        .semantics { contentDescription = each },
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Box(Modifier.padding(top = 6.dp)) { Heart(listOf(colorOf(each)), size = 24.dp) }
-                                    Box(
-                                        Modifier
-                                            .padding(top = 4.dp)
-                                            .size(width = 16.dp, height = 2.dp)
-                                            .background(if (each.equals(color, ignoreCase = true)) Accent else Color.Transparent),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // 진하기(가로)·밝기(세로) 판
-                    val pure = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, 1f)))
-                    Canvas(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp)
-                            .height(170.dp)
-                            .picking { x, y ->
-                                sat = x
-                                bright = 1f - y
-                                color = hexOf(hue, sat, bright)
-                                typed = null
-                            },
-                    ) {
-                        val radius = CornerRadius(12.dp.toPx())
-                        drawRoundRect(Brush.horizontalGradient(listOf(Color.White, pure)), cornerRadius = radius)
-                        drawRoundRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)), cornerRadius = radius)
-                        knob(Offset(sat * size.width, (1f - bright) * size.height), colorOf(color), 9.dp.toPx())
-                    }
-
-                    // 색상 막대
-                    Canvas(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp)
-                            .height(28.dp)
-                            .picking { x, _ ->
-                                hue = x * 359.9f
-                                color = hexOf(hue, sat, bright)
-                                typed = null
-                            },
-                    ) {
-                        val bar = 16.dp.toPx()
-                        drawRoundRect(
-                            Brush.horizontalGradient(
-                                listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red),
-                            ),
-                            topLeft = Offset(0f, (size.height - bar) / 2),
-                            size = Size(size.width, bar),
-                            cornerRadius = CornerRadius(bar / 2),
-                        )
-                        knob(Offset(hue / 360f * size.width, size.height / 2), pure, 10.dp.toPx())
-                    }
-
-                    FieldLine("색 코드") {
-                        BasicTextField(
-                            value = typed ?: color.uppercase(),
-                            onValueChange = { value ->
-                                val text = value.take(7)
-                                val full = if (text.startsWith("#")) text else "#$text"
-                                if (Regex("#[0-9a-fA-F]{6}").matches(full)) pick(full) else typed = text
-                            },
-                            singleLine = true,
-                            textStyle = TextStyle(color = Ink, fontSize = 14.sp, fontFamily = FontFamily.Monospace),
-                            cursorBrush = SolidColor(Accent),
-                        )
-                    }
+                    ColorPicker(color, { color = it }, Modifier.padding(top = 12.dp))
                 }
             }
 
@@ -397,24 +284,4 @@ private fun Pick(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun Modifier.underline(color: Color, width: Float = 1f) = drawBehind {
     val line = width.dp.toPx()
     drawRect(color, Offset(0f, size.height - line), Size(size.width, line))
-}
-
-// 누르거나 끄는 위치를 0~1 로. 시트가 같이 끌려가지 않게 여기서 다 받음
-private fun Modifier.picking(onPick: (Float, Float) -> Unit) = pointerInput(Unit) {
-    awaitEachGesture {
-        var change = awaitFirstDown()
-        while (change.pressed) {
-            change.consume()
-            onPick((change.position.x / size.width).coerceIn(0f, 1f), (change.position.y / size.height).coerceIn(0f, 1f))
-            val id = change.id
-            change = awaitPointerEvent().changes.firstOrNull { it.id == id } ?: break
-        }
-        change.consume()
-    }
-}
-
-private fun DrawScope.knob(center: Offset, color: Color, radius: Float) {
-    drawCircle(Color.Black.copy(alpha = 0.35f), radius + 1.dp.toPx(), center)
-    drawCircle(Color.White, radius, center)
-    drawCircle(color, radius - 2.dp.toPx(), center)
 }

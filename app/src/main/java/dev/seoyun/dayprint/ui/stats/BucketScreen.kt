@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.StatBucket
 import dev.seoyun.dayprint.data.StatGoal
 import dev.seoyun.dayprint.ui.calendar.CalendarData
+import dev.seoyun.dayprint.ui.common.ColorPicker
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
@@ -293,22 +294,7 @@ private fun BucketSheet(original: StatBucket?, data: CalendarData, viewModel: St
                     }
                     Text(hint(goal), color = Muted, fontSize = 11.5.sp)
                 }
-                RoutineColors.chunked(6).forEach { line ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        line.forEach { hex ->
-                            val selected = hex.equals(color, ignoreCase = true)
-                            Box(
-                                Modifier
-                                    .size(34.dp)
-                                    .background(if (selected) Bg else Color.Transparent, RoundedCornerShape(8.dp))
-                                    .clickable { color = hex },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Box(Modifier.size(18.dp).background(colorOf(hex), RoundedCornerShape(6.dp)))
-                            }
-                        }
-                    }
-                }
+                ColorPicker(color, { color = it })
                 byGroup(data, data.categories).forEach { (group, own) ->
                     Column {
                         val ids = own.map { it.id }.toSet()

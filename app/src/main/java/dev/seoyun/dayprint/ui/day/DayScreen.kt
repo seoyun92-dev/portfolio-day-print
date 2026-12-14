@@ -83,6 +83,7 @@ import dev.seoyun.dayprint.ui.calendar.CalendarView
 import dev.seoyun.dayprint.ui.calendar.ViewTabs
 import dev.seoyun.dayprint.ui.calendar.doneColors
 import dev.seoyun.dayprint.ui.calendar.events
+import dev.seoyun.dayprint.ui.common.ColorPicker
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
@@ -749,25 +750,7 @@ private fun RoutineDialog(title: String, initialName: String, initialColor: Stri
                         }
                     },
                 )
-                RoutineColors.chunked(6).forEach { line ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        line.forEach { hex ->
-                            val selected = hex.equals(color, ignoreCase = true)
-                            Box(
-                                Modifier
-                                    .size(34.dp)
-                                    .background(if (selected) Bg else Color.Transparent, RoundedCornerShape(8.dp))
-                                    .drawBehind {
-                                        if (selected) drawRect(Accent, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))
-                                    }
-                                    .clickable { color = hex },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Heart(listOf(colorOf(hex)), size = 18.dp)
-                            }
-                        }
-                    }
-                }
+                ColorPicker(color, { color = it })
             }
         },
         confirmButton = {
