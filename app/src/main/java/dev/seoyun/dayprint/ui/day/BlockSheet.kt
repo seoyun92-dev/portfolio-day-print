@@ -81,8 +81,8 @@ fun BlockSheet(
     onClose: () -> Unit,
 ) {
     val task = data.tasks.firstOrNull { it.id == target.taskId }
-    val category = data.categories.firstOrNull { it.id == (task?.categoryId ?: target.categoryId) }
-    val group = data.groups.firstOrNull { it.id == category?.groupId }
+    val category = data.allCategories.firstOrNull { it.id == (task?.categoryId ?: target.categoryId) }
+    val group = data.allGroups.firstOrNull { it.id == category?.groupId }
     val color = colorOf(category?.color)
     val item = target.taskId?.let { itemOf(data, todayState, date, it) }
     val planned = plan.sumOf { it.end - it.startMin }
@@ -95,7 +95,7 @@ fun BlockSheet(
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
             // 윗줄 그룹 › 카테고리, 아랫줄 하트 · 이름 · 체크
-            val top = data.groups.firstOrNull { it.id == group?.parentId }
+            val top = data.allGroups.firstOrNull { it.id == group?.parentId }
             val path = listOfNotNull(top?.name, group?.name, if (task != null) category?.name else null).joinToString(" › ")
             if (path.isNotEmpty()) Text(path, color = Muted, fontSize = 11.sp)
             Row(

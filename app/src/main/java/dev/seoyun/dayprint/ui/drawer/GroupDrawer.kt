@@ -217,7 +217,7 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
             text = {
                 Text(
                     (if (target.group != null) "안에 있는 2차 그룹·카테고리도 함께 삭제돼요. " else "") +
-                        "할일은 남고 '카테고리 없음'이 돼요. 지난 시간 기록의 이름·색도 사라져요.",
+                        "할일은 남고 '카테고리 없음'이 돼요. 지난 시간 기록은 그대로 남아요.",
                     fontSize = 13.sp,
                 )
             },

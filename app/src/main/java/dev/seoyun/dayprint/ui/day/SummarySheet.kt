@@ -76,23 +76,23 @@ private val TimeBlock.subject: PaintTarget
 private fun List<TimeBlock>.minutes() = sumOf { it.end - it.startMin }
 
 private fun CalendarData.categoryOf(block: TimeBlock) =
-    categories.firstOrNull { it.id == (tasks.firstOrNull { t -> t.id == block.taskId }?.categoryId ?: block.categoryId) }
+    allCategories.firstOrNull { it.id == (tasks.firstOrNull { t -> t.id == block.taskId }?.categoryId ?: block.categoryId) }
 
 // 할일 없이 '기타' 그룹의 항목만 칠한 것
 private fun CalendarData.isRoutine(block: TimeBlock): Boolean {
     if (block.taskId != null) return false
     val groupId = categoryOf(block)?.groupId
-    return groups.any { it.id == groupId && it.isRoutine }
+    return allGroups.any { it.id == groupId && it.isRoutine }
 }
 
 private fun CalendarData.nameOf(target: PaintTarget) =
     tasks.firstOrNull { it.id == target.taskId }?.title
-        ?: categories.firstOrNull { it.id == target.categoryId }?.name
+        ?: allCategories.firstOrNull { it.id == target.categoryId }?.name
         ?: "미지정"
 
 private fun CalendarData.colorOfSubject(target: PaintTarget): Color {
     val task = tasks.firstOrNull { it.id == target.taskId }
-    return colorOf(categories.firstOrNull { it.id == (task?.categoryId ?: target.categoryId) }?.color)
+    return colorOf(allCategories.firstOrNull { it.id == (task?.categoryId ?: target.categoryId) }?.color)
 }
 
 // bySub: 탭으로 좁혔을 때는 그룹 통계를 2차 그룹까지 나눔
@@ -101,7 +101,7 @@ private fun CalendarData.rows(level: Level, plan: List<TimeBlock>, done: List<Ti
         Level.TASK -> block.taskId ?: block.categoryId.orEmpty()
         Level.CATEGORY -> categoryOf(block)?.id.orEmpty()
         Level.GROUP -> {
-            val group = groups.firstOrNull { it.id == categoryOf(block)?.groupId }
+            val group = allGroups.firstOrNull { it.id == categoryOf(block)?.groupId }
             if (bySub) group?.id.orEmpty() else group?.parentId ?: group?.id.orEmpty()
         }
     }
@@ -113,8 +113,8 @@ private fun CalendarData.rows(level: Level, plan: List<TimeBlock>, done: List<Ti
             .ifEmpty { listOf(colorOf(null)) }
         val name = when (level) {
             Level.TASK -> nameOf(blocks.first().subject)
-            Level.CATEGORY -> categories.firstOrNull { it.id == id }?.name
-            Level.GROUP -> groups.firstOrNull { it.id == id }?.name
+            Level.CATEGORY -> allCategories.firstOrNull { it.id == id }?.name
+            Level.GROUP -> allGroups.firstOrNull { it.id == id }?.name
         } ?: "미지정"
         TimeRow(name, colors, planned[id].orEmpty().minutes(), spent[id].orEmpty().minutes())
     }.sortedWith(compareByDescending<TimeRow> { it.spent }.thenByDescending { it.planned })
@@ -133,7 +133,7 @@ fun SummarySheet(
 ) {
     val today = todayState.today
     fun inTab(block: TimeBlock) =
-        tab == null || data.groups.firstOrNull { it.id == data.categoryOf(block)?.groupId }.within(tab)
+        tab == null || data.allGroups.firstOrNull { it.id == data.categoryOf(block)?.groupId }.within(tab)
     val plan = blocksOf(rows, data, date, today, BlockKind.PLAN).filter(::inTab)
     val done = blocksOf(rows, data, date, today, BlockKind.DONE).filter(::inTab)
     val tabName = data.groups.firstOrNull { it.id == tab }?.name

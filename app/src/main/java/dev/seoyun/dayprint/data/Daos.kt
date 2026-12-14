@@ -16,6 +16,13 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE deleted = 0 ORDER BY position")
     fun observeCategories(): Flow<List<Category>>
 
+    // 지난 시간 기록에 이름·색을 보여 줄 때만: 삭제한 것까지
+    @Query("SELECT * FROM `groups` ORDER BY position")
+    fun observeAllGroups(): Flow<List<Group>>
+
+    @Query("SELECT * FROM categories ORDER BY position")
+    fun observeAllCategories(): Flow<List<Category>>
+
     @Upsert
     suspend fun saveGroup(group: Group)
 

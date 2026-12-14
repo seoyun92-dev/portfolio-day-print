@@ -109,12 +109,12 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         val monday = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         return combine(
             db.categoryDao().observeGroups(),
-            db.categoryDao().observeCategories(),
+            combine(db.categoryDao().observeCategories(), db.categoryDao().observeAllCategories()) { live, all -> live to all },
             combine(db.taskDao().observeTasks(), db.occurrenceDao().observe()) { tasks, occurrences -> tasks to occurrences },
             db.taskDao().observeSubtasks(),
             db.timeBlockDao().observeRows(monday, monday.plusDays(6)),
-        ) { groups, categories, (tasks, occurrences), subtasks, blocks ->
-            build(date, real, monday, groups, categories, tasks, occurrences, subtasks, blocks)
+        ) { groups, (categories, allCategories), (tasks, occurrences), subtasks, blocks ->
+            build(date, real, monday, groups, categories, allCategories, tasks, occurrences, subtasks, blocks)
         }
     }
 
@@ -142,6 +142,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         monday: LocalDate,
         groups: List<Group>,
         categories: List<Category>,
+        allCategories: List<Category>, // 삭제한 것까지 (지난 기록의 색)
         tasks: List<Task>,
         occurrences: List<Occurrence>,
         subtasks: List<Subtask>,
@@ -151,6 +152,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         val live = blocks.filter { !it.deleted }
         val categoryById = categories.associateBy { it.id }
         val groupById = groups.associateBy { it.id }
+        val recordedById = allCategories.associateBy { it.id }
         val categoryIdByTask = tasks.associate { it.id to it.categoryId }
 
         val occurrencesByTask = occurrences.groupBy { it.taskId }
@@ -197,7 +199,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         val week = (0L..6L).map { offset ->
             val day = monday.plusDays(offset)
             val colors = live.filter { it.kind == BlockKind.DONE && it.date == day }
-                .mapNotNull { categoryById[it.categoryId ?: categoryIdByTask[it.taskId]]?.color }
+                .mapNotNull { recordedById[it.categoryId ?: categoryIdByTask[it.taskId]]?.color }
                 .distinct()
                 .take(4)
             day to colors

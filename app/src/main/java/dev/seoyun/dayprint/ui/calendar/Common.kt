@@ -77,7 +77,7 @@ fun CalendarData.painted(rows: List<TimeBlock>, date: LocalDate, today: LocalDat
         val task = tasks.firstOrNull { it.id == block.taskId }
         val categoryId = task?.categoryId ?: block.categoryId
         if ((categoryId ?: NO_CATEGORY) in hidden) return@mapNotNull null
-        val category = categories.firstOrNull { it.id == categoryId }
+        val category = allCategories.firstOrNull { it.id == categoryId }
         Painted(block, task?.title ?: category?.name ?: "미지정", colorOf(category?.color))
     }
 

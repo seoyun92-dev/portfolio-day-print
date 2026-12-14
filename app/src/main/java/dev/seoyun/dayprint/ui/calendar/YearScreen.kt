@@ -188,7 +188,7 @@ private fun YearDialog(shown: Int, thisYear: Int, onClose: () -> Unit, onPick: (
 
 // 날짜별로 그날 실행한 카테고리 색 (최대 4). 365일을 그리므로 한 번에 모아 둠
 private fun CalendarData.doneColorMap(hidden: Set<String>): Map<LocalDate, List<String>> {
-    val colorById = categories.associate { it.id to it.color }
+    val colorById = allCategories.associate { it.id to it.color }
     val categoryByTask = tasks.associate { it.id to it.categoryId }
     return blocks.filter { it.kind == BlockKind.DONE }
         .groupBy { it.date }

@@ -116,7 +116,7 @@ private data class Look(val name: String, val color: Color)
 
 private fun CalendarData.look(target: PaintTarget): Look {
     val task = tasks.firstOrNull { it.id == target.taskId }
-    val category = categories.firstOrNull { it.id == (task?.categoryId ?: target.categoryId) }
+    val category = allCategories.firstOrNull { it.id == (task?.categoryId ?: target.categoryId) }
     return Look(task?.title ?: category?.name ?: "미지정", colorOf(category?.color))
 }
 
@@ -510,9 +510,9 @@ private fun Tool(viewModel: DayViewModel, data: CalendarData) {
 
 private fun pathOf(data: CalendarData, target: PaintTarget): String {
     val categoryId = data.tasks.firstOrNull { it.id == target.taskId }?.categoryId ?: target.categoryId
-    val category = data.categories.firstOrNull { it.id == categoryId } ?: return ""
-    val group = data.groups.firstOrNull { it.id == category.groupId } ?: return category.name
-    val top = data.groups.firstOrNull { it.id == group.parentId }
+    val category = data.allCategories.firstOrNull { it.id == categoryId } ?: return ""
+    val group = data.allGroups.firstOrNull { it.id == category.groupId } ?: return category.name
+    val top = data.allGroups.firstOrNull { it.id == group.parentId }
     val groups = listOfNotNull(top?.name, group.name).joinToString(" › ")
     return if (target.taskId == null) groups else "$groups › ${category.name}"
 }
@@ -615,7 +615,7 @@ private fun androidx.compose.foundation.layout.BoxScope.Palette(viewModel: DayVi
             onDismissRequest = { removing = null },
             containerColor = Surface,
             title = { Text("'${category.name}' 삭제", fontSize = 16.sp) },
-            text = { Text("할일은 남고 '카테고리 없음'이 돼요. 지난 시간 기록의 이름·색도 사라져요.", fontSize = 13.sp) },
+            text = { Text("할일은 남고 '카테고리 없음'이 돼요. 지난 시간 기록은 그대로 남아요.", fontSize = 13.sp) },
             confirmButton = {
                 IconAction(IconPath.TRASH, Bad, "삭제") {
                     viewModel.removeRoutine(category)

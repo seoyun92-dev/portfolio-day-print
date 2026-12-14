@@ -21,6 +21,9 @@ data class CalendarData(
     val occurrences: List<Occurrence> = emptyList(),
     val subtasks: List<Subtask> = emptyList(),
     val blocks: List<TimeBlock> = emptyList(),
+    // 삭제한 것까지. 시간 기록을 그릴 때만 쓰고, 고르는 목록에는 위의 것을 씀
+    val allGroups: List<Group> = emptyList(),
+    val allCategories: List<Category> = emptyList(),
 )
 
 // 달력에 그릴 막대 하나
@@ -72,7 +75,7 @@ fun CalendarData.events(from: LocalDate, to: LocalDate, today: LocalDate): List<
 
 // 그날 실행한 카테고리 색 (하트)
 fun CalendarData.doneColors(date: LocalDate, hidden: Set<String>): List<String> {
-    val colors = categories.associate { it.id to it.color }
+    val colors = allCategories.associate { it.id to it.color }
     val categoryByTask = tasks.associate { it.id to it.categoryId }
     return blocks.filter { it.kind == BlockKind.DONE && it.date == date }
         .map { it.categoryId ?: categoryByTask[it.taskId] }
