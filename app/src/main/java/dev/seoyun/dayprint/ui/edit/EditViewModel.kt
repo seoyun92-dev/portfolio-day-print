@@ -243,7 +243,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
 
                 val start = d.startMin
                 if (start != null && !d.someday && !d.allDay && !repeating) {
-                    val date = if (d.dateType == DateType.DAY) d.date else d.today
+                    val date = if (d.dateType == DateType.DAY || d.original == null) d.date else d.today
                     val block = d.block ?: TimeBlock(kind = BlockKind.PLAN, date = date, startMin = start, taskId = task.id)
                     db.timeBlockDao().save(block.copy(date = date, startMin = start, endMin = d.endMin, updatedAt = now()))
                 } else {
@@ -254,41 +254,30 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // 고른 날에 새 할일로 복사. 완료 체크와 실행 기록은 비우고, 반복 할일은 그날 하루만
-    fun copy(item: TaskItem, date: LocalDate) = viewModelScope.launch {
+    // edit 이면 저장하지 않고 채워진 '할일 추가' 화면을 엶
+    fun copy(item: TaskItem, date: LocalDate, edit: Boolean) = viewModelScope.launch {
         val source = item.task
-        db.withTransaction {
-            val start = source.startDate
-            val end = source.endDate
-            val range = source.dateType == DateType.RANGE && start != null && end != null
-            val plan = if (source.repeats) {
-                null
-            } else {
-                db.timeBlockDao().findPlan(source.id, if (source.dateType == DateType.DAY) start ?: date else LocalDate.now())
-            }
-            val startMin = if (source.repeats) source.repeatStartMin else plan?.startMin
-            val endMin = if (source.repeats) source.repeatEndMin else plan?.endMin
-
-            val task = Task(
-                categoryId = source.categoryId,
-                title = source.title,
-                memo = source.memo,
-                dateType = if (range) DateType.RANGE else DateType.DAY,
-                startDate = date,
-                // 기간 할일은 길이를 그대로
-                endDate = if (range) date.plusDays(ChronoUnit.DAYS.between(start, end)) else null,
-                allDay = source.allDay,
-                isDday = source.isDday,
-            )
-            db.taskDao().saveTask(task)
-            item.subtasks.forEachIndexed { index, subtask ->
-                db.taskDao().saveSubtask(Subtask(taskId = task.id, title = subtask.title, position = index))
-            }
-            if (startMin != null && !source.allDay) {
-                db.timeBlockDao().save(
-                    TimeBlock(kind = BlockKind.PLAN, date = date, startMin = startMin, endMin = endMin, taskId = task.id),
-                )
-            }
+        val today = LocalDate.now()
+        val start = source.startDate
+        val end = source.endDate
+        val range = source.dateType == DateType.RANGE && start != null && end != null
+        val plan = if (source.repeats) {
+            null
+        } else {
+            db.timeBlockDao().findPlan(source.id, if (source.dateType == DateType.DAY) start ?: date else today)
         }
+        draft = TaskDraft(
+            original = null, today = today, title = source.title, categoryId = source.categoryId,
+            dateType = if (range) DateType.RANGE else DateType.DAY, date = date,
+            // 기간 할일은 길이를 그대로
+            endDate = if (range) date.plusDays(ChronoUnit.DAYS.between(start, end)) else date,
+            allDay = source.allDay,
+            startMin = if (source.repeats) source.repeatStartMin else plan?.startMin,
+            endMin = if (source.repeats) source.repeatEndMin else plan?.endMin,
+            isDday = source.isDday, memo = source.memo,
+            subtasks = item.subtasks.mapIndexed { index, it -> Subtask(taskId = "", title = it.title, position = index) },
+        )
+        if (!edit) save()
     }
 
     // 반복 할일의 이번 회차만 삭제

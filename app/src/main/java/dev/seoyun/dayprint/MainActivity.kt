@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     LocalOpenMenu provides { scope.launch { drawer.open() } },
                     LocalHeaderActions provides headerActions,
-                    LocalCopyTask provides { item, date -> editViewModel.copy(item, date) },
+                    LocalCopyTask provides { item, date, edit -> editViewModel.copy(item, date, edit) },
                 ) {
                     ModalNavigationDrawer(
                         drawerContent = {

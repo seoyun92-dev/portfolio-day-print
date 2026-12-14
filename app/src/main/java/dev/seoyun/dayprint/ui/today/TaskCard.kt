@@ -92,9 +92,12 @@ fun TaskCard(
     var copying by remember { mutableStateOf(false) }
     val copyTask = LocalCopyTask.current
     if (copying) {
-        // 날짜만 고르면 그날에 바로 복사
+        // ✓ 는 고른 날에 바로 복사, 왼쪽 글자는 내용을 고친 뒤 추가
         val from = item.dueDate ?: item.task.startDate ?: today
-        CalendarDialog(false, from, from, { copying = false }) { date, _ -> copyTask(item, date) }
+        CalendarDialog(
+            false, from, from, { copying = false },
+            extraLabel = "수정해서 추가", onExtra = { copyTask(item, it, true) },
+        ) { date, _ -> copyTask(item, date, false) }
     }
     // 방금 펼친 카드는 세부할일이 보이게 목록을 밀어 올림
     var reveal by remember { mutableStateOf(false) }

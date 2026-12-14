@@ -12,5 +12,5 @@ class HeaderActions(val openDay: (LocalDate) -> Unit = {}, val openDday: () -> U
 
 val LocalHeaderActions = staticCompositionLocalOf { HeaderActions() }
 
-// 카드의 복사 버튼에서 날짜를 골랐을 때
-val LocalCopyTask = staticCompositionLocalOf<(TaskItem, LocalDate) -> Unit> { { _, _ -> } }
+// 카드의 복사 버튼에서 날짜를 골랐을 때. 마지막 값이 true 면 고쳐서 추가
+val LocalCopyTask = staticCompositionLocalOf<(TaskItem, LocalDate, Boolean) -> Unit> { { _, _, _ -> } }

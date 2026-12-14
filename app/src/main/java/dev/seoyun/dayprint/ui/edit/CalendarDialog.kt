@@ -57,6 +57,8 @@ fun CalendarDialog(
     initialStart: LocalDate,
     initialEnd: LocalDate,
     onClose: () -> Unit,
+    extraLabel: String? = null, // 있으면 왼쪽 아래에 글자 버튼
+    onExtra: (LocalDate) -> Unit = {},
     onPick: (LocalDate, LocalDate) -> Unit,
 ) {
     // 고른 날짜들 (이른 날짜부터, 최대 2개)
@@ -88,13 +90,33 @@ fun CalendarDialog(
     AlertDialog(
         onDismissRequest = onClose,
         containerColor = Surface,
+        // 왼쪽 글자 버튼까지 한 줄에 놓으려고 버튼을 모두 여기에 둠
         confirmButton = {
-            IconAction(IconPath.CHECK, if (ready) Accent else Faint, "확인", enabled = ready) {
-                onPick(picked.first(), picked.last())
-                onClose()
+            Row(
+                if (extraLabel != null) Modifier.fillMaxWidth() else Modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (extraLabel != null) {
+                    Text(
+                        extraLabel,
+                        Modifier
+                            .clickable(enabled = ready) {
+                                onExtra(picked.first())
+                                onClose()
+                            }
+                            .padding(vertical = 8.dp),
+                        color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    )
+                    Box(Modifier.weight(1f))
+                }
+                IconAction(IconPath.CLOSE, Muted, "취소", onClick = onClose)
+                IconAction(IconPath.CHECK, if (ready) Accent else Faint, "확인", enabled = ready) {
+                    onPick(picked.first(), picked.last())
+                    onClose()
+                }
             }
         },
-        dismissButton = { IconAction(IconPath.CLOSE, Muted, "취소", onClick = onClose) },
         text = {
             Column {
                 // 연도와 월을 각각 눌러서 바로 고름
