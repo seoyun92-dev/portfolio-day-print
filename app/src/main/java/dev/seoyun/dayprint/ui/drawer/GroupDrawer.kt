@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -37,10 +35,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.Group
+import dev.seoyun.dayprint.ui.common.ChoiceSheet
+import dev.seoyun.dayprint.ui.common.DeleteSheet
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
+import dev.seoyun.dayprint.ui.common.SheetChoice
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
 import dev.seoyun.dayprint.ui.theme.Faint
@@ -194,44 +195,33 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
     }
 
     if (asking) {
-        AlertDialog(
-            // 바깥을 누르면 아무것도 정하지 않음. 서랍을 다시 열면 편집 중 그대로
-            onDismissRequest = { asking = false },
-            title = { Text("수정한 내용을 저장할까요?", fontSize = 16.sp) },
-            confirmButton = { TextButton({ finish() }) { Text("저장", color = Accent) } },
-            dismissButton = {
-                TextButton({
+        ChoiceSheet(
+            "수정한 내용을 저장할까요?",
+            // 바깥을 누르거나 닫으면 아무것도 정하지 않음. 서랍을 다시 열면 편집 중 그대로
+            { asking = false },
+            listOf(
+                SheetChoice("저장", IconPath.CHECK, Accent) { finish() },
+                SheetChoice("되돌리기", IconPath.UNDO, Muted) {
                     before?.let(viewModel::restore)
                     finish()
-                }) { Text("되돌리기", color = Muted) }
-            },
-            containerColor = Surface,
+                },
+            ),
         )
     }
 
     deleting?.let { target ->
         val name = target.group?.name ?: target.category?.name.orEmpty()
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("'$name' 삭제", fontSize = 16.sp) },
-            text = {
-                Text(
-                    (if (target.group != null) "안에 있는 2차 그룹·카테고리도 함께 삭제돼요. " else "") +
-                        "할일은 남고 '카테고리 없음'이 돼요. 지난 시간 기록은 그대로 남아요.",
-                    fontSize = 13.sp,
-                )
-            },
-            confirmButton = {
-                IconAction(IconPath.TRASH, Bad, "삭제") {
-                    target.group?.let(viewModel::deleteGroup)
-                    target.category?.let(viewModel::deleteCategory)
-                    deleting = null
-                    form = null
-                }
-            },
-            dismissButton = { IconAction(IconPath.CLOSE, Muted, "취소") { deleting = null } },
-            containerColor = Surface,
-        )
+        DeleteSheet(
+            "'$name' 삭제",
+            (if (target.group != null) "안에 있는 2차 그룹·카테고리도 함께 삭제돼요. " else "") +
+                "할일은 남고 '카테고리 없음'이 돼요. 지난 시간 기록은 그대로 남아요.",
+            { deleting = null },
+        ) {
+            target.group?.let(viewModel::deleteGroup)
+            target.category?.let(viewModel::deleteCategory)
+            deleting = null
+            form = null
+        }
     }
 }
 

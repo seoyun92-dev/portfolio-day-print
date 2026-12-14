@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
+import dev.seoyun.dayprint.ui.common.ModalSheet
+import dev.seoyun.dayprint.ui.common.SheetCheck
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
 import dev.seoyun.dayprint.ui.theme.Faint
@@ -57,7 +58,7 @@ fun CalendarDialog(
     initialStart: LocalDate,
     initialEnd: LocalDate,
     onClose: () -> Unit,
-    extraLabel: String? = null, // 있으면 왼쪽 아래에 글자 버튼
+    extraLabel: String? = null, // 있으면 달력 왼쪽 아래에 글자 버튼
     onExtra: (LocalDate) -> Unit = {},
     onPick: (LocalDate, LocalDate) -> Unit,
 ) {
@@ -87,99 +88,89 @@ fun CalendarDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onClose,
-        containerColor = Surface,
-        // 왼쪽 글자 버튼까지 한 줄에 놓으려고 버튼을 모두 여기에 둠
-        confirmButton = {
-            Row(
-                if (extraLabel != null) Modifier.fillMaxWidth() else Modifier,
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (extraLabel != null) {
-                    Text(
-                        extraLabel,
-                        Modifier
-                            .clickable(enabled = ready) {
-                                onExtra(picked.first())
-                                onClose()
-                            }
-                            .padding(vertical = 8.dp),
-                        color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    )
-                    Box(Modifier.weight(1f))
-                }
-                IconAction(IconPath.CLOSE, Muted, "취소", onClick = onClose)
-                IconAction(IconPath.CHECK, if (ready) Accent else Faint, "확인", enabled = ready) {
-                    onPick(picked.first(), picked.last())
-                    onClose()
-                }
+    ModalSheet(
+        if (range) "기간 선택" else "날짜 선택",
+        onClose,
+        action = {
+            SheetCheck("확인", ready) {
+                onPick(picked.first(), picked.last())
+                onClose()
             }
         },
-        text = {
-            Column {
-                // 연도와 월을 각각 눌러서 바로 고름
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Title("${month.year}년", choosing == Choosing.YEAR) {
-                            choosing = if (choosing == Choosing.YEAR) Choosing.NONE else Choosing.YEAR
-                        }
-                        Title("${month.monthValue}월", choosing == Choosing.MONTH) {
-                            choosing = if (choosing == Choosing.MONTH) Choosing.NONE else Choosing.MONTH
-                        }
+    ) {
+        Column {
+            // 연도와 월을 각각 눌러서 바로 고름
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Title("${month.year}년", choosing == Choosing.YEAR) {
+                        choosing = if (choosing == Choosing.YEAR) Choosing.NONE else Choosing.YEAR
                     }
-                    // 하루 고르기면 오늘을 선택, 기간 고르기면 이번 달로 이동만
-                    Text(
-                        "오늘",
-                        Modifier
-                            .clickable {
-                                month = YearMonth.now()
-                                choosing = Choosing.NONE
-                                if (!range) picked = listOf(LocalDate.now())
-                            }
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        color = Accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
-                    )
-                    if (choosing == Choosing.NONE) {
-                        Arrow("‹") { month = month.minusMonths(1) }
-                        Arrow("›") { month = month.plusMonths(1) }
+                    Title("${month.monthValue}월", choosing == Choosing.MONTH) {
+                        choosing = if (choosing == Choosing.MONTH) Choosing.NONE else Choosing.MONTH
                     }
                 }
-                if (range) {
-                    Text(
-                        when (picked.size) {
-                            0 -> "시작 날짜를 눌러 주세요"
-                            1 -> "${short(picked[0])} – 다른 날짜를 눌러 주세요"
-                            else -> "${short(picked[0])} – ${short(picked[1])}"
-                        },
-                        Modifier.padding(top = 2.dp),
-                        color = if (ready) Accent else Muted, fontSize = 12.sp,
-                    )
-                }
-                when (choosing) {
-                    Choosing.YEAR -> YearChooser(month.year) {
-                        month = month.withYear(it)
-                        choosing = Choosing.NONE
-                    }
-                    Choosing.MONTH -> MonthChooser(month.monthValue, month.year == LocalDate.now().year) {
-                        month = month.withMonth(it)
-                        choosing = Choosing.NONE
-                    }
-                    Choosing.NONE -> {
-                        Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
-                            DayNames.forEachIndexed { i, name ->
-                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                    Text(name, color = if (i == 6) Bad else if (i == 5) Sat else Muted, fontSize = 11.sp)
-                                }
-                            }
+                // 하루 고르기면 오늘을 선택, 기간 고르기면 이번 달로 이동만
+                Text(
+                    "오늘",
+                    Modifier
+                        .clickable {
+                            month = YearMonth.now()
+                            choosing = Choosing.NONE
+                            if (!range) picked = listOf(LocalDate.now())
                         }
-                        Month(month, picked, ::tap)
-                    }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    color = Accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+                )
+                if (choosing == Choosing.NONE) {
+                    Arrow("‹") { month = month.minusMonths(1) }
+                    Arrow("›") { month = month.plusMonths(1) }
                 }
             }
-        },
-    )
+            if (range) {
+                Text(
+                    when (picked.size) {
+                        0 -> "시작 날짜를 눌러 주세요"
+                        1 -> "${short(picked[0])} – 다른 날짜를 눌러 주세요"
+                        else -> "${short(picked[0])} – ${short(picked[1])}"
+                    },
+                    Modifier.padding(top = 2.dp),
+                    color = if (ready) Accent else Muted, fontSize = 12.sp,
+                )
+            }
+            when (choosing) {
+                Choosing.YEAR -> YearChooser(month.year) {
+                    month = month.withYear(it)
+                    choosing = Choosing.NONE
+                }
+                Choosing.MONTH -> MonthChooser(month.monthValue, month.year == LocalDate.now().year) {
+                    month = month.withMonth(it)
+                    choosing = Choosing.NONE
+                }
+                Choosing.NONE -> {
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
+                        DayNames.forEachIndexed { i, name ->
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                Text(name, color = if (i == 6) Bad else if (i == 5) Sat else Muted, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                    Month(month, picked, ::tap)
+                }
+            }
+        }
+        if (extraLabel != null) {
+            Text(
+                extraLabel,
+                Modifier
+                    .clickable(enabled = ready) {
+                        onExtra(picked.first())
+                        onClose()
+                    }
+                    .padding(vertical = 8.dp),
+                color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
 }
 
 @Composable

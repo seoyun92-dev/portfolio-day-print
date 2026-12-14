@@ -31,7 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,11 +82,16 @@ import dev.seoyun.dayprint.ui.calendar.CalendarView
 import dev.seoyun.dayprint.ui.calendar.ViewTabs
 import dev.seoyun.dayprint.ui.calendar.doneColors
 import dev.seoyun.dayprint.ui.calendar.events
+import dev.seoyun.dayprint.ui.calendar.fill
+import dev.seoyun.dayprint.ui.calendar.ink
 import dev.seoyun.dayprint.ui.common.ColorPicker
+import dev.seoyun.dayprint.ui.common.DeleteSheet
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
+import dev.seoyun.dayprint.ui.common.ModalSheet
+import dev.seoyun.dayprint.ui.common.SheetCheck
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
@@ -294,12 +298,12 @@ private fun Timetable(
             Box(
                 Modifier
                     .weight(if (selected) 2.5f else 1f)
-                    .background(if (selected) Accent else Color.Transparent, RoundedCornerShape(8.dp))
+                    .background(if (selected) lerp(Surface, Accent, 0.1f) else Color.Transparent, RoundedCornerShape(8.dp))
                     .clickable { viewModel.show(kind) }
                     .height(TabHeight),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(name, color = if (selected) Color.White else Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(name, color = if (selected) Accent else Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         // 시간 숫자는 항상 넓은 칸 바로 왼쪽
@@ -385,13 +389,6 @@ private fun TimeColumn(
     val hold by rememberUpdatedState(onHold)
     val looks = blocks.map { it to data.look(it.target) }
 
-    // 칠한 색: 실행은 진하게, 계획은 연하게. 좁은 쪽은 더 연하게
-    fun fill(color: Color) = when {
-        !wide -> lerp(Surface, color, 0.45f)
-        kind == BlockKind.PLAN -> lerp(Surface, color, 0.38f)
-        else -> color
-    }
-
     BoxWithConstraints(
         modifier
             .height(RowHeight * 24)
@@ -408,6 +405,7 @@ private fun TimeColumn(
                 val cell = size.width / 6f
                 val inset = 3.dp.toPx()
                 val radius = CornerRadius(4.dp.toPx())
+                val gap = 1.dp.toPx() // 이어 붙은 블록 사이 틈의 절반
                 val dots = PathEffect.dashPathEffect(floatArrayOf(2f, 5f))
 
                 repeat(24) { hour ->
@@ -433,13 +431,16 @@ private fun TimeColumn(
                         val path = Path().apply {
                             addRoundRect(
                                 RoundRect(
-                                    left = left, top = hour * row + inset, right = right, bottom = (hour + 1) * row - inset,
+                                    left = if (from == block.startMin) left + gap else left,
+                                    top = hour * row + inset,
+                                    right = if (to == block.end) right - gap else right,
+                                    bottom = (hour + 1) * row - inset,
                                     topLeftCornerRadius = first, topRightCornerRadius = last,
                                     bottomRightCornerRadius = last, bottomLeftCornerRadius = first,
                                 ),
                             )
                         }
-                        drawPath(path, fill(look.color))
+                        drawPath(path, kind.fill(look.color))
                         from = to
                     }
                 }
@@ -477,7 +478,7 @@ private fun TimeColumn(
                             .offset(x = maxWidth * (startMin % 60) / 60, y = RowHeight * (startMin / 60) + 7.dp)
                             .width(maxWidth * length / 60)
                             .padding(horizontal = 4.dp),
-                        color = if (kind == BlockKind.DONE) Color.White else Ink,
+                        color = kind.ink(look.color),
                         fontSize = 10.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
@@ -647,19 +648,14 @@ private fun androidx.compose.foundation.layout.BoxScope.Palette(viewModel: DayVi
         }
     }
     removing?.let { category ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            containerColor = Surface,
-            title = { Text("'${category.name}' 삭제", fontSize = 16.sp) },
-            text = { Text("할일은 남고 '카테고리 없음'이 돼요. 지난 시간 기록은 그대로 남아요.", fontSize = 13.sp) },
-            confirmButton = {
-                IconAction(IconPath.TRASH, Bad, "삭제") {
-                    viewModel.removeRoutine(category)
-                    removing = null
-                }
-            },
-            dismissButton = { IconAction(IconPath.CLOSE, Muted, "취소") { removing = null } },
-        )
+        DeleteSheet(
+            "'${category.name}' 삭제",
+            "할일은 남고 '카테고리 없음'이 돼요. 지난 시간 기록은 그대로 남아요.",
+            { removing = null },
+        ) {
+            viewModel.removeRoutine(category)
+            removing = null
+        }
     }
     editing?.let { category ->
         RoutineDialog("기타 수정", category.name, category.color, { editing = null }) { name, color ->
@@ -729,35 +725,26 @@ private fun BubbleAction(path: String, label: String, onClick: () -> Unit) {
 private fun RoutineDialog(title: String, initialName: String, initialColor: String, onClose: () -> Unit, onSave: (String, String) -> Unit) {
     var name by remember { mutableStateOf(initialName) }
     var color by remember { mutableStateOf(initialColor) }
-    AlertDialog(
-        onDismissRequest = onClose,
-        containerColor = Surface,
-        title = { Text(title, fontSize = 16.sp) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                BasicTextField(
-                    name, { name = it },
-                    Modifier.fillMaxWidth().drawBehind {
-                        drawRect(Accent, Offset(0f, size.height - 1.5.dp.toPx()), Size(size.width, 1.5.dp.toPx()))
-                    }.padding(vertical = 8.dp),
-                    singleLine = true,
-                    textStyle = TextStyle(color = Ink, fontSize = 15.sp),
-                    cursorBrush = SolidColor(Accent),
-                    decorationBox = { field ->
-                        Box {
-                            if (name.isEmpty()) Text("예: 식사, 수면", color = Faint, fontSize = 15.sp)
-                            field()
-                        }
-                    },
-                )
-                ColorPicker(color, { color = it })
-            }
-        },
-        confirmButton = {
-            IconAction(IconPath.CHECK, if (name.isBlank()) Faint else Accent, "저장", enabled = name.isNotBlank()) { onSave(name, color) }
-        },
-        dismissButton = { IconAction(IconPath.CLOSE, Muted, "취소", onClick = onClose) },
-    )
+    ModalSheet(title, onClose, action = { SheetCheck("저장", name.isNotBlank()) { onSave(name, color) } }) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            BasicTextField(
+                name, { name = it },
+                Modifier.fillMaxWidth().drawBehind {
+                    drawRect(Accent, Offset(0f, size.height - 1.5.dp.toPx()), Size(size.width, 1.5.dp.toPx()))
+                }.padding(vertical = 8.dp),
+                singleLine = true,
+                textStyle = TextStyle(color = Ink, fontSize = 15.sp),
+                cursorBrush = SolidColor(Accent),
+                decorationBox = { field ->
+                    Box {
+                        if (name.isEmpty()) Text("예: 식사, 수면", color = Faint, fontSize = 15.sp)
+                        field()
+                    }
+                },
+            )
+            ColorPicker(color, { color = it })
+        }
+    }
 }
 
 @Composable

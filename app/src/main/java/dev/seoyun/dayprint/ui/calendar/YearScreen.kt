@@ -39,9 +39,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.ui.common.Heart
+import dev.seoyun.dayprint.ui.common.ModalSheet
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bg
 import dev.seoyun.dayprint.ui.theme.Ink
@@ -147,8 +147,8 @@ fun YearScreen(
 @Composable
 private fun YearDialog(shown: Int, thisYear: Int, onClose: () -> Unit, onPick: (Int) -> Unit) {
     var first by remember { mutableStateOf(shown - Math.floorMod(shown - thisYear + 4, 12)) }
-    Dialog(onDismissRequest = onClose) {
-        Column(Modifier.background(Surface, RoundedCornerShape(18.dp)).padding(14.dp)) {
+    ModalSheet("연도 선택", onClose) {
+        Column {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("‹", Modifier.clickable { first -= 12 }.padding(horizontal = 14.dp, vertical = 4.dp), color = Muted, fontSize = 20.sp)
                 Text(

@@ -24,11 +24,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
@@ -66,11 +64,16 @@ import dev.seoyun.dayprint.data.RepeatUnit
 import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.monthDayBit
 import dev.seoyun.dayprint.data.toLunar
+import dev.seoyun.dayprint.ui.common.ChoiceSheet
+import dev.seoyun.dayprint.ui.common.DeleteSheet
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.KeepSheetStill
 import dev.seoyun.dayprint.ui.common.LineIcon
+import dev.seoyun.dayprint.ui.common.ModalSheet
+import dev.seoyun.dayprint.ui.common.SheetCheck
+import dev.seoyun.dayprint.ui.common.SheetChoice
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
 import dev.seoyun.dayprint.ui.theme.Faint
@@ -304,45 +307,35 @@ fun EditSheet(viewModel: EditViewModel) {
                 viewModel.update { it.copy(occurrenceDate = date) }
             }
         }
-        Picker.START_TIME -> TimeDialog(draft.startMin ?: 9 * 60, { picker = null }) { start ->
+        Picker.START_TIME -> TimeDialog("시작 시간", draft.startMin ?: 9 * 60, { picker = null }) { start ->
             viewModel.update {
                 val end = it.endMin?.takeIf { end -> end > start } ?: minOf(start + 60, 24 * 60)
                 it.copy(startMin = start, endMin = end)
             }
         }
         // 끝이 시작보다 이르면 시작 10분 뒤로 (자정 넘기기는 아직 안 됨)
-        Picker.END_TIME -> TimeDialog(draft.endMin ?: draft.startMin ?: 10 * 60, { picker = null }) { end ->
+        Picker.END_TIME -> TimeDialog("끝 시간", draft.endMin ?: draft.startMin ?: 10 * 60, { picker = null }) { end ->
             viewModel.update { it.copy(endMin = maxOf(end, (it.startMin ?: 0) + 10)) }
         }
-        Picker.DELETE -> {
-            val repeating = draft.occurrence != null
-            AlertDialog(
-                onDismissRequest = { picker = null },
-                title = { Text(if (repeating) "반복 할일 삭제" else "할일을 삭제할까요?", fontSize = 16.sp) },
-                confirmButton = {
-                    Row {
-                        if (repeating) {
-                            TextButton({
-                                picker = null
-                                viewModel.skip()
-                            }) { Text("이번만", color = Accent) }
-                        }
-                        if (repeating) {
-                            TextButton({
-                                picker = null
-                                viewModel.delete()
-                            }) { Text("전체", color = Bad) }
-                        } else {
-                            IconAction(IconPath.TRASH, Bad, "삭제") {
-                                picker = null
-                                viewModel.delete()
-                            }
-                        }
-                    }
-                },
-                dismissButton = { IconAction(IconPath.CLOSE, Muted, "취소") { picker = null } },
-                containerColor = Surface,
+        Picker.DELETE -> if (draft.occurrence != null) {
+            ChoiceSheet(
+                "반복 할일 삭제", { picker = null },
+                listOf(
+                    SheetChoice("이번만", IconPath.TRASH, Bad) {
+                        picker = null
+                        viewModel.skip()
+                    },
+                    SheetChoice("전체", IconPath.TRASH, Bad) {
+                        picker = null
+                        viewModel.delete()
+                    },
+                ),
             )
+        } else {
+            DeleteSheet("할일 삭제", "실행 기록은 남아요.", { picker = null }) {
+                picker = null
+                viewModel.delete()
+            }
         }
         null -> Unit
     }
@@ -590,20 +583,20 @@ private fun Modifier.underline(color: Color, width: Dp = 1.dp) = drawBehind {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeDialog(initial: Int, onClose: () -> Unit, onPick: (Int) -> Unit) {
+private fun TimeDialog(title: String, initial: Int, onClose: () -> Unit, onPick: (Int) -> Unit) {
     val state = rememberTimePickerState(initialHour = (initial / 60) % 24, initialMinute = initial % 60, is24Hour = true)
-    AlertDialog(
-        onDismissRequest = onClose,
-        confirmButton = {
-            IconAction(IconPath.CHECK, Accent, "확인") {
+    ModalSheet(
+        title,
+        onClose,
+        action = {
+            SheetCheck("확인") {
                 onPick(state.hour * 60 + state.minute)
                 onClose()
             }
         },
-        dismissButton = { IconAction(IconPath.CLOSE, Muted, "취소", onClick = onClose) },
-        text = { TimePicker(state) },
-        containerColor = Surface,
-    )
+    ) {
+        Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) { TimePicker(state) }
+    }
 }
 
 // 올해가 아니면 연도도 보여 줌

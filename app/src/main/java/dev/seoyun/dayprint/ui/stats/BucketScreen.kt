@@ -25,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -51,6 +50,7 @@ import dev.seoyun.dayprint.data.StatBucket
 import dev.seoyun.dayprint.data.StatGoal
 import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.common.ColorPicker
+import dev.seoyun.dayprint.ui.common.DeleteSheet
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
@@ -342,19 +342,10 @@ private fun BucketSheet(original: StatBucket?, data: CalendarData, viewModel: St
     }
 
     if (removing && original != null) {
-        AlertDialog(
-            onDismissRequest = { removing = false },
-            containerColor = Surface,
-            title = { Text("'${original.name}' 삭제", fontSize = 16.sp) },
-            text = { Text("카테고리와 시간 기록은 남고 '미분류'가 돼요.", fontSize = 13.sp) },
-            confirmButton = {
-                IconAction(IconPath.TRASH, Bad, "삭제") {
-                    viewModel.remove(original, data.categories)
-                    removing = false
-                    onClose()
-                }
-            },
-            dismissButton = { IconAction(IconPath.CLOSE, Muted, "취소") { removing = false } },
-        )
+        DeleteSheet("'${original.name}' 삭제", "카테고리와 시간 기록은 남고 '미분류'가 돼요.", { removing = false }) {
+            viewModel.remove(original, data.categories)
+            removing = false
+            onClose()
+        }
     }
 }
