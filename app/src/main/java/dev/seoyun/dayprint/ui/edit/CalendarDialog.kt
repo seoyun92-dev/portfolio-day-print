@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.edit
 
+import androidx.compose.foundation.border
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -139,7 +140,7 @@ fun CalendarDialog(
                         month = month.withYear(it)
                         choosing = Choosing.NONE
                     }
-                    Choosing.MONTH -> MonthChooser(month.monthValue) {
+                    Choosing.MONTH -> MonthChooser(month.monthValue, month.year == LocalDate.now().year) {
                         month = month.withMonth(it)
                         choosing = Choosing.NONE
                     }
@@ -177,6 +178,7 @@ private fun Month(month: YearMonth, picked: List<LocalDate>, onTap: (LocalDate) 
                 } else {
                     val day = month.atDay(number)
                     val selected = day in picked
+                    val isToday = day == LocalDate.now()
                     Box(
                         Modifier
                             .weight(1f)
@@ -193,19 +195,22 @@ private fun Month(month: YearMonth, picked: List<LocalDate>, onTap: (LocalDate) 
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
-                            Modifier.size(34.dp).background(if (selected) Accent else Color.Transparent, CircleShape),
+                            Modifier.size(34.dp)
+                                .background(if (selected) Accent else Color.Transparent, CircleShape)
+                                .border(1.5.dp, if (isToday && !selected) Accent else Color.Transparent, CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 number.toString(),
                                 color = when {
                                     selected -> Color.White
+                                    isToday -> Accent
                                     day.dayOfWeek == DayOfWeek.SUNDAY -> Bad
                                     day.dayOfWeek == DayOfWeek.SATURDAY -> Sat
                                     else -> Ink
                                 },
                                 fontSize = 13.sp,
-                                fontWeight = if (selected || day == LocalDate.now()) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Normal,
                             )
                         }
                     }
@@ -235,12 +240,13 @@ private fun YearChooser(selected: Int, onPick: (Int) -> Unit) {
                 Box(
                     Modifier
                         .size(width = 56.dp, height = 32.dp)
-                        .background(if (value == selected) Accent else Color.Transparent, CircleShape),
+                        .background(if (value == selected) Accent else Color.Transparent, CircleShape)
+                        .border(1.5.dp, if (value == LocalDate.now().year && value != selected) Accent else Color.Transparent, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         value.toString(),
-                        color = if (value == selected) Color.White else Ink,
+                        color = if (value == selected) Color.White else if (value == LocalDate.now().year) Accent else Ink,
                         fontSize = 13.5.sp,
                         fontWeight = if (value == selected) FontWeight.Bold else FontWeight.Normal,
                     )
@@ -252,22 +258,25 @@ private fun YearChooser(selected: Int, onPick: (Int) -> Unit) {
 
 // 1~12월, 한 줄에 3개. 달력과 높이를 비슷하게 맞춰 창이 덜 출렁이게
 @Composable
-private fun MonthChooser(selected: Int, onPick: (Int) -> Unit) {
+private fun MonthChooser(selected: Int, thisYear: Boolean, onPick: (Int) -> Unit) {
     Column(Modifier.padding(top = 10.dp)) {
         (1..12).chunked(3).forEach { months ->
             Row(Modifier.fillMaxWidth()) {
                 months.forEach { value ->
+                    val isThisMonth = thisYear && value == LocalDate.now().monthValue
                     Box(
                         Modifier.weight(1f).height(62.dp).clickable { onPick(value) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
-                            Modifier.size(48.dp).background(if (value == selected) Accent else Color.Transparent, CircleShape),
+                            Modifier.size(48.dp)
+                                .background(if (value == selected) Accent else Color.Transparent, CircleShape)
+                                .border(1.5.dp, if (isThisMonth && value != selected) Accent else Color.Transparent, CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 "${value}월",
-                                color = if (value == selected) Color.White else Ink,
+                                color = if (value == selected) Color.White else if (isThisMonth) Accent else Ink,
                                 fontSize = 13.5.sp,
                                 fontWeight = if (value == selected) FontWeight.Bold else FontWeight.Normal,
                             )

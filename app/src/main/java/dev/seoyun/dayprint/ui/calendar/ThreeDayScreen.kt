@@ -139,16 +139,20 @@ fun ThreeDayScreen(
                             Modifier.weight(weights[i]).clickable { onDay(day) }.padding(vertical = 3.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(
-                                "${DayNames[day.dayOfWeek.value - 1]} ${day.dayOfMonth}",
-                                color = when {
-                                    day == today -> Accent
-                                    day.dayOfWeek.value == 7 -> Bad
-                                    day.dayOfWeek.value == 6 -> Sat
-                                    else -> Ink
-                                },
-                                fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                            )
+                            val color = when {
+                                day == today -> Accent
+                                day.dayOfWeek.value == 7 -> Bad
+                                day.dayOfWeek.value == 6 -> Sat
+                                else -> Ink
+                            }
+                            Row(
+                                Modifier.height(18.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Text(DayNames[day.dayOfWeek.value - 1], color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                DayMark(day.dayOfMonth, day == viewModel.day, day == today, color)
+                            }
                             Row(Modifier.fillMaxWidth()) {
                                 kindsOf(day, today).forEach {
                                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {

@@ -163,6 +163,7 @@ private fun YearDialog(shown: Int, thisYear: Int, onClose: () -> Unit, onPick: (
                                 .weight(1f)
                                 .padding(horizontal = 4.dp)
                                 .background(if (selected) Accent else Color.Transparent, RoundedCornerShape(10.dp))
+                                .border(1.5.dp, if (year == thisYear && !selected) Accent else Color.Transparent, RoundedCornerShape(10.dp))
                                 .clickable { onPick(year) }
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,

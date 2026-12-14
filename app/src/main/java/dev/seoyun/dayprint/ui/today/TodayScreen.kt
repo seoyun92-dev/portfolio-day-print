@@ -252,7 +252,7 @@ private fun Week(week: List<Pair<LocalDate, List<String>>>, selected: LocalDate,
                             Text(day.dayOfMonth.toString(), color = Color.White, fontSize = 9.5.sp, lineHeight = 10.sp, fontFamily = FontFamily.Monospace)
                         }
                     } else if (day == today) {
-                        Box(Modifier.size(18.dp).border(1.dp, Accent, CircleShape), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(18.dp).border(1.5.dp, Accent, CircleShape), contentAlignment = Alignment.Center) {
                             Text(day.dayOfMonth.toString(), color = Accent, fontSize = 9.5.sp, lineHeight = 10.sp, fontFamily = FontFamily.Monospace)
                         }
                     } else if (day < today) {

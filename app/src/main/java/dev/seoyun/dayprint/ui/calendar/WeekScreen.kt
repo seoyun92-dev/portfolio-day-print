@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.LaunchedEffect
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
@@ -161,16 +162,20 @@ fun WeekScreen(
                             Modifier.weight(weights[i]).todayTint(day == today).clickable { onDay(day) }.padding(vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(
-                                "${SundayFirst[i]} ${day.dayOfMonth}",
-                                color = when {
-                                    day == today -> Accent
-                                    i == 0 -> Bad
-                                    i == 6 -> Sat
-                                    else -> Ink
-                                },
-                                fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-                            )
+                            val color = when {
+                                day == today -> Accent
+                                i == 0 -> Bad
+                                i == 6 -> Sat
+                                else -> Ink
+                            }
+                            Row(
+                                Modifier.height(18.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(SundayFirst[i], color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                DayMark(day.dayOfMonth, day == viewModel.day, day == today, color)
+                            }
                             Row(Modifier.fillMaxWidth()) {
                                 kindsOf(day, today).forEach {
                                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {

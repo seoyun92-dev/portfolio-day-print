@@ -1,5 +1,10 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import dev.seoyun.dayprint.ui.today.Header
 import androidx.compose.runtime.remember
 import java.time.temporal.TemporalAdjusters
@@ -132,4 +137,21 @@ fun CalendarHeader(
         (0L..6L).map { monday.plusDays(it) to data.doneColors(monday.plusDays(it), emptySet()) }
     }
     Header(header.copy(today = day, week = week), realToday = header.today, onDay = onPick, action = action)
+}
+
+// 날짜 표시 규칙: 고른 날은 채운 동그라미, 고른 날이 아닌 오늘은 테두리만
+@Composable
+fun DayMark(number: Int, isSelected: Boolean, isToday: Boolean, color: Color) {
+    Box(
+        Modifier.size(17.dp)
+            .background(if (isSelected) Accent else Color.Transparent, CircleShape)
+            .border(1.5.dp, if (isToday && !isSelected) Accent else Color.Transparent, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            number.toString(),
+            color = if (isSelected) Color.White else if (isToday) Accent else color,
+            fontSize = 10.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold,
+        )
+    }
 }
