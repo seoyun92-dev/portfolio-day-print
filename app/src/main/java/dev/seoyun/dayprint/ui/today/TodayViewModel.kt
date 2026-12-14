@@ -72,6 +72,7 @@ data class DdayItem(
     val days: Long,
     val subtasks: List<Subtask>,
     val occurrence: Occurrence?,
+    val category: Category?,
 )
 
 data class TodayState(
@@ -224,7 +225,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 if (task.doneAt != null) null else task.endDate ?: task.startDate
             }
-            target?.let { DdayItem(task, it, ChronoUnit.DAYS.between(date, it), own, occurrence) }
+            target?.let { DdayItem(task, it, ChronoUnit.DAYS.between(date, it), own, occurrence, categoryById[task.categoryId]) }
         }.sortedBy { it.days }
         val pinned = ddays.firstOrNull { it.task.isPinned }
 

@@ -6,8 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -19,11 +23,16 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -45,10 +54,16 @@ import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.theme.Surface
 
-// ⑨-2 디데이 모아보기: 가까운 순. 핀 꽂은 하나가 머리말에 뜸. 줄을 누르면 그 할일 수정
-@OptIn(ExperimentalMaterial3Api::class)
+// ⑨-2 디데이 모아보기: 가까운 순. 위의 #카테고리에 형광펜을 그어 골라 봄. 핀 꽂은 하나가 머리말에 뜸. 줄을 누르면 그 할일 수정
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DdaySheet(state: TodayState, onAdd: () -> Unit, onPin: (DdayItem) -> Unit, onEdit: (DdayItem) -> Unit, onClose: () -> Unit) {
+    // D-DAY 가 있는 카테고리만, 가까운 순서대로
+    val categories = state.ddays.mapNotNull { it.category }.distinctBy { it.id }
+    var filter by remember { mutableStateOf<String?>(null) } // 카테고리 id. null 이면 전체
+    val selected = filter?.takeIf { id -> categories.any { it.id == id } }
+    val shown = state.ddays.filter { selected == null || it.category?.id == selected }
+
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -65,7 +80,17 @@ fun DdaySheet(state: TodayState, onAdd: () -> Unit, onPin: (DdayItem) -> Unit, o
             if (state.ddays.isEmpty()) {
                 Text("D-DAY로 표시한 할일이 없어요", Modifier.padding(vertical = 12.dp), color = Muted, fontSize = 13.sp)
             }
-            state.ddays.forEach { item ->
+            if (categories.isNotEmpty()) {
+                FlowRow(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Marked("전체", Accent, selected == null) { filter = null }
+                    categories.forEach { category ->
+                        Marked("#${category.name.replace(" ", "")}", colorOf(category.color), selected == category.id) { filter = category.id }
+                    }
+                }
+            }
+            // 골라도 시트 높이가 출렁이지 않게 전체 줄 수만큼 자리를 둠
+            Column(Modifier.heightIn(min = 40.dp * state.ddays.size)) {
+            shown.forEach { item ->
                 Row(
                     Modifier.fillMaxWidth().clickable { onEdit(item) },
                     verticalAlignment = Alignment.CenterVertically,
@@ -92,6 +117,7 @@ fun DdaySheet(state: TodayState, onAdd: () -> Unit, onPin: (DdayItem) -> Unit, o
                     }
                 }
             }
+            }
         }
     }
 }
@@ -106,5 +132,34 @@ private fun Pin(on: Boolean) {
             if (on) drawPath(shape, color)
             drawPath(shape, color, style = Stroke(1.7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
+    }
+}
+
+// 고른 것에는 반듯하게 기울인 형광펜
+@Composable
+private fun Marked(text: String, color: Color, on: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .height(28.dp)
+            .clickable(onClick = onClick)
+            .drawBehind {
+                if (on) {
+                    val out = 4.dp.toPx() // 글자 양옆으로 나가는 만큼
+                    val slant = 5.dp.toPx()
+                    val top = 11.dp.toPx()
+                    val bottom = 21.dp.toPx()
+                    val mark = Path().apply {
+                        moveTo(-out + slant, top)
+                        lineTo(size.width + out, top)
+                        lineTo(size.width + out - slant, bottom)
+                        lineTo(-out, bottom)
+                        close()
+                    }
+                    drawPath(mark, lerp(Surface, color, 0.22f))
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (on) Ink else Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
