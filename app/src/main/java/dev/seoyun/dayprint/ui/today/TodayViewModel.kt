@@ -134,7 +134,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
-        viewModelScope.launch { db.seedSampleIfEmpty(getApplication()) }
+        viewModelScope.launch { db.seedSampleIfEmpty() }
     }
 
     private fun build(

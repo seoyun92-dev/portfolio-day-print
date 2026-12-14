@@ -56,6 +56,7 @@ import dev.seoyun.dayprint.ui.drawer.GroupViewModel
 import dev.seoyun.dayprint.ui.edit.EditSheet
 import dev.seoyun.dayprint.ui.edit.EditViewModel
 import dev.seoyun.dayprint.ui.someday.SomedayScreen
+import dev.seoyun.dayprint.ui.stats.ImportViewModel
 import dev.seoyun.dayprint.ui.theme.DayprintTheme
 import dev.seoyun.dayprint.ui.today.TodayScreen
 import dev.seoyun.dayprint.ui.today.TodayViewModel
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
     private val dayViewModel: DayViewModel by viewModels()
     private val groupViewModel: GroupViewModel by viewModels()
     private val statViewModel: StatViewModel by viewModels()
+    private val importViewModel: ImportViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -201,7 +203,15 @@ class MainActivity : ComponentActivity() {
                         } else when (tab) {
                             MainTab.SETTINGS -> {
                                 BackHandler { tab = MainTab.TODAY }
-                                SettingsScreen(onStats = { bucketsOpen = true }, bottomBar = bottomBar)
+                                SettingsScreen(
+                                    onStats = { bucketsOpen = true },
+                                    importer = importViewModel,
+                                    onImported = {
+                                        todayViewModel.selectTab(null)
+                                        dayViewModel.reset()
+                                    },
+                                    bottomBar = bottomBar,
+                                )
                             }
                             MainTab.TODAY -> {
                                 BackHandler(enabled = fromMonth) {

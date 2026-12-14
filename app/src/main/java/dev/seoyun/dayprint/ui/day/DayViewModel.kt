@@ -77,6 +77,12 @@ class DayViewModel(application: Application) : AndroidViewModel(application) {
         paletteOpen = false
     }
 
+    // 데이터를 통째로 바꾼 뒤: 골라 둔 것과 되돌리기 기록을 비움
+    fun reset() {
+        closePaint()
+        history = emptyList()
+    }
+
     fun toggleEraser() {
         erasing = !erasing
         anchor = null
