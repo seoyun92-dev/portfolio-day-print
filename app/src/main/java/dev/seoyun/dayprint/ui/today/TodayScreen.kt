@@ -344,7 +344,7 @@ fun SectionTitle(title: String, count: Int) {
 }
 
 // 입력줄에 보여 줄, 추가될 날짜
-private fun addDayText(date: LocalDate, today: LocalDate): String = when (date) {
+fun addDayText(date: LocalDate, today: LocalDate): String = when (date) {
     today -> "오늘"
     today.plusDays(1) -> "내일"
     today.minusDays(1) -> "어제"

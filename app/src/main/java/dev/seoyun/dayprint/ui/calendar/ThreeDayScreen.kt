@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -97,6 +98,8 @@ fun ThreeDayScreen(
         val days = ChronoUnit.DAYS.between(today, date).toInt()
         scope.launch { pager.scrollToPage((TODAY_PAGE + days).coerceIn(0, PAGES - 1)) }
     }
+    // 날짜는 한 번 누르면 고르기만, 고른 날을 다시 누르면 이동
+    val tap: (LocalDate) -> Unit = { date -> if (date == viewModel.day) onDay(date) else go(date) }
     var filtering by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf<Opened?>(null) } // 시트를 연 블록
     val hidden = viewModel.hidden(CalendarView.THREE)
@@ -104,7 +107,7 @@ fun ThreeDayScreen(
     val startHour = (now / 60 - 6).coerceAtLeast(0)
     val scroll = rememberScrollState(with(LocalDensity.current) { (HourHeight * startHour).roundToPx() })
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
         val period = Period("3일", center.minusDays(1), center.plusDays(1), hidden)
         val percent = remember(data, period, today) { percentOfProgress(data.progressIn(period, today)) }
@@ -136,7 +139,7 @@ fun ThreeDayScreen(
                 Row(Modifier.fillMaxWidth().padding(start = Gutter), horizontalArrangement = Arrangement.spacedBy(Gap)) {
                     days.forEachIndexed { i, day ->
                         Column(
-                            Modifier.weight(weights[i]).clickable { onDay(day) }.padding(vertical = 3.dp),
+                            Modifier.weight(weights[i]).clickable { tap(day) }.padding(vertical = 3.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             val color = when {

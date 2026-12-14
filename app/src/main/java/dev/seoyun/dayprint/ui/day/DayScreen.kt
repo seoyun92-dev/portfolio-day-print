@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -178,7 +179,7 @@ fun DayScreen(
         scope.launch { pager.scrollToPage(TODAY_PAGE + ChronoUnit.DAYS.between(today, picked).toInt()) }
     }
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Header(header, onDateClick = { jumping = true }, realToday = today, onDay = go)
         ViewTabs(CalendarView.DAY, percent, onSelectView) { onSummary(date) }
         PeriodRow(

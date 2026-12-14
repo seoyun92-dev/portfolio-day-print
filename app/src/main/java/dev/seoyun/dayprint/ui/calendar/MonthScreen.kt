@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -102,10 +103,12 @@ fun MonthScreen(
         val months = ChronoUnit.MONTHS.between(thisMonth, YearMonth.from(date)).toInt()
         scope.launch { pager.scrollToPage(START_PAGE + months) }
     }
+    // 날짜는 한 번 누르면 고르기만, 고른 날을 다시 누르면 이동
+    val tap: (LocalDate) -> Unit = { date -> if (date == viewModel.day) onDay(date) else go(date) }
     var filtering by remember { mutableStateOf(false) }
     val hidden = viewModel.hidden(CalendarView.MONTH)
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
         val period = Period("월", shown.atDay(1), shown.atEndOfMonth(), hidden)
         val percent = remember(data, period, today) { percentOfProgress(data.progressIn(period, today)) }
@@ -120,7 +123,7 @@ fun MonthScreen(
 
         HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->
             val month = thisMonth.plusMonths((page - START_PAGE).toLong())
-            MonthGrid(month, data, hidden, today, viewModel.day, onDay) { onOpen(it, data) }
+            MonthGrid(month, data, hidden, today, viewModel.day, tap) { onOpen(it, data) }
         }
 
         bottomBar()

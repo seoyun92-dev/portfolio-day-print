@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -89,8 +90,10 @@ fun YearScreen(
     val hidden = viewModel.hidden(CalendarView.YEAR)
     val colors = remember(data, hidden) { data.doneColorMap(hidden) }
     var picked by remember { mutableStateOf<Int?>(null) } // 고른 해는 1월부터 보이게
+    // 날짜는 한 번 누르면 고르기만, 고른 날을 다시 누르면 이동
+    val tap: (LocalDate) -> Unit = { date -> if (date == viewModel.day) onDay(date) else go(date) }
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
         val period = Period("년", LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31), hidden)
         val percent = remember(data, period, today) { percentOfProgress(data.progressIn(period, today)) }
@@ -117,7 +120,7 @@ fun YearScreen(
                 (1..12).chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         pair.forEach { month ->
-                            Month(YearMonth.of(shown, month), today, viewModel.day, colors, Modifier.weight(1f), onMonth, onDay)
+                            Month(YearMonth.of(shown, month), today, viewModel.day, colors, Modifier.weight(1f), onMonth, tap)
                         }
                     }
                 }

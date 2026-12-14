@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -113,6 +114,8 @@ fun WeekScreen(
         val weeks = ChronoUnit.WEEKS.between(thisWeek, sundayOf(date)).toInt()
         scope.launch { pager.scrollToPage((THIS_PAGE + weeks).coerceIn(0, PAGES - 1)) }
     }
+    // 날짜는 한 번 누르면 고르기만, 고른 날을 다시 누르면 이동
+    val tap: (LocalDate) -> Unit = { date -> if (date == viewModel.day) onDay(date) else go(date) }
     var filtering by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf<Opened?>(null) } // 시트를 연 블록
     val hidden = viewModel.hidden(CalendarView.WEEK)
@@ -121,7 +124,7 @@ fun WeekScreen(
     val startHour = (now / 60 - 6).coerceAtLeast(0)
     val scroll = rememberScrollState(with(LocalDensity.current) { (HourHeight * startHour).roundToPx() })
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
         val period = Period("주", shown, shown.plusDays(6), hidden)
         val percent = remember(data, period, today) { percentOfProgress(data.progressIn(period, today)) }
@@ -155,11 +158,11 @@ fun WeekScreen(
                     .background(Surface, RoundedCornerShape(14.dp))
                     .padding(horizontal = 4.dp, vertical = 6.dp),
             ) {
-                // 요일·날짜. 누르면 그날 일 보기
+                // 요일·날짜. 누르면 고르고, 고른 날을 누르면 일 보기
                 Row(Modifier.fillMaxWidth().padding(start = Gutter)) {
                     days.forEachIndexed { i, day ->
                         Column(
-                            Modifier.weight(weights[i]).todayTint(day == today).clickable { onDay(day) }.padding(vertical = 2.dp),
+                            Modifier.weight(weights[i]).todayTint(day == today).clickable { tap(day) }.padding(vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             val color = when {

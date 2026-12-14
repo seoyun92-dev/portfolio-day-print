@@ -5,6 +5,8 @@ import dev.seoyun.dayprint.ui.calendar.Period
 import dev.seoyun.dayprint.ui.today.percentOfItems
 import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.DdaySheet
+import dev.seoyun.dayprint.ui.today.QuickAdd
+import dev.seoyun.dayprint.ui.today.addDayText
 import dev.seoyun.dayprint.ui.common.LocalHeaderActions
 import dev.seoyun.dayprint.ui.common.HeaderActions
 import androidx.compose.runtime.key
@@ -186,6 +188,16 @@ class MainActivity : ComponentActivity() {
                                     calendarViewModel.day = date
                                     calendarViewModel.view = CalendarView.DAY
                                 }
+                                // 캘린더는 어느 보기에서나 아래 입력줄로 고른 날짜에 추가
+                                val calendarBar = @androidx.compose.runtime.Composable {
+                                    val date = calendarViewModel.day
+                                    QuickAdd(
+                                        "${addDayText(date, today.today)} 할일 적기",
+                                        onAdd = { todayViewModel.addTask(it, date) },
+                                        onDetail = { editViewModel.openNew(it, today.today, date = date) },
+                                    )
+                                    bottomBar()
+                                }
                                 when (calendarViewModel.view) {
                                     CalendarView.YEAR -> YearScreen(
                                         calendarViewModel,
@@ -200,7 +212,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onSelectView = select,
                                         onSummary = { period = it },
-                                        bottomBar = bottomBar,
+                                        bottomBar = calendarBar,
                                     )
                                     CalendarView.MONTH -> MonthScreen(
                                         calendarViewModel,
@@ -220,7 +232,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onSelectView = select,
                                         onSummary = { period = it },
-                                        bottomBar = bottomBar,
+                                        bottomBar = calendarBar,
                                     )
                                     CalendarView.WEEK -> {
                                         val rows by dayViewModel.rows.collectAsState()
@@ -229,7 +241,7 @@ class MainActivity : ComponentActivity() {
                                             onToggle = { todayViewModel.toggleTask(it) },
                                             onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
                                             onSummary = { period = it },
-                                        bottomBar = bottomBar,
+                                        bottomBar = calendarBar,
                                         )
                                     }
                                     CalendarView.THREE -> {
@@ -239,7 +251,7 @@ class MainActivity : ComponentActivity() {
                                             onToggle = { todayViewModel.toggleTask(it) },
                                             onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
                                             onSummary = { period = it },
-                                        bottomBar = bottomBar,
+                                        bottomBar = calendarBar,
                                         )
                                     }
                                     CalendarView.DAY -> {
@@ -255,7 +267,7 @@ class MainActivity : ComponentActivity() {
                                                 onSummary = { summary = SummaryRequest(it) },
                                                 onToggle = { todayViewModel.toggleTask(it) },
                                                 onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
-                                                bottomBar = bottomBar,
+                                                bottomBar = calendarBar,
                                             )
                                         }
                                     }
