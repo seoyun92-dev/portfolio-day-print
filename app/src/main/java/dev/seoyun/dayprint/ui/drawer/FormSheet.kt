@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,7 +55,9 @@ import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.theme.Surface
+import dev.seoyun.dayprint.ui.today.RibbonTag
 import dev.seoyun.dayprint.ui.today.colorOf
+import dev.seoyun.dayprint.ui.today.groupTags
 
 // 추가·수정 시트에 넘기는 값. group·category 가 모두 null 이면 새로 만들기
 internal data class Form(
@@ -206,15 +207,14 @@ internal fun FormSheet(
 
                 if (isCategory) {
                     FieldLine("색", divider = false) {
-                        // 카드에 달리는 리본 미리 보기 (두 줄)
+                        // 카드에 달리는 리본과 #그룹 미리 보기
                         val group = data.groups.firstOrNull { it.id == parentId }
-                        val path = listOfNotNull(data.groups.firstOrNull { it.id == group?.parentId }?.name, group?.name).joinToString(" › ")
-                        Column(Modifier.background(colorOf(color), Ribbon).padding(start = 10.dp, end = 20.dp, top = 3.dp, bottom = 3.dp)) {
-                            if (path.isNotEmpty()) {
-                                Text(path, color = Color.White.copy(alpha = 0.85f), fontSize = 9.5.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            Text(name.ifBlank { "이름" }, color = Color.White, fontSize = 13.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        RibbonTag(name.ifBlank { "이름" }, colorOf(color))
+                        Text(
+                            groupTags(data.groups.firstOrNull { it.id == group?.parentId }?.name, group?.name),
+                            Modifier.weight(1f).padding(start = 8.dp),
+                            color = Faint, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
                     }
 
                     ColorPicker(color, { color = it }, Modifier.padding(top = 12.dp))
@@ -234,16 +234,6 @@ internal fun FormSheet(
             }
         }
     }
-}
-
-private val Ribbon = GenericShape { size, _ ->
-    val tip = size.height * 0.38f
-    moveTo(0f, 0f)
-    lineTo(size.width - tip, 0f)
-    lineTo(size.width, size.height / 2)
-    lineTo(size.width - tip, size.height)
-    lineTo(0f, size.height)
-    close()
 }
 
 // 왼쪽 이름 칸 + 오른쪽 값

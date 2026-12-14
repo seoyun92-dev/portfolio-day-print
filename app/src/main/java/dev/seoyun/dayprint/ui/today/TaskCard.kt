@@ -37,7 +37,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -57,18 +56,20 @@ import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.theme.Accent
+import dev.seoyun.dayprint.ui.theme.Faint
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.theme.NoCategory
 import dev.seoyun.dayprint.ui.theme.Surface
+import dev.seoyun.dayprint.ui.theme.Surface2
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 fun colorOf(hex: String?): Color = hex?.let { Color(android.graphics.Color.parseColor(it)) } ?: NoCategory
 
-private val RibbonShape = GenericShape { size, _ ->
+internal val RibbonShape = GenericShape { size, _ ->
     val tip = size.height * 0.38f
     moveTo(0f, 0f)
     lineTo(size.width - tip, 0f)
@@ -76,6 +77,35 @@ private val RibbonShape = GenericShape { size, _ ->
     lineTo(size.width - tip, size.height)
     lineTo(0f, size.height)
     close()
+}
+
+// "#이직준비 #개인프로젝트"
+internal fun groupTags(vararg names: String?): String = names.filterNotNull().joinToString(" ") { "#" + it.replace(" ", "") }
+
+// 연한 리본 + 접힌 귀퉁이
+@Composable
+internal fun RibbonTag(name: String, color: Color, modifier: Modifier = Modifier) {
+    Box(modifier) {
+        Box(
+            Modifier
+                .widthIn(max = 180.dp)
+                .height(24.dp)
+                .background(lerp(Surface, color, 0.18f), RibbonShape)
+                .padding(start = 10.dp, end = 18.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(name, color = lerp(Ink, color, 0.55f), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Canvas(Modifier.align(Alignment.BottomStart).offset(y = 6.dp).size(6.dp)) {
+            val triangle = Path().apply {
+                moveTo(0f, 0f)
+                lineTo(size.width, 0f)
+                lineTo(size.width, size.height)
+                close()
+            }
+            drawPath(triangle, lerp(Surface, lerp(color, Ink, 0.25f), 0.55f))
+        }
+    }
 }
 
 @Composable
@@ -111,23 +141,14 @@ fun TaskCard(
         }
     }
     val color = colorOf(item.category?.color)
-    val fade = with(LocalDensity.current) { 70.dp.toPx() }
     val radius = with(LocalDensity.current) { 12.dp.toPx() }
 
     Box(
         Modifier
             .fillMaxWidth()
             .bringIntoViewRequester(requester)
-            // 카드 아래쪽에 카테고리 색이 연하게 번짐
             .drawBehind {
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Surface, lerp(Surface, color, 0.13f)),
-                        startY = size.height - fade,
-                        endY = size.height,
-                    ),
-                    cornerRadius = CornerRadius(radius),
-                )
+                drawRoundRect(Surface, cornerRadius = CornerRadius(radius))
                 // 외곽선도 여기서(리본보다 먼저) 그려야 리본 위로 겹치지 않음
                 val line = 1.dp.toPx()
                 drawRoundRect(
@@ -139,110 +160,94 @@ fun TaskCard(
                 )
             },
     ) {
-        item.category?.let { category ->
-            // 책갈피 리본: 카드 왼쪽으로 8dp 튀어나옴. 윗줄은 그룹 경로, 아랫줄은 카테고리
-            val path = listOfNotNull(item.topGroup?.name, item.group?.name).joinToString(" › ")
-            Column(
-                Modifier
-                    .offset(x = (-8).dp, y = 9.dp)
-                    .widthIn(max = 200.dp)
-                    .height(36.dp)
-                    .background(color, RibbonShape)
-                    .padding(start = 13.dp, end = 22.dp),
-                verticalArrangement = Arrangement.Center,
+        Column(Modifier.padding(top = 10.dp, bottom = 10.dp)) {
+            // 머리줄: 카테고리 리본(왼쪽으로 8dp 걸침) · #그룹 · 날짜
+            Row(
+                Modifier.fillMaxWidth().height(24.dp).padding(start = if (item.category == null) 12.dp else 0.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (path.isNotEmpty()) {
-                    Text(path, color = Color.White.copy(alpha = 0.85f), fontSize = 9.5.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Text(category.name, color = Color.White, fontSize = 13.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            // 리본 아래 접힌 삼각형
-            Canvas(Modifier.offset(x = (-8).dp, y = 45.dp).size(width = 7.dp, height = 6.dp)) {
-                val triangle = Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(size.width, 0f)
-                    lineTo(size.width, size.height)
-                    close()
-                }
-                drawPath(triangle, lerp(color, Color.Black, 0.45f))
-            }
-        }
-
-        if (showWhen) When(item, today, color, dateLabel, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 12.dp))
-
-        Column(
-            Modifier.padding(start = 12.dp, end = 12.dp, top = 52.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Check(item.done, color, 15, onToggle)
+                item.category?.let { RibbonTag(it.name, color, Modifier.offset(x = (-8).dp)) }
                 Text(
-                    item.task.title,
-                    Modifier.weight(1f),
-                    color = if (item.done) Muted else Ink,
-                    textDecoration = if (item.done) TextDecoration.LineThrough else null,
-                    fontWeight = FontWeight.SemiBold,
+                    if (item.category == null) "" else groupTags(item.topGroup?.name, item.group?.name),
+                    Modifier.weight(1f).padding(end = 6.dp),
+                    color = Faint, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                if (item.subtasks.isNotEmpty()) {
-                    Box(Modifier.size(28.dp).clickable {
-                        expanded = !expanded
-                        reveal = expanded
-                    }, contentAlignment = Alignment.Center) {
-                        LineIcon(if (expanded) IconPath.DOWN else IconPath.RIGHT, Muted, size = 14.dp)
-                    }
-                }
-                Box(Modifier.size(28.dp).clickable { copying = true }, contentAlignment = Alignment.Center) {
-                    LineIcon(IconPath.COPY, Muted, size = 15.dp)
-                }
-                Box(Modifier.size(28.dp).clickable(onClick = onEdit), contentAlignment = Alignment.CenterEnd) {
-                    LineIcon(IconPath.PENCIL, Muted, size = 15.dp)
-                }
+                if (showWhen) When(item, today, color, dateLabel, Modifier)
             }
 
-            if (item.task.memo.isNotEmpty()) {
-                Text(item.task.memo, Modifier.padding(start = 25.dp), color = Muted, fontSize = 12.sp)
-            }
-
-            if (item.subtasks.isNotEmpty()) {
+            Column(
+                Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // 바탕 줄은 카테고리 색을 연하게: 0% 여도 카드 바탕에 묻히지 않게
-                    Box(Modifier.weight(1f).height(6.dp).background(lerp(Surface, color, 0.3f), CircleShape)) {
-                        Box(Modifier.fillMaxWidth(item.progress).height(6.dp).background(color, CircleShape))
-                    }
+                    Check(item.done, color, 15, onToggle)
                     Text(
-                        "${(item.progress * 100).roundToInt()}%",
-                        Modifier.padding(start = 8.dp).width(34.dp),
-                        color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.Monospace, textAlign = TextAlign.End,
+                        item.task.title,
+                        Modifier.weight(1f),
+                        color = if (item.done) Muted else Ink,
+                        textDecoration = if (item.done) TextDecoration.LineThrough else null,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                }
-            }
-
-            if (expanded && item.subtasks.isNotEmpty()) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 12.dp)
-                        .drawBehind {
-                            drawLine(Line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+                    if (item.subtasks.isNotEmpty()) {
+                        Box(Modifier.size(28.dp).clickable {
+                            expanded = !expanded
+                            reveal = expanded
+                        }, contentAlignment = Alignment.Center) {
+                            LineIcon(if (expanded) IconPath.DOWN else IconPath.RIGHT, Muted, size = 14.dp)
                         }
-                        .padding(top = 4.dp),
-                ) {
-                    item.subtasks.forEachIndexed { index, subtask ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Check(subtask.done, color, 13) { onToggleSubtask(subtask) }
-                            Text(
-                                subtask.title,
-                                Modifier.weight(1f),
-                                color = if (subtask.done) Muted else Ink,
-                                textDecoration = if (subtask.done) TextDecoration.LineThrough else null,
-                                fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                            if (index == 0) {
+                    }
+                    Box(Modifier.size(28.dp).clickable { copying = true }, contentAlignment = Alignment.Center) {
+                        LineIcon(IconPath.COPY, Muted, size = 15.dp)
+                    }
+                    Box(Modifier.size(28.dp).clickable(onClick = onEdit), contentAlignment = Alignment.CenterEnd) {
+                        LineIcon(IconPath.PENCIL, Muted, size = 15.dp)
+                    }
+                }
+
+                if (item.task.memo.isNotEmpty()) {
+                    Text(item.task.memo, Modifier.padding(start = 25.dp), color = Muted, fontSize = 12.sp)
+                }
+
+                if (item.subtasks.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).height(4.dp).background(Surface2, CircleShape)) {
+                            Box(Modifier.fillMaxWidth(item.progress).height(4.dp).background(lerp(Surface, color, 0.65f), CircleShape))
+                        }
+                        Text(
+                            "${(item.progress * 100).roundToInt()}%",
+                            Modifier.padding(start = 8.dp).width(34.dp),
+                            color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace, textAlign = TextAlign.End,
+                        )
+                    }
+                }
+
+                if (expanded && item.subtasks.isNotEmpty()) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp)
+                            .drawBehind {
+                                drawLine(Line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+                            }
+                            .padding(top = 4.dp),
+                    ) {
+                        item.subtasks.forEachIndexed { index, subtask ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Check(subtask.done, color, 13) { onToggleSubtask(subtask) }
                                 Text(
-                                    "${item.subtasks.count { it.done }}/${item.subtasks.size}",
-                                    color = color, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace,
+                                    subtask.title,
+                                    Modifier.weight(1f),
+                                    color = if (subtask.done) Muted else Ink,
+                                    textDecoration = if (subtask.done) TextDecoration.LineThrough else null,
+                                    fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
+                                if (index == 0) {
+                                    Text(
+                                        "${item.subtasks.count { it.done }}/${item.subtasks.size}",
+                                        color = color, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace,
+                                    )
+                                }
                             }
                         }
                     }
