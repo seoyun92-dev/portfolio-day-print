@@ -2,6 +2,7 @@ package dev.seoyun.dayprint.ui.day
 
 import dev.seoyun.dayprint.ui.calendar.PeriodRow
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -149,6 +150,7 @@ fun DayScreen(
     onSummary: (LocalDate) -> Unit,
     onToggle: (TaskItem) -> Unit,
     onToggleSubtask: (TaskItem, Subtask) -> Unit,
+    quickAdd: @Composable () -> Unit, // 칠하지 않을 때 아래에 두는 입력줄
     bottomBar: @Composable () -> Unit,
 ) {
     val rows by viewModel.rows.collectAsState()
@@ -160,6 +162,10 @@ fun DayScreen(
     val date = today.plusDays((pager.currentPage - TODAY_PAGE).toLong())
     var jumping by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf<PaintTarget?>(null) } // 시트를 연 블록
+
+    // 팔레트를 열었거나 칠할 것·지우개를 고른 상태
+    val painting = viewModel.paletteOpen || viewModel.target != null || viewModel.erasing
+    BackHandler(enabled = painting) { viewModel.closePaint() }
 
     LaunchedEffect(date) {
         onDateChange(date)
@@ -196,12 +202,25 @@ fun DayScreen(
             }
             if (viewModel.paletteOpen) {
                 Palette(viewModel, data, date, today)
-            } else {
-                Edge(left = viewModel.side == BlockKind.DONE) { viewModel.paletteOpen = true }
+            }
+            if (!painting) {
+                // 팔레트 여는 버튼. 팔레트가 나오는 쪽(실행 왼쪽, 계획 오른쪽)에 둠
+                val left = viewModel.side == BlockKind.DONE
+                Box(
+                    Modifier
+                        .align(if (left) Alignment.BottomStart else Alignment.BottomEnd)
+                        .padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
+                        .size(40.dp)
+                        .background(lerp(Surface, Accent, 0.12f), RoundedCornerShape(12.dp))
+                        .clickable { viewModel.paletteOpen = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LineIcon(IconPath.BRUSH, Accent, size = 20.dp)
+                }
             }
         }
 
-        Tool(viewModel, data)
+        if (painting) Tool(viewModel, data) else quickAdd()
         bottomBar()
     }
 
@@ -288,7 +307,8 @@ private fun Timetable(
         }
 
         Row(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
+            // 끝에 여백: 마지막 시간 줄이 칠하기 버튼 위로 올라오게
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(bottom = 52.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             @Composable
@@ -505,6 +525,9 @@ private fun Tool(viewModel: DayViewModel, data: CalendarData) {
             contentAlignment = Alignment.Center,
         ) {
             LineIcon(IconPath.ERASER, if (viewModel.erasing) Color.White else Muted, size = 18.dp)
+        }
+        Box(Modifier.size(34.dp).clickable { viewModel.closePaint() }, contentAlignment = Alignment.CenterEnd) {
+            LineIcon(IconPath.CLOSE, Muted, size = 16.dp)
         }
     }
 }
@@ -741,27 +764,6 @@ private fun RoutineDialog(title: String, initialName: String, initialColor: Stri
         },
         dismissButton = { IconAction(IconPath.CLOSE, Muted, "취소", onClick = onClose) },
     )
-}
-
-// 옆의 보라색 손잡이. 누르면 팔레트가 열림
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.Edge(left: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
-            .width(16.dp)
-            .height(72.dp)
-            .clickable(onClick = onClick),
-        contentAlignment = if (left) Alignment.CenterStart else Alignment.CenterEnd,
-    ) {
-        Box(
-            Modifier
-                .padding(horizontal = 3.dp)
-                .width(5.dp)
-                .height(54.dp)
-                .background(Accent.copy(alpha = 0.55f), RoundedCornerShape(3.dp)),
-        )
-    }
 }
 
 @Composable

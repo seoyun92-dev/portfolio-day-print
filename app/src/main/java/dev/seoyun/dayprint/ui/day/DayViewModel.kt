@@ -59,6 +59,14 @@ class DayViewModel(application: Application) : AndroidViewModel(application) {
         erasing = false
     }
 
+    // 칠하기를 끝내고 할일 적기로
+    fun closePaint() {
+        target = null
+        erasing = false
+        anchor = null
+        paletteOpen = false
+    }
+
     fun toggleEraser() {
         erasing = !erasing
         anchor = null

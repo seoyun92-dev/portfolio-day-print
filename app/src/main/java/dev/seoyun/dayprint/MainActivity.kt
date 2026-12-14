@@ -189,13 +189,16 @@ class MainActivity : ComponentActivity() {
                                     calendarViewModel.view = CalendarView.DAY
                                 }
                                 // 캘린더는 어느 보기에서나 아래 입력줄로 고른 날짜에 추가
-                                val calendarBar = @androidx.compose.runtime.Composable {
+                                val calendarAdd = @androidx.compose.runtime.Composable {
                                     val date = calendarViewModel.day
                                     QuickAdd(
                                         "${addDayText(date, today.today)} 할일 적기",
                                         onAdd = { todayViewModel.addTask(it, date) },
                                         onDetail = { editViewModel.openNew(it, today.today, date = date) },
                                     )
+                                }
+                                val calendarBar = @androidx.compose.runtime.Composable {
+                                    calendarAdd()
                                     bottomBar()
                                 }
                                 when (calendarViewModel.view) {
@@ -267,7 +270,8 @@ class MainActivity : ComponentActivity() {
                                                 onSummary = { summary = SummaryRequest(it) },
                                                 onToggle = { todayViewModel.toggleTask(it) },
                                                 onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
-                                                bottomBar = calendarBar,
+                                                quickAdd = calendarAdd,
+                                                bottomBar = bottomBar,
                                             )
                                         }
                                     }
