@@ -60,7 +60,6 @@ import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.theme.NoCategory
 import dev.seoyun.dayprint.ui.theme.Surface
-import dev.seoyun.dayprint.ui.theme.Surface2
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
@@ -191,7 +190,8 @@ fun TaskCard(
 
             if (item.subtasks.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).height(6.dp).background(Surface2, CircleShape)) {
+                    // 바탕 줄은 카테고리 색을 연하게: 0% 여도 카드 바탕에 묻히지 않게
+                    Box(Modifier.weight(1f).height(6.dp).background(lerp(Surface, color, 0.3f), CircleShape)) {
                         Box(Modifier.fillMaxWidth(item.progress).height(6.dp).background(color, CircleShape))
                     }
                     Text(

@@ -211,7 +211,7 @@ private fun Week(
                     if (overflow > 0) {
                         Text(
                             "+$overflow", Modifier.align(Alignment.BottomCenter),
-                            color = Muted, fontSize = 9.sp, lineHeight = 11.sp, fontFamily = FontFamily.Monospace,
+                            color = if (inMonth) Muted else Muted.copy(alpha = 0.5f), fontSize = 9.sp, lineHeight = 11.sp, fontFamily = FontFamily.Monospace,
                         )
                     }
                 }
@@ -226,6 +226,8 @@ private fun Week(
             EventBar(
                 event,
                 past = event.end < today,
+                // 보는 달에 하루도 걸치지 않는 일정
+                outside = YearMonth.from(event.end) < month || YearMonth.from(event.start) > month,
                 width = cell * span - 4.dp,
                 cutLeft = event.start < start,
                 cutRight = event.end > end,
@@ -271,6 +273,7 @@ private fun DayNumber(day: LocalDate, today: LocalDate, isSelected: Boolean, inM
 private fun EventBar(
     event: CalendarEvent,
     past: Boolean,
+    outside: Boolean,
     width: Dp,
     cutLeft: Boolean,
     cutRight: Boolean,
@@ -287,8 +290,8 @@ private fun EventBar(
         modifier
             .width(width)
             .height(13.dp)
-            // 끝낸 일이 가장 흐리고, 지난 일정은 조금 흐리게
-            .alpha(if (event.done) 0.4f else if (past) 0.6f else 1f)
+            // 다른 달 일정이 가장 흐리고, 다음이 끝낸 일, 지난 일정 순
+            .alpha(if (outside) 0.3f else if (event.done) 0.4f else if (past) 0.6f else 1f)
             .clip(shape)
             .background(lerp(Surface, color, if (range) 0.22f else 0.12f))
             .drawBehind { if (!cutLeft) drawRect(color, size = Size(2.5.dp.toPx(), size.height)) }
