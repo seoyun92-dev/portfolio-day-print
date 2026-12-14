@@ -115,6 +115,7 @@ fun SomedayScreen(
         }
 
         QuickAdd(
+            hint = "모아둔 할일 적기",
             onAdd = {
                 viewModel.addSomeday(it)
                 tab = null // 카테고리가 없는 새 할일이 필터에 가려지지 않게

@@ -138,7 +138,7 @@ fun TodayScreen(
             state?.let { DayList(it, today, viewModel, onEdit) }
         }
 
-        QuickAdd({ viewModel.addTask(it, date) }, { onAddDetail(it, date) })
+        QuickAdd("${addDayText(date, today)} 할일 적기", { viewModel.addTask(it, date) }, { onAddDetail(it, date) })
         bottomBar()
     }
 }
@@ -343,8 +343,16 @@ fun SectionTitle(title: String, count: Int) {
     }
 }
 
+// 입력줄에 보여 줄, 추가될 날짜
+private fun addDayText(date: LocalDate, today: LocalDate): String = when (date) {
+    today -> "오늘"
+    today.plusDays(1) -> "내일"
+    today.minusDays(1) -> "어제"
+    else -> "${date.monthValue}월 ${date.dayOfMonth}일 (${DayNames[date.dayOfWeek.value - 1]})"
+}
+
 @Composable
-fun QuickAdd(onAdd: (String) -> Unit, onDetail: (String) -> Unit) {
+fun QuickAdd(hint: String, onAdd: (String) -> Unit, onDetail: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val submit = {
         onAdd(text)
@@ -379,7 +387,7 @@ fun QuickAdd(onAdd: (String) -> Unit, onDetail: (String) -> Unit) {
             keyboardActions = KeyboardActions(onDone = { submit() }),
             decorationBox = { field ->
                 Box {
-                    if (text.isEmpty()) Text("할일 적기", color = Muted)
+                    if (text.isEmpty()) Text(hint, color = Muted)
                     field()
                 }
             },
