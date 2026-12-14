@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint.ui.today
 
+import dev.seoyun.dayprint.ui.edit.CalendarDialog
+import dev.seoyun.dayprint.ui.common.LocalCopyTask
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,6 +89,13 @@ fun TaskCard(
     dateLabel: String? = null, // 오늘이 아닌 날의 카드 (카테고리 모아보기)
 ) {
     var expanded by rememberSaveable(item.key) { mutableStateOf(false) }
+    var copying by remember { mutableStateOf(false) }
+    val copyTask = LocalCopyTask.current
+    if (copying) {
+        // 날짜만 고르면 그날에 바로 복사
+        val from = item.dueDate ?: item.task.startDate ?: today
+        CalendarDialog(false, from, from, { copying = false }) { date, _ -> copyTask(item, date) }
+    }
     // 방금 펼친 카드는 세부할일이 보이게 목록을 밀어 올림
     var reveal by remember { mutableStateOf(false) }
     val requester = remember { BringIntoViewRequester() }
@@ -178,6 +187,9 @@ fun TaskCard(
                     }, contentAlignment = Alignment.Center) {
                         LineIcon(if (expanded) IconPath.DOWN else IconPath.RIGHT, Muted, size = 14.dp)
                     }
+                }
+                Box(Modifier.size(28.dp).clickable { copying = true }, contentAlignment = Alignment.Center) {
+                    LineIcon(IconPath.COPY, Muted, size = 15.dp)
                 }
                 Box(Modifier.size(28.dp).clickable(onClick = onEdit), contentAlignment = Alignment.CenterEnd) {
                     LineIcon(IconPath.PENCIL, Muted, size = 15.dp)

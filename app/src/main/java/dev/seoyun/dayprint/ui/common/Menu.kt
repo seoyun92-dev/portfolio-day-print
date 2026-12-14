@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.common
 
+import dev.seoyun.dayprint.ui.today.TaskItem
 import java.time.LocalDate
 import androidx.compose.runtime.staticCompositionLocalOf
 
@@ -10,3 +11,6 @@ val LocalOpenMenu = staticCompositionLocalOf<() -> Unit> { {} }
 class HeaderActions(val openDay: (LocalDate) -> Unit = {}, val openDday: () -> Unit = {})
 
 val LocalHeaderActions = staticCompositionLocalOf { HeaderActions() }
+
+// 카드의 복사 버튼에서 날짜를 골랐을 때
+val LocalCopyTask = staticCompositionLocalOf<(TaskItem, LocalDate) -> Unit> { { _, _ -> } }

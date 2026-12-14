@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint.ui.edit
 
+import java.time.temporal.ChronoUnit
+import dev.seoyun.dayprint.ui.today.TaskItem
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -247,6 +249,44 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     d.block?.let { db.timeBlockDao().save(it.copy(deleted = true, updatedAt = now())) }
                 }
+            }
+        }
+    }
+
+    // 고른 날에 새 할일로 복사. 완료 체크와 실행 기록은 비우고, 반복 할일은 그날 하루만
+    fun copy(item: TaskItem, date: LocalDate) = viewModelScope.launch {
+        val source = item.task
+        db.withTransaction {
+            val start = source.startDate
+            val end = source.endDate
+            val range = source.dateType == DateType.RANGE && start != null && end != null
+            val plan = if (source.repeats) {
+                null
+            } else {
+                db.timeBlockDao().findPlan(source.id, if (source.dateType == DateType.DAY) start ?: date else LocalDate.now())
+            }
+            val startMin = if (source.repeats) source.repeatStartMin else plan?.startMin
+            val endMin = if (source.repeats) source.repeatEndMin else plan?.endMin
+
+            val task = Task(
+                categoryId = source.categoryId,
+                title = source.title,
+                memo = source.memo,
+                dateType = if (range) DateType.RANGE else DateType.DAY,
+                startDate = date,
+                // 기간 할일은 길이를 그대로
+                endDate = if (range) date.plusDays(ChronoUnit.DAYS.between(start, end)) else null,
+                allDay = source.allDay,
+                isDday = source.isDday,
+            )
+            db.taskDao().saveTask(task)
+            item.subtasks.forEachIndexed { index, subtask ->
+                db.taskDao().saveSubtask(Subtask(taskId = task.id, title = subtask.title, position = index))
+            }
+            if (startMin != null && !source.allDay) {
+                db.timeBlockDao().save(
+                    TimeBlock(kind = BlockKind.PLAN, date = date, startMin = startMin, endMin = endMin, taskId = task.id),
+                )
             }
         }
     }

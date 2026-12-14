@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint
 
+import dev.seoyun.dayprint.ui.common.LocalCopyTask
 import dev.seoyun.dayprint.ui.stats.StatViewModel
 import dev.seoyun.dayprint.ui.stats.SettingsScreen
 import dev.seoyun.dayprint.ui.stats.BucketScreen
@@ -134,6 +135,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     LocalOpenMenu provides { scope.launch { drawer.open() } },
                     LocalHeaderActions provides headerActions,
+                    LocalCopyTask provides { item, date -> editViewModel.copy(item, date) },
                 ) {
                     ModalNavigationDrawer(
                         drawerContent = {

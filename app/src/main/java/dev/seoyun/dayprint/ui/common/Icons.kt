@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 // 시안의 선 아이콘 (24 x 24 기준 SVG 경로)
 object IconPath {
     const val PENCIL = "M21.17 6.81a2.83 2.83 0 0 0-4-4L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z M15 5l4 4"
+    const val COPY = "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"
     const val PLUS = "M12 5v14 M5 12h14"
     const val ENTER = "M20 4v7a4 4 0 0 1-4 4H4 M9 10l-5 5 5 5"
     const val MENU = "M3 6h18 M3 12h18 M3 18h18"
