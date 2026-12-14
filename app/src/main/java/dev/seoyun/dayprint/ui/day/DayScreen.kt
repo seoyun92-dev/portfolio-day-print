@@ -3,6 +3,7 @@ package dev.seoyun.dayprint.ui.day
 import dev.seoyun.dayprint.ui.calendar.PeriodRow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -112,6 +113,8 @@ private const val PAGES = 40000
 private const val TODAY_PAGE = PAGES / 2
 private val RowHeight = 30.dp // 한 시간
 private val HourWidth = 24.dp
+private val TabHeight = 28.dp // 계획·실행 탭
+private val PaletteInset = 39.dp // 팔레트 위아래 여백: 카드 안쪽 6 + 탭 + 탭 아래 5
 
 // 블록에 보여 줄 이름과 색
 private data class Look(val name: String, val color: Color)
@@ -292,7 +295,7 @@ private fun Timetable(
                     .weight(if (selected) 2.5f else 1f)
                     .background(if (selected) Accent else Color.Transparent, RoundedCornerShape(8.dp))
                     .clickable { viewModel.show(kind) }
-                    .padding(vertical = 5.dp),
+                    .height(TabHeight),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(name, color = if (selected) Color.White else Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -566,8 +569,16 @@ private fun androidx.compose.foundation.layout.BoxScope.Palette(viewModel: DayVi
         Modifier
             .align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
             .fillMaxHeight()
-            .padding(bottom = 6.dp)
-            .width(108.dp)
+            // 계획·실행 탭은 보이게 두고, 아래도 같은 만큼 비움
+            .padding(vertical = PaletteInset)
+            // 너비는 화면 끝부터 좁은 세로줄 끝까지
+            .layout { measurable, constraints ->
+                val edge = 16.dp.roundToPx() + 8.dp.roundToPx() // 카드 바깥 + 안쪽 여백
+                val lanes = constraints.maxWidth - edge * 2 - HourWidth.roundToPx() - 6.dp.roundToPx() * 2
+                val width = edge + (lanes / 3.5f).roundToInt() // 좁은 칸 1 : 넓은 칸 2.5
+                val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                layout(width, placeable.height) { placeable.place(0, 0) }
+            }
             .shadow(10.dp, shape)
             .background(Surface, shape)
             .verticalScroll(rememberScrollState())
