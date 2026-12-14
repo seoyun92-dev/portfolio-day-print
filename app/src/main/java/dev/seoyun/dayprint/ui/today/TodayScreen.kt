@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -201,8 +202,10 @@ fun Header(
                     color = weekendColor(today, Ink), fontSize = 15.sp, fontWeight = FontWeight.Bold,
                 )
             }
-            Spacer(Modifier.weight(1f))
-            Week(state.week, today, realToday, openDay)
+            // 날짜 옆에 남는 폭만큼 키움
+            Box(Modifier.weight(1f).padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                Week(state.week, today, realToday, openDay)
+            }
         }
         val dday = state.dday
         if (dday != null) {
@@ -236,27 +239,32 @@ private fun weekendColor(day: LocalDate, other: Color) = when (day.dayOfWeek) {
 // 다른 날을 보고 있으면 오늘은 테두리 동그라미
 @Composable
 private fun Week(week: List<Pair<LocalDate, List<String>>>, selected: LocalDate, today: LocalDate, onDay: (LocalDate) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        week.forEach { (day, colors) ->
-            val isSelected = day == selected
-            Column(Modifier.width(20.dp).clickable { onDay(day) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    DayNames[day.dayOfWeek.value - 1],
-                    color = if (isSelected) Accent else weekendColor(day, Muted),
-                    fontSize = 11.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                )
-                Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                    if (isSelected) {
-                        Box(Modifier.size(18.dp).background(Accent, CircleShape), contentAlignment = Alignment.Center) {
-                            Text(day.dayOfMonth.toString(), color = Color.White, fontSize = 9.5.sp, lineHeight = 10.sp, fontFamily = FontFamily.Monospace)
+    BoxWithConstraints(contentAlignment = Alignment.CenterEnd) {
+        // 폰 너비에 맞춰 한 칸 크기를 정함 (접은 폴드처럼 좁으면 작아짐)
+        val cell = (maxWidth / 7).coerceAtMost(30.dp)
+        val circle = cell - 2.dp
+        Row {
+            week.forEach { (day, colors) ->
+                val isSelected = day == selected
+                Column(Modifier.width(cell).clickable { onDay(day) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        DayNames[day.dayOfWeek.value - 1],
+                        color = if (isSelected) Accent else weekendColor(day, Muted),
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    )
+                    Box(Modifier.size(circle), contentAlignment = Alignment.Center) {
+                        if (isSelected) {
+                            Box(Modifier.size(circle).background(Accent, CircleShape), contentAlignment = Alignment.Center) {
+                                Text(day.dayOfMonth.toString(), color = Color.White, fontSize = 12.sp, lineHeight = 13.sp, fontFamily = FontFamily.Monospace)
+                            }
+                        } else if (day == today) {
+                            Box(Modifier.size(circle).border(1.5.dp, Accent, CircleShape), contentAlignment = Alignment.Center) {
+                                Text(day.dayOfMonth.toString(), color = Accent, fontSize = 12.sp, lineHeight = 13.sp, fontFamily = FontFamily.Monospace)
+                            }
+                        } else if (day < today) {
+                            Heart(colors.map(::colorOf), size = circle * 0.7f)
                         }
-                    } else if (day == today) {
-                        Box(Modifier.size(18.dp).border(1.5.dp, Accent, CircleShape), contentAlignment = Alignment.Center) {
-                            Text(day.dayOfMonth.toString(), color = Accent, fontSize = 9.5.sp, lineHeight = 10.sp, fontFamily = FontFamily.Monospace)
-                        }
-                    } else if (day < today) {
-                        Heart(colors.map(::colorOf))
                     }
                 }
             }
