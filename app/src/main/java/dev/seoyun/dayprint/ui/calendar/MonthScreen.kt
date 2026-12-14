@@ -3,6 +3,7 @@ package dev.seoyun.dayprint.ui.calendar
 import androidx.compose.runtime.LaunchedEffect
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -119,7 +120,7 @@ fun MonthScreen(
 
         HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->
             val month = thisMonth.plusMonths((page - START_PAGE).toLong())
-            MonthGrid(month, data, hidden, today, onDay) { onOpen(it, data) }
+            MonthGrid(month, data, hidden, today, viewModel.day, onDay) { onOpen(it, data) }
         }
 
         bottomBar()
@@ -148,6 +149,7 @@ private fun MonthGrid(
     data: CalendarData,
     hidden: Set<String>,
     today: LocalDate,
+    selected: LocalDate,
     onDay: (LocalDate) -> Unit,
     onOpen: (CalendarEvent) -> Unit,
 ) {
@@ -176,7 +178,7 @@ private fun MonthGrid(
         }
         repeat(weeks) { week ->
             val start = gridStart.plusDays(week * 7L)
-            Week(start, month, today, data, hidden, layoutWeek(events, start), isLast = week == weeks - 1, onDay, onOpen)
+            Week(start, month, today, selected, data, hidden, layoutWeek(events, start), isLast = week == weeks - 1, onDay, onOpen)
         }
     }
 }
@@ -186,6 +188,7 @@ private fun Week(
     start: LocalDate,
     month: YearMonth,
     today: LocalDate,
+    selected: LocalDate,
     data: CalendarData,
     hidden: Set<String>,
     placed: List<Pair<CalendarEvent, Int>>,
@@ -204,7 +207,7 @@ private fun Week(
                 val overflow = placed.count { (event, lane) -> lane >= MAX_LANES && day >= event.start && day <= event.end }
                 // 날짜 칸을 누르면 그날 일 보기 (막대를 누르면 수정)
                 Box(Modifier.weight(1f).height(WeekHeight).clickable { onDay(day) }) {
-                    DayNumber(day, today, inMonth, if (inMonth && day < today) data.doneColors(day, hidden) else emptyList())
+                    DayNumber(day, today, inMonth && day == selected, inMonth, if (inMonth && day < today) data.doneColors(day, hidden) else emptyList())
                     if (overflow > 0) {
                         Text(
                             "+$overflow", Modifier.align(Alignment.BottomCenter),
@@ -233,21 +236,25 @@ private fun Week(
 }
 
 @Composable
-private fun DayNumber(day: LocalDate, today: LocalDate, inMonth: Boolean, colors: List<String>) {
+private fun DayNumber(day: LocalDate, today: LocalDate, isSelected: Boolean, inMonth: Boolean, colors: List<String>) {
     Row(
         Modifier.padding(start = 3.dp, top = 2.dp).height(18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         val isToday = day == today
+        // 고른 날은 채운 동그라미, 고른 날이 아닌 오늘은 테두리만
         Box(
-            Modifier.size(17.dp).background(if (isToday) Accent else Color.Transparent, CircleShape),
+            Modifier.size(17.dp)
+                .background(if (isSelected) Accent else Color.Transparent, CircleShape)
+                .border(1.5.dp, if (isToday && !isSelected) Accent else Color.Transparent, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 day.dayOfMonth.toString(),
                 color = when {
-                    isToday -> Color.White
+                    isSelected -> Color.White
+                    isToday -> Accent
                     !inMonth -> Muted.copy(alpha = 0.5f)
                     day.dayOfWeek.value == 7 -> Bad
                     day.dayOfWeek.value == 6 -> Sat

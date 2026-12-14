@@ -1,6 +1,7 @@
 package dev.seoyun.dayprint.ui.calendar
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -116,7 +117,7 @@ fun YearScreen(
                 (1..12).chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         pair.forEach { month ->
-                            Month(YearMonth.of(shown, month), today, colors, Modifier.weight(1f), onMonth, onDay)
+                            Month(YearMonth.of(shown, month), today, viewModel.day, colors, Modifier.weight(1f), onMonth, onDay)
                         }
                     }
                 }
@@ -203,6 +204,7 @@ private fun CalendarData.doneColorMap(hidden: Set<String>): Map<LocalDate, List<
 private fun Month(
     month: YearMonth,
     today: LocalDate,
+    selected: LocalDate,
     colors: Map<LocalDate, List<String>>,
     modifier: Modifier,
     onMonth: (YearMonth) -> Unit,
@@ -224,7 +226,7 @@ private fun Month(
                         Box(Modifier.weight(1f).height(DayHeight))
                     } else {
                         val day = month.atDay(number)
-                        Day(day, today, colors[day].orEmpty(), Modifier.weight(1f).height(DayHeight).clickable { onDay(day) })
+                        Day(day, today, selected, colors[day].orEmpty(), Modifier.weight(1f).height(DayHeight).clickable { onDay(day) })
                     }
                 }
             }
@@ -232,22 +234,25 @@ private fun Month(
     }
 }
 
-// 하트 안에 날짜 숫자. 오늘은 보라 동그라미
+// 하트 안에 날짜 숫자. 고른 날은 보라 동그라미, 고른 날이 아닌 오늘은 테두리만
 @Composable
-private fun Day(day: LocalDate, today: LocalDate, colors: List<String>, modifier: Modifier) {
+private fun Day(day: LocalDate, today: LocalDate, selected: LocalDate, colors: List<String>, modifier: Modifier) {
     val isToday = day == today
-    val filled = !isToday && colors.isNotEmpty() && day < today
+    val isSelected = day == selected
+    val filled = !isToday && !isSelected && colors.isNotEmpty() && day < today
     Box(modifier, contentAlignment = Alignment.Center) {
-        if (isToday) {
+        if (isSelected) {
             Box(Modifier.size(19.dp).background(Accent, CircleShape))
+        } else if (isToday) {
+            Box(Modifier.size(19.dp).border(1.5.dp, Accent, CircleShape))
         } else {
             Heart(if (filled) colors.map(::colorOf) else listOf(Surface2), size = 20.dp)
         }
         Text(
             day.dayOfMonth.toString(),
-            color = if (isToday || filled) Color.White else Muted,
+            color = if (isSelected || filled) Color.White else if (isToday) Accent else Muted,
             fontSize = 8.5.sp, lineHeight = 9.sp, fontFamily = FontFamily.Monospace,
-            fontWeight = if (isToday || filled) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (isToday || isSelected || filled) FontWeight.Bold else FontWeight.Normal,
         )
     }
 }

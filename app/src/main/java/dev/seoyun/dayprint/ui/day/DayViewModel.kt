@@ -68,6 +68,18 @@ class DayViewModel(application: Application) : AndroidViewModel(application) {
         anchor = null
     }
 
+    private var shownDate: LocalDate? = null
+
+    // 보는 날짜가 바뀌면 골라 둔 칠할 것과 지우개를 해제
+    fun showDate(date: LocalDate) {
+        if (shownDate != null && shownDate != date) {
+            target = null
+            erasing = false
+        }
+        shownDate = date
+        anchor = null
+    }
+
     // 첫 번째 누르면 시작 칸, 두 번째 누르면 거기까지 칠함
     fun tap(cell: Int, date: LocalDate, blocks: List<TimeBlock>) {
         if (!erasing && target == null) {

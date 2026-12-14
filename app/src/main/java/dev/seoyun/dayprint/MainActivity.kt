@@ -73,11 +73,27 @@ class MainActivity : ComponentActivity() {
                 var tab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
                 val today by todayViewModel.state.collectAsState()
                 var categoryId by rememberSaveable { mutableStateOf<String?>(null) } // 열어 둔 카테고리 모아보기
+                // 월 보기에서 날짜를 눌러 온 오늘 탭이면 뒤로가기로 월 보기에 돌아감
+                var fromMonth by rememberSaveable { mutableStateOf(false) }
+                // 오늘 탭과 캘린더는 보던 날짜를 이어받음
+                val switchTab = { next: MainTab ->
+                    if (tab == MainTab.CALENDAR && next != MainTab.CALENDAR) {
+                        todayViewModel.day = calendarViewModel.day.takeIf { it != today.today }
+                    }
+                    if (tab != MainTab.CALENDAR && next == MainTab.CALENDAR) {
+                        calendarViewModel.day = todayViewModel.day ?: today.today
+                    }
+                    tab = next
+                }
                 val bottomBar = @androidx.compose.runtime.Composable {
-                    BottomBar(todayViewModel.day ?: today.today, tab) {
-                        // 오늘 탭에서 한 번 더 누르면 오늘로
-                        if (it == MainTab.TODAY && tab == MainTab.TODAY) todayViewModel.day = null
-                        tab = it
+                    val shownDay = if (tab == MainTab.CALENDAR) calendarViewModel.day else todayViewModel.day ?: today.today
+                    BottomBar(shownDay, tab) {
+                        val again = it == tab && categoryId == null
+                        fromMonth = false
+                        switchTab(it)
+                        // 오늘 탭에서 한 번 더 누르면 오늘로, 캘린더에서 한 번 더 누르면 월 보기로
+                        if (again && it == MainTab.TODAY) todayViewModel.day = null
+                        if (again && it == MainTab.CALENDAR) calendarViewModel.view = CalendarView.MONTH
                         categoryId = null
                     }
                 }
@@ -92,6 +108,7 @@ class MainActivity : ComponentActivity() {
                             calendarViewModel.day = date
                             calendarViewModel.view = CalendarView.DAY
                             tab = MainTab.CALENDAR
+                            fromMonth = false
                             jump++
                         },
                         openDday = { ddayOpen = true },
@@ -133,13 +150,20 @@ class MainActivity : ComponentActivity() {
                                 bottomBar = bottomBar,
                             )
                         } else when (tab) {
-                            MainTab.TODAY -> TodayScreen(
-                                todayViewModel,
-                                onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
-                                onAddDetail = { title, date -> editViewModel.openNew(title, today.today, date = date) },
-                                onSummary = { date, items -> summary = SummaryRequest(date, today.selectedTab, items) },
-                                bottomBar = bottomBar,
-                            )
+                            MainTab.TODAY -> {
+                                BackHandler(enabled = fromMonth) {
+                                    fromMonth = false
+                                    switchTab(MainTab.CALENDAR)
+                                    calendarViewModel.view = CalendarView.MONTH
+                                }
+                                TodayScreen(
+                                    todayViewModel,
+                                    onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
+                                    onAddDetail = { title, date -> editViewModel.openNew(title, today.today, date = date) },
+                                    onSummary = { date, items -> summary = SummaryRequest(date, today.selectedTab, items) },
+                                    bottomBar = bottomBar,
+                                )
+                            }
                             MainTab.SOMEDAY -> {
                                 BackHandler { tab = MainTab.TODAY }
                                 SomedayScreen(
@@ -151,14 +175,11 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             MainTab.CALENDAR -> {
-                                BackHandler { tab = MainTab.TODAY }
+                                BackHandler { switchTab(MainTab.TODAY) }
                                 // 캘린더의 진행률은 오늘 탭에서 고른 그룹과 상관없이 전체
                                 val whole = today.copy(percent = percentOfItems(today.all))
-                                // 다른 보기에서 옮겨 갈 때는 오늘·이번 달부터
-                                val select = { view: CalendarView ->
-                                    calendarViewModel.day = today.today
-                                    calendarViewModel.view = view
-                                }
+                                // 보기를 바꿔도 보던 날짜는 그대로
+                                val select = { view: CalendarView -> calendarViewModel.view = view }
                                 val openDay = { date: LocalDate ->
                                     calendarViewModel.day = date
                                     calendarViewModel.view = CalendarView.DAY
@@ -189,7 +210,12 @@ class MainActivity : ComponentActivity() {
                                             if (occurrence != null) subtasks = subtasks.map { it.copy(done = it.id in occurrence.checkedIds) }
                                             editViewModel.openEdit(event.task, subtasks, occurrence, today.today)
                                         },
-                                        onDay = openDay,
+                                        // 월 보기에서 날짜를 누르면 그날의 오늘 탭으로
+                                        onDay = { date ->
+                                            calendarViewModel.day = date
+                                            switchTab(MainTab.TODAY)
+                                            fromMonth = true
+                                        },
                                         onSelectView = select,
                                         onSummary = { period = it },
                                         bottomBar = bottomBar,

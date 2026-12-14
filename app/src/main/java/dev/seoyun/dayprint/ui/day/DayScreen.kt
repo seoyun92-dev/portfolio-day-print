@@ -161,7 +161,7 @@ fun DayScreen(
 
     LaunchedEffect(date) {
         onDateChange(date)
-        viewModel.clearAnchor()
+        viewModel.showDate(date)
     }
 
     // 머리말은 보고 있는 날 기준
