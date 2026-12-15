@@ -1,0 +1,28 @@
+# 기존 DayPrint 웹앱(3000번·5432번)과 겹치지 않게 포트·볼륨 이름을 따로 씀
+name: dayprint-sync
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dayprint
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: dayprint
+    volumes:
+      - dayprint-sync-db:/var/lib/postgresql/data
+    # DB 는 밖으로 열지 않음 (app 만 접속)
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: postgresql://dayprint:${POSTGRES_PASSWORD}@db:5432/dayprint
+      SYNC_TOKENS: ${SYNC_TOKENS}
+    ports:
+      - "127.0.0.1:3100:3000" # 이 PC 안에서만. 밖에는 Cloudflare 터널로 연다
+
+volumes:
+  dayprint-sync-db:
