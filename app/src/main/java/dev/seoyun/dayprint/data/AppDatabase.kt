@@ -8,11 +8,12 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
 @Database(
-    entities = [Group::class, Category::class, Task::class, Subtask::class, TimeBlock::class, Occurrence::class, StatBucket::class],
-    version = 3,
+    entities = [Group::class, Category::class, Task::class, Subtask::class, TimeBlock::class, Occurrence::class, StatBucket::class, SyncMeta::class],
+    version = 4,
     // 2: 반복 (tasks 에 열 추가, occurrences 테이블)
     // 3: 통계 분류 (stat_buckets 테이블, categories 에 bucketId)
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    // 4: 서버 동기화 (sync_meta 테이블)
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -20,6 +21,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun timeBlockDao(): TimeBlockDao
     abstract fun occurrenceDao(): OccurrenceDao
+    abstract fun syncDao(): SyncDao
 
     companion object {
         @Volatile

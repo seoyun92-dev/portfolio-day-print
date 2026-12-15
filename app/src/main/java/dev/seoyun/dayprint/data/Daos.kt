@@ -34,16 +34,6 @@ interface CategoryDao {
 
     @Upsert
     suspend fun saveBucket(bucket: StatBucket)
-
-    // 가져오기(전부 바꾸기)에서만 실제로 지움
-    @Query("DELETE FROM `groups`")
-    suspend fun clearGroups()
-
-    @Query("DELETE FROM categories")
-    suspend fun clearCategories()
-
-    @Query("DELETE FROM stat_buckets")
-    suspend fun clearBuckets()
 }
 
 @Dao
@@ -59,12 +49,6 @@ interface TaskDao {
 
     @Upsert
     suspend fun saveSubtask(subtask: Subtask)
-
-    @Query("DELETE FROM tasks")
-    suspend fun clearTasks()
-
-    @Query("DELETE FROM subtasks")
-    suspend fun clearSubtasks()
 }
 
 @Dao
@@ -77,9 +61,6 @@ interface OccurrenceDao {
 
     @Upsert
     suspend fun save(occurrence: Occurrence)
-
-    @Query("DELETE FROM occurrences")
-    suspend fun clear()
 }
 
 @Dao
@@ -106,7 +87,4 @@ interface TimeBlockDao {
 
     @Upsert
     suspend fun save(block: TimeBlock)
-
-    @Query("DELETE FROM time_blocks")
-    suspend fun clear()
 }

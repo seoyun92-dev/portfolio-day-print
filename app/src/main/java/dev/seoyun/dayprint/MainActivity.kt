@@ -14,6 +14,7 @@ import dev.seoyun.dayprint.ui.today.addDayText
 import dev.seoyun.dayprint.ui.common.LocalHeaderActions
 import dev.seoyun.dayprint.ui.common.HeaderActions
 import androidx.compose.runtime.key
+import dev.seoyun.dayprint.data.SyncManager
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -56,7 +57,6 @@ import dev.seoyun.dayprint.ui.drawer.GroupViewModel
 import dev.seoyun.dayprint.ui.edit.EditSheet
 import dev.seoyun.dayprint.ui.edit.EditViewModel
 import dev.seoyun.dayprint.ui.someday.SomedayScreen
-import dev.seoyun.dayprint.ui.stats.ImportViewModel
 import dev.seoyun.dayprint.ui.theme.DayprintTheme
 import dev.seoyun.dayprint.ui.today.TodayScreen
 import dev.seoyun.dayprint.ui.today.TodayViewModel
@@ -73,10 +73,16 @@ class MainActivity : ComponentActivity() {
     private val dayViewModel: DayViewModel by viewModels()
     private val groupViewModel: GroupViewModel by viewModels()
     private val statViewModel: StatViewModel by viewModels()
-    private val importViewModel: ImportViewModel by viewModels()
+
+    override fun onStart() {
+        super.onStart()
+        // 앱을 열 때마다 서버와 맞춤 (설정 전이면 아무 일도 안 함)
+        SyncManager.get(this).syncSoon()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SyncManager.get(this).start()
         // 밝은 배경이라 상태바 아이콘은 항상 어둡게
         val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
@@ -205,11 +211,6 @@ class MainActivity : ComponentActivity() {
                                 BackHandler { tab = MainTab.TODAY }
                                 SettingsScreen(
                                     onStats = { bucketsOpen = true },
-                                    importer = importViewModel,
-                                    onImported = {
-                                        todayViewModel.selectTab(null)
-                                        dayViewModel.reset()
-                                    },
                                     bottomBar = bottomBar,
                                 )
                             }
