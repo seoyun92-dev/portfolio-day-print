@@ -10,6 +10,22 @@
 - `GET /api/sync/pull?since=<seq>&limit=<n>` — 서버 번호(`seq`)가 `since` 보다 큰 행을 순서대로. → `{ rows, nextSince, hasMore }`. `hasMore` 가 true 면 `nextSince` 로 바로 한 번 더
 - `GET /api/health`
 
+## PC 웹앱
+
+`https://<터널 호스트>/` 를 브라우저로 열면 폰 오늘 화면과 같은 한 열이 나온다. 처음에 폰 설정의 토큰을 한 번 입력하면 이 브라우저에 90일 동안 기억된다 (`httpOnly` 쿠키, `SameSite=Strict`).
+
+- 할 수 있는 것: 오늘(또는 이번 주 다른 날) 보기, 체크·세부할일 체크, 할일 추가(제목 + Enter, 상세는 Shift+Enter), 수정·삭제, 카테고리·날짜·시간·D-DAY·메모·세부할일 고치기
+- 폰에서만 하는 것: 반복 규칙, 알림, 일·월·년 보기, 통계. 반복 할일은 제목·카테고리·메모·세부할일만 웹에서 고친다
+- 웹의 수정도 폰과 같은 `sync_rows` 에 쓰고, 폰은 다음 동기화 때 받아간다. 웹은 30초마다 다시 읽는다
+- 계산 규칙(반복·따라오는 할일·세부할일 체크)은 폰 `TodayViewModel`·`EditViewModel`·`Repeat.kt` 를 옮긴 것이라, 폰 쪽 규칙을 바꾸면 `src/lib/today.ts`·`mutate.ts`·`repeat.ts` 도 같이 바꾼다
+
+웹 전용 API (쿠키 또는 `Authorization` 헤더)
+
+- `POST /api/web/login` `{ token }` → 쿠키 설정. 같은 주소에서 1분에 10번까지
+- `POST /api/web/logout`
+- `GET /api/web/today?date=YYYY-MM-DD&real=YYYY-MM-DD&tz=540` → 그날의 카드 목록·탭·이번 주·D-DAY
+- `POST /api/web/act` `{ action: toggle | subtask | save | skip | delete, today }`
+
 ## 홈서버에 올리기 (Docker)
 
 ```
