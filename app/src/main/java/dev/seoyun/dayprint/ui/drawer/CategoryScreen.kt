@@ -45,6 +45,7 @@ import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
+import dev.seoyun.dayprint.ui.common.LocalOpenMenu
 import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.day.duration
 import dev.seoyun.dayprint.ui.day.repeatBlockId
@@ -70,7 +71,6 @@ fun CategoryScreen(
     data: CalendarData,
     rows: List<TimeBlock>,
     todayState: TodayState, // 진짜 오늘
-    onBack: () -> Unit,
     onToggle: (TaskItem) -> Unit,
     onToggleSubtask: (TaskItem, dev.seoyun.dayprint.data.Subtask) -> Unit,
     onEdit: (TaskItem) -> Unit,
@@ -195,7 +195,8 @@ fun CategoryScreen(
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconAction(IconPath.LEFT, Ink, "뒤로", size = 20.dp, touch = 40.dp, onClick = onBack)
+            // 뒤로가기 대신 서랍 버튼. 바로 다른 항목을 고를 수 있게 (시스템 뒤로가기는 MainActivity 에서 처리)
+            IconAction(IconPath.MENU, Ink, "서랍", size = 22.dp, touch = 40.dp, onClick = LocalOpenMenu.current)
             val bold = SpanStyle(color = Ink, fontWeight = FontWeight.Bold)
             Text(
                 buildAnnotatedString {

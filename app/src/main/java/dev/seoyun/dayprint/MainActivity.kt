@@ -218,7 +218,6 @@ class MainActivity : ComponentActivity() {
                             val rows by dayViewModel.rows.collectAsState()
                             CategoryScreen(
                                 opened, openedGroup.takeIf { opened == null }, data, rows, today,
-                                onBack = { categoryId = null },
                                 onToggle = { todayViewModel.toggleTask(it) },
                                 onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
                                 onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
