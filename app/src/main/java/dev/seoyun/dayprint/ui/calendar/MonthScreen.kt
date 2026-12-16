@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -74,8 +75,9 @@ import kotlinx.coroutines.launch
 
 private const val PAGES = 2400
 private const val START_PAGE = PAGES / 2 // 이번 달
-private const val MAX_LANES = 4
-private val WeekHeight = 96.dp
+private val WeekHeight = 96.dp // 한 주의 최소 높이. 막대가 더 많이 쌓이는 주는 그만큼 늘어남
+private val LaneTop = 22.dp // 날짜 숫자 아래부터 막대가 시작
+private val LaneHeight = 15.dp
 private val SundayFirst = listOf("일", "월", "화", "수", "목", "금", "토")
 
 @Composable
@@ -202,28 +204,24 @@ private fun Week(
     onOpen: (CalendarEvent) -> Unit,
 ) {
     val end = start.plusDays(6)
-    BoxWithConstraints(Modifier.fillMaxWidth().height(WeekHeight).then(if (isLast) Modifier else Modifier.line())) {
+    // 그날 할일을 다 보이게: 막대가 가장 많이 쌓인 줄에 맞춰 주의 높이가 늘어남
+    val lanes = (placed.maxOfOrNull { it.second } ?: -1) + 1
+    val weekHeight = maxOf(WeekHeight, LaneTop + LaneHeight * lanes + 6.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(weekHeight).then(if (isLast) Modifier else Modifier.line())) {
         val cell = maxWidth / 7
 
         Row(Modifier.fillMaxSize()) {
             (0L..6L).forEach { offset ->
                 val day = start.plusDays(offset)
                 val inMonth = YearMonth.from(day) == month
-                val overflow = placed.count { (event, lane) -> lane >= MAX_LANES && day >= event.start && day <= event.end }
                 // 날짜 칸을 누르면 그날 일 보기 (막대를 누르면 수정)
-                Box(Modifier.weight(1f).height(WeekHeight).clickable { onDay(day) }) {
+                Box(Modifier.weight(1f).fillMaxHeight().clickable { onDay(day) }) {
                     DayNumber(day, today, inMonth && day == selected, inMonth, if (inMonth && day < today) data.doneColors(day, hidden) else emptyList())
-                    if (overflow > 0) {
-                        Text(
-                            "+$overflow", Modifier.align(Alignment.BottomCenter),
-                            color = if (inMonth) Muted else Muted.copy(alpha = 0.5f), fontSize = 9.sp, lineHeight = 11.sp, fontFamily = FontFamily.Monospace,
-                        )
-                    }
                 }
             }
         }
 
-        placed.filter { it.second < MAX_LANES }.forEach { (event, lane) ->
+        placed.forEach { (event, lane) ->
             val from = maxOf(event.start, start)
             val to = minOf(event.end, end)
             val column = ChronoUnit.DAYS.between(start, from).toInt()
@@ -237,7 +235,7 @@ private fun Week(
                 // 하루 할일은 시간을 안 정했으면 하루종일
                 filled = event.isPeriod() || (event.task.dateType == DateType.DAY && !data.isTimed(event)),
                 timed = data.isTimed(event),
-                modifier = Modifier.offset(x = cell * column + 2.dp, y = 22.dp + 15.dp * lane),
+                modifier = Modifier.offset(x = cell * column + 2.dp, y = LaneTop + LaneHeight * lane),
             ) { onOpen(event) }
         }
     }
