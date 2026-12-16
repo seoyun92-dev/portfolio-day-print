@@ -7,7 +7,7 @@ import {
   type Occurrence, type Subtask, type Task, type TimeBlock,
 } from "./model";
 import { repeats } from "./repeat";
-import { checkedIds, newOccurrence, occurrenceId } from "./today";
+import { checkedIds, newOccurrence, occurrenceId, repeatBlockId } from "./today";
 
 // PC 웹에서 하는 일: 체크, 세부할일 체크, 할일 저장(추가·수정), 삭제.
 // 폰 TodayViewModel / EditViewModel 과 같은 규칙으로 행을 만들어 sync_rows 에 쓴다.
@@ -80,6 +80,12 @@ export class Writer {
   async plans(taskId: string): Promise<TimeBlock[]> {
     const s = await this.load(`tbl = 'time_blocks' AND data->>'taskId' = $2 AND data->>'kind' = 'PLAN' AND NOT deleted`, [taskId]);
     return s.blocks;
+  }
+
+  // 삭제한 것까지 (반복 할일 회차에서 시간을 '지운' 표식을 보려고)
+  async block(rowId: string): Promise<TimeBlock | null> {
+    const s = await this.load(`tbl = 'time_blocks' AND id = $2`, [rowId]);
+    return s.blocks[0] ?? null;
   }
 
   // updatedAt 은 항상 지금 시각, 단 서버에 있던 값보다는 반드시 크게 (폰의 시계가 앞서 있어도 웹의 수정이 이김)
@@ -163,6 +169,9 @@ async function skip(w: Writer, taskId: string, occDate: string) {
   await mustTask(w, taskId);
   const occ = await withOcc(w, taskId, occDate);
   await w.put("occurrences", occ.id, occurrenceData({ ...occ, skipped: true }));
+  // 지운 회차에 칠한 계획 블록이 남지 않게
+  const on = occ.movedTo ?? occ.date;
+  for (const b of (await w.plans(taskId)).filter((x) => x.date === on)) await w.put("time_blocks", b.id, blockData(b), true);
 }
 
 // 실제로 지우지 않고 삭제 표시. 세부할일과 계획 시간도 함께
@@ -195,6 +204,21 @@ async function save(w: Writer, d: Draft, today: string) {
   const done = kept.length > 0 ? kept.every((s) => s.done) : wasDone;
   const doneAt = done ? ((occ ? occ.doneAt : base.doneAt) ?? w.now) : null;
 
+  // 계획 시간: 하루 할일은 그날, 기간·따라오는 할일은 오늘 것. 반복 할일은 그 회차 날. 칠하다 쪼개진 계획(블록 여러 개)도 있음
+  const plans = d.id ? await w.plans(base.id) : [];
+  const oldAnchor = base.dateType === "DAY" ? (base.startDate ?? today) : today;
+  const planDate = isRepeating ? (occ ? (occ.movedTo ?? occ.date) : null) : oldAnchor;
+  const dayPlans = planDate ? plans.filter((b) => b.date === planDate).sort((a, b) => a.startMin - b.startMin) : [];
+  const block = dayPlans[0];
+  // 반복 할일: 그 회차에 칠한 블록이 있으면 그것, 지웠으면 시간 없음, 아니면 반복 규칙의 시간 (폰·카드와 같은 우선순위)
+  const erased = isRepeating && planDate != null && !block && (await w.block(repeatBlockId(base.id, planDate)))?.deleted === true;
+  const shownStart = block ? block.startMin : isRepeating && !erased ? base.repeatStartMin : null;
+  const shownEnd = block ? block.endMin : isRepeating && !erased ? base.repeatEndMin : null;
+  // 시간(시작·끝·하루종일)을 직접 바꿨을 때만 allDay 와 계획 블록을 건드림 (폰 EditViewModel.save 와 같음)
+  // 웹 화면은 시간이 없으면 allDay 를 켠 채로 보내므로 '시간이 없는 상태'끼리 비교
+  const timeTouched = !d.id || d.startMin !== (shownStart ?? null) || d.endMin !== (shownEnd ?? null) ||
+    (d.allDay || d.startMin == null) !== (base.allDay || shownStart == null);
+
   const task: Task = isRepeating
     ? { ...base, title: d.title.trim(), categoryId: d.categoryId, groupId: d.categoryId ? null : (d.groupId ?? null), memo: d.memo.trim(), isDday: d.isDday, isPinned: d.isDday && base.isPinned }
     : {
@@ -207,7 +231,7 @@ async function save(w: Writer, d: Draft, today: string) {
         startDate: someday ? null : d.date,
         endDate: d.dateType === "RANGE" ? d.endDate : null,
         followSince: d.dateType === "FOLLOW" ? (base.followSince ?? today) : null,
-        allDay: !someday && (d.allDay || d.startMin == null),
+        allDay: someday ? false : timeTouched ? d.allDay || d.startMin == null : base.allDay,
         isDday: !someday && d.isDday,
         isPinned: !someday && d.isDday && base.isPinned,
         doneAt,
@@ -234,17 +258,37 @@ async function save(w: Writer, d: Draft, today: string) {
     await w.put("occurrences", occ.id, occurrenceData({ ...occ, doneAt, doneSubtasks: ids.join(",") }));
   }
 
-  if (!isRepeating) {
-    // 계획 시간: 하루 할일은 그날, 기간·따라오는 할일은 오늘 것
-    const plans = d.id ? await w.plans(base.id) : [];
-    const oldAnchor = base.dateType === "DAY" ? (base.startDate ?? today) : today;
-    const block = plans.filter((b) => b.date === oldAnchor).sort((a, b) => a.startMin - b.startMin)[0];
-    if (d.startMin != null && !someday && !d.allDay) {
-      const anchor = d.dateType === "DAY" || !d.id ? d.date : today;
+  if (isRepeating) {
+    // 반복 규칙의 시간은 반복 설정을 만들거나 고칠 때(폰)만 바뀜. 웹에서 바꾼 시간은 그 회차의 계획 블록에 저장
+    if (planDate && timeTouched) {
+      if (d.startMin != null && !d.allDay) {
+        const next: TimeBlock = block ?? { id: repeatBlockId(base.id, planDate), updatedAt: 0, deleted: false, kind: "PLAN", date: planDate, startMin: d.startMin, endMin: null, taskId: task.id, categoryId: null };
+        await w.put("time_blocks", next.id, blockData({ ...next, date: planDate, startMin: d.startMin, endMin: d.endMin }));
+      } else {
+        // 그 회차만 시간 없음. 규칙에 시간이 있으면 '지움' 표식을 남겨야 규칙 시간이 다시 안 나옴
+        for (const b of dayPlans) await w.put("time_blocks", b.id, blockData(b), true);
+        if (base.repeatStartMin != null) {
+          const markerId = repeatBlockId(base.id, planDate);
+          await w.put("time_blocks", markerId, blockData({
+            id: markerId, updatedAt: 0, deleted: true, kind: "PLAN", date: planDate,
+            startMin: base.repeatStartMin, endMin: base.repeatEndMin, taskId: base.id, categoryId: null,
+          }), true);
+        }
+      }
+    }
+  } else {
+    const anchor = d.dateType === "DAY" || !d.id ? d.date : today;
+    if (!timeTouched) {
+      // 시간은 그대로. 하루 할일의 날짜를 옮겼으면 계획 블록도 같이 옮김
+      if (d.dateType === "DAY" && !someday) {
+        for (const b of dayPlans.filter((x) => x.date !== anchor)) await w.put("time_blocks", b.id, blockData({ ...b, date: anchor }));
+      }
+    } else if (d.startMin != null && !someday && !d.allDay) {
       const next: TimeBlock = block ?? { id: randomUUID(), updatedAt: 0, deleted: false, kind: "PLAN", date: anchor, startMin: d.startMin, endMin: null, taskId: task.id, categoryId: null };
       await w.put("time_blocks", next.id, blockData({ ...next, date: anchor, startMin: d.startMin, endMin: d.endMin }));
-    } else if (block) {
-      await w.put("time_blocks", block.id, blockData(block), true);
+    } else {
+      // 시간을 비우거나 하루종일로 바꾸면 그날 계획 블록 전체를 정리
+      for (const b of dayPlans) await w.put("time_blocks", b.id, blockData(b), true);
     }
   }
 }

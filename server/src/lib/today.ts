@@ -146,14 +146,18 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
     return all.filter((o) => !seen.has(o.id) && seen.add(o.id) && !o.skipped && (o.movedTo ?? o.date) === date);
   };
 
-  interface Raw { task: Task; category: Category | undefined; group: Group | undefined; top: Group | undefined; subs: Subtask[]; plan: TimeBlock | undefined; occ: Occurrence | null }
+  interface Raw { task: Task; category: Category | undefined; group: Group | undefined; top: Group | undefined; subs: Subtask[]; plan: TimeBlock | undefined; planCount: number; planEnd: number | null; occ: Occurrence | null }
 
   const raw = (task: Task, occ: Occurrence | null): Raw => {
     const category = catById.get(task.categoryId ?? "");
     let subs = subtasks.filter((s) => s.taskId === task.id);
-    let plan = live
+    const plans = live
       .filter((b) => b.kind === "PLAN" && b.date === date && b.taskId === task.id)
-      .sort((a, b) => a.startMin - b.startMin)[0];
+      .sort((a, b) => a.startMin - b.startMin);
+    let plan = plans[0];
+    // 색칠하다 쪼개진 계획: 구간 수와 마지막 끝 (하나라도 끝이 없으면 null)
+    const planCount = Math.max(plans.length, 1);
+    const planEnd = plans.length > 1 && plans.every((b) => b.endMin != null) ? Math.max(...plans.map((b) => b.endMin ?? 0)) : null;
     if (occ) {
       // 세부할일 체크는 회차마다 따로
       const checked = checkedIds(occ);
@@ -165,13 +169,18 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
     }
     // 카테고리가 있으면 그 그룹, 없으면 할일에 직접 담은 그룹
     const group = groupById.get(category?.groupId ?? task.groupId ?? "");
-    return { task, category, group, top: groupById.get(group?.parentId ?? ""), subs, plan, occ };
+    return { task, category, group, top: groupById.get(group?.parentId ?? ""), subs, plan, planCount, planEnd, occ };
   };
 
   const done = (r: Raw) => (r.occ ? r.occ.doneAt != null : r.task.doneAt != null);
 
   const toView = (r: Raw): ViewItem => {
     const { task, plan, occ } = r;
+    // 시작 뒤에 붙는 "– 끝" + (구간이 여럿이면) " · N구간". 여러 구간이면 끝은 마지막 구간의 끝
+    const planTail = (p: TimeBlock) => {
+      const end = r.planCount > 1 ? r.planEnd : p.endMin;
+      return `${end != null ? `– ${clock(end)}` : ""}${r.planCount > 1 ? ` · ${r.planCount}구간` : ""}`.trim();
+    };
     const isDone = done(r);
     const due = occ ? (occ.movedTo ?? occ.date) : null;
     const allDay = task.allDay || (!plan && (task.dateType === "DAY" || task.dateType === "RANGE"));
@@ -182,7 +191,7 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
       light = `${diffDays(due, date)}일 밀림`;
     } else if (plan) {
       strong = clock(plan.startMin);
-      light = plan.endMin != null ? `– ${clock(plan.endMin)}` : "";
+      light = planTail(plan);
     } else if (task.dateType === "FOLLOW") {
       strong = `${task.followSince ? diffDays(task.followSince, date) + 1 : 1}일째`;
       light = "따라오는 중";
@@ -218,8 +227,9 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
         startDate: task.startDate,
         endDate: task.endDate,
         allDay: task.allDay,
-        startMin: repeats(task) ? null : (plan?.startMin ?? null),
-        endMin: repeats(task) ? null : (plan?.endMin ?? null),
+        // 반복 할일도 그 회차에 보이는 시간(칠한 블록 > 규칙 시간). 웹에서 바꾸면 그 회차의 블록에 저장됨
+        startMin: plan?.startMin ?? null,
+        endMin: plan?.endMin ?? null,
         isDday: task.isDday,
       },
     };
