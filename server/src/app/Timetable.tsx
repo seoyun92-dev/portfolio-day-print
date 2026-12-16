@@ -65,7 +65,7 @@ const applyChanges = (panel: Panel, changes: Change[]): Panel => {
 
 // ---- 칠하기 상태 (카드의 칠하기 아이콘도 이걸 씀)
 export function usePaint(view: TodayView, act: (a: Action, o?: (v: TodayView) => TodayView) => Promise<void>) {
-  const [side, setSide] = useState<Kind>("DONE");
+  const [side, setSide] = useState<Kind>("PLAN");
   const [target, setTarget] = useState<Target | null>(null);
   const [erasing, setErasing] = useState(false);
   const [anchor, setAnchor] = useState<number | null>(null);

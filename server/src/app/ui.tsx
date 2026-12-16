@@ -30,6 +30,7 @@ export const Svg = ({ d, className }: { d: string; className?: string }) => (
 // 시안의 아이콘 (여러 획은 "M"으로 이어 붙임)
 export const I = {
   check: "M5 12.5l4.5 4.5L19 7",
+  trash: "M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M10 11v6 M14 11v6",
   pencil: "M21.17 6.81a2.83 2.83 0 0 0-4-4L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z M15 5l4 4",
   right: "M9 6l6 6-6 6",
   left: "M15 6l-6 6 6 6",

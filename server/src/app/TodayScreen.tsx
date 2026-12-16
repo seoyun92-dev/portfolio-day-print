@@ -176,7 +176,7 @@ export default function TodayScreen() {
                       onToggle={() => toggle(item)}
                       onSub={(sid) => toggleSub(item, sid)}
                       onEdit={() => edit(draftOf(item, view.date))}
-                      onPaint={() => paint.from(view.date > realToday ? "PLAN" : "DONE", item.taskId)}
+                      onPaint={() => paint.from(view.date < realToday ? "DONE" : "PLAN", item.taskId)}
                     />
                   </div>
                 </div>

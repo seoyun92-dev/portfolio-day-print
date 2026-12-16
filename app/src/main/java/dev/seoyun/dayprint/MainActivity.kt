@@ -184,6 +184,8 @@ class MainActivity : ComponentActivity() {
                             now > (item.task.endDate ?: start) -> item.task.endDate ?: start
                             else -> now
                         }
+                        // 오늘 탭 타임라인 보기에서 칠하면 날짜와 관계없이 계획, 일반 보기는 오늘 이후만 계획
+                        val fromTimeline = categoryId == null && tab == MainTab.TODAY && todayViewModel.timeline
                         categoryId = null
                         calendarViewModel.day = date
                         calendarViewModel.view = CalendarView.DAY
@@ -191,7 +193,7 @@ class MainActivity : ComponentActivity() {
                         fromMonth = false
                         dayViewModel.paintFrom(
                             date,
-                            if (date > now) BlockKind.PLAN else BlockKind.DONE,
+                            if (fromTimeline || date > now) BlockKind.PLAN else BlockKind.DONE,
                             PaintTarget(item.task.id, null),
                         )
                         jump++

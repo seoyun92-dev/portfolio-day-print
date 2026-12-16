@@ -64,6 +64,7 @@ export function Dialog({ initial, categories, groups, onClose, onSave, onDelete,
   const [d, setD] = useState(initial);
   const [pickCat, setPickCat] = useState(false);
   const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [delAsk, setDelAsk] = useState(false);
   const set = (patch: Partial<Draft>) => setD((old) => ({ ...old, ...patch }));
   const isNew = !initial.id;
   const someday = d.dateType === "FOLLOW" || d.dateType === "KEEP";
@@ -244,9 +245,18 @@ export function Dialog({ initial, categories, groups, onClose, onSave, onDelete,
         </button>
 
         {!isNew && (
-          <div style={{ marginTop: 8, borderTop: "1px solid var(--line)" }}>
-            {d.repeat && d.occDate && <button type="button" className="del alt" style={{ marginTop: 4 }} onClick={onSkip}>이번 회차만 삭제</button>}
-            <button type="button" className="del" style={{ marginTop: 0, borderTop: 0 }} onClick={onDelete}>할일 삭제</button>
+          <div className="delbar">
+            {d.repeat && d.occDate && delAsk ? (
+              // 폰과 같게: 반복 할일은 이번만/전체를 고름
+              <div className="delask">
+                <button type="button" onClick={onSkip}><Svg d={I.trash} />이번만</button>
+                <button type="button" onClick={onDelete}><Svg d={I.trash} />전체</button>
+              </div>
+            ) : (
+              <button type="button" className="delb" title="할일 삭제" aria-label="할일 삭제" onClick={() => (d.repeat && d.occDate ? setDelAsk(true) : onDelete())}>
+                <Svg d={I.trash} />
+              </button>
+            )}
           </div>
         )}
       </div>

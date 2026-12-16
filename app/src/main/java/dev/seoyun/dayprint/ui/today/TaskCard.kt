@@ -129,7 +129,7 @@ fun TaskCard(
     showWhen: Boolean = true, // 언젠가 화면은 묶음 제목이 대신함
     dateLabel: String? = null, // 오늘이 아닌 날의 카드 (카테고리 모아보기)
     highlight: List<String> = emptyList(), // 검색어(소문자). 있으면 제목·메모·세부할일에서 일치하는 글자를 강조하고, 세부할일에 있으면 펼쳐 둠
-    timeline: Boolean = false, // 타임라인 보기: 메모·복사·칠하기는 빼고 진행 바와 세부할일만 (세부할일은 접어 두고 화살표로 폄)
+    timeline: Boolean = false, // 타임라인 보기: 메모·복사는 빼고 진행 바와 세부할일만 (세부할일은 접어 두고 화살표로 폄)
     segment: Pair<Int, Int>? = null, // 여러 구간인 할일의 n번째 구간 (n, 전체)
     glow: Boolean = false, // 지금 시간에 해당하는 카드
 ) {
@@ -236,10 +236,11 @@ fun TaskCard(
                             LineIcon(if (expanded) IconPath.DOWN else IconPath.RIGHT, Muted, size = 14.dp)
                         }
                     }
+                    // 칠하기는 타임라인 보기에도 있음 (거기서는 계획으로 열림)
+                    Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { paintTask(item) }, contentAlignment = Alignment.Center) {
+                        LineIcon(IconPath.BRUSH, Muted, size = 15.dp)
+                    }
                     if (!timeline) {
-                        Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { paintTask(item) }, contentAlignment = Alignment.Center) {
-                            LineIcon(IconPath.BRUSH, Muted, size = 15.dp)
-                        }
                         Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { copying = true }, contentAlignment = Alignment.Center) {
                             LineIcon(IconPath.COPY, Muted, size = 15.dp)
                         }
