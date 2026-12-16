@@ -246,8 +246,12 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
       return shown.map((o) => raw(t, o));
     }),
   ].sort((a, b) => {
-    // 하루종일(시간 없음) → 시간순 → 따라오는 할일
-    const rank = (r: Raw) => (r.task.dateType === "FOLLOW" ? 2 : r.task.allDay || !r.plan ? 0 : 1);
+    // 기간(시간 없음) → 하루종일(시간 없음) → 시간순 → 따라오는 할일
+    const rank = (r: Raw) => {
+      if (r.task.dateType === "FOLLOW") return 3;
+      const untimed = r.task.allDay || !r.plan;
+      return untimed ? (r.task.dateType === "RANGE" ? 0 : 1) : 2;
+    };
     return rank(a) - rank(b) || (a.plan?.startMin ?? 0) - (b.plan?.startMin ?? 0);
   });
   const items = raws.map((r) => ({ r, v: toView(r) }));

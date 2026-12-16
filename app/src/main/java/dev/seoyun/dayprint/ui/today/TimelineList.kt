@@ -75,7 +75,8 @@ fun TimelineList(
             .flatMap { item -> item.segments.mapIndexed { i, block -> Slot(item, block, i + 1, item.segments.size) } }
             .sortedWith(compareBy({ it.block.startMin }, { it.block.endMin ?: Int.MAX_VALUE }))
     }
-    val top = remember(all) { all.filter { !it.timed && it.task.dateType != DateType.FOLLOW } }
+    // 기간 일정이 하루종일보다 위 (일반 목록과 같은 순서)
+    val top = remember(all) { all.filter { !it.timed && it.task.dateType != DateType.FOLLOW }.sortedBy { if (it.task.dateType == DateType.RANGE) 0 else 1 } }
     val bottom = remember(state.someday, state.selectedTab, all) {
         val shown = all.filter { it.timed || it in top }.map { it.key }.toSet()
         state.someday.filter { it.key !in shown && (state.selectedTab == null || it.group.within(state.selectedTab)) }
