@@ -31,6 +31,8 @@ object IconPath {
     const val RIGHT = "M9 6l6 6-6 6"
     const val CLOSE = "M6 6l12 12 M18 6L6 18"
     const val FILTER = "M22 3H2l8 9.46V19l4 2v-8.54z"
+    // 타임라인: 왼쪽 세로선 위의 점 셋과 오른쪽 줄 셋
+    const val TIMELINE = "M5 4v16 M5 7h.01 M5 12h.01 M5 17h.01 M10 7h10 M10 12h10 M10 17h7"
     const val MINUS = "M6 12h12"
     const val TRASH = "M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M10 11v6 M14 11v6"
     const val UNDO = "M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11"

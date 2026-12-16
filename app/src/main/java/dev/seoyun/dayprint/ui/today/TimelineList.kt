@@ -1,0 +1,224 @@
+package dev.seoyun.dayprint.ui.today
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.data.DateType
+import dev.seoyun.dayprint.data.TimeBlock
+import dev.seoyun.dayprint.ui.theme.Accent
+import dev.seoyun.dayprint.ui.theme.Ink
+import dev.seoyun.dayprint.ui.theme.Muted
+import dev.seoyun.dayprint.ui.theme.Surface
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.LocalTime
+
+private val TimeCol = 46.dp // 시간 열 너비. "하루종일"이 들어가는 만큼. 점과 선은 이 열의 가로 한가운데를 지남
+private val CardGap = 6.dp // 시간 열과 카드 사이
+private val DotRadius = 4.dp
+private val RowGap = 18.dp // 카드 사이 간격. 점선이 보이도록 넉넉히
+private val LabelTop = 8.dp // 시작 시간 글자의 위쪽 (카드 맨 위에서)
+private val DotY = 28.dp // 시작 점의 가운데 높이. 글자 바로 아래. 끝 점은 카드 맨 아래에서 같은 만큼 위
+private val LabelH = 14.dp // 시간 글자 한 줄 높이
+
+private class Slot(val item: TaskItem, val block: TimeBlock, val index: Int, val total: Int)
+
+// 시간이 있는 할일 (하루종일이거나 시간이 없으면 타임라인 줄에 못 올림)
+private val TaskItem.timed: Boolean get() = !task.allDay && plan != null
+
+// 타임라인 색: 카테고리 색, 없으면 앱 색
+private fun TaskItem.tone(): Color = if (category != null) colorOf(category.color) else Accent
+
+private fun clockText(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)
+
+// 오늘 탭의 타임라인 보기. 시간 없는 하루종일·기간 일정은 맨 위, 시간이 있는 구간은 시간순으로 점·선으로 이어 가운데,
+// 언젠가(따라오는 중 포함)는 맨 밑. 여러 구간인 할일은 구간마다 카드를 보여 주고 "1/2구간" 표시를 붙임.
+// 지금 시간에 걸친 구간은 시간 글자·점·카드에 글로우. 카드 모양은 TaskCard(timeline = true)
+@Composable
+fun TimelineList(
+    state: TodayState,
+    today: LocalDate,
+    viewModel: TodayViewModel,
+    onEdit: (TaskItem) -> Unit,
+    list: LazyListState,
+) {
+    val all = remember(state.open, state.finished) { state.open + state.finished }
+    val slots = remember(all) {
+        all.filter { it.timed }
+            .flatMap { item -> item.segments.mapIndexed { i, block -> Slot(item, block, i + 1, item.segments.size) } }
+            .sortedWith(compareBy({ it.block.startMin }, { it.block.endMin ?: Int.MAX_VALUE }))
+    }
+    val top = remember(all) { all.filter { !it.timed && it.task.dateType != DateType.FOLLOW } }
+    val bottom = remember(state.someday, state.selectedTab, all) {
+        val shown = all.filter { it.timed || it in top }.map { it.key }.toSet()
+        state.someday.filter { it.key !in shown && (state.selectedTab == null || it.group.within(state.selectedTab)) }
+    }
+
+    // 지금 시간 (보고 있는 날이 오늘일 때만)
+    val now by produceState(LocalTime.now()) {
+        while (true) {
+            delay(30_000)
+            value = LocalTime.now()
+        }
+    }
+    val nowMin = if (state.today == today) now.hour * 60 + now.minute else null
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state = list,
+        contentPadding = PaddingValues(start = ListStart, end = Pad, top = 12.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(RowGap),
+    ) {
+        if (top.isNotEmpty()) {
+            item { SectionTitle("하루종일·기간", top.size) }
+            items(top, key = { "top:${it.key}" }) { item ->
+                // 기간 일정은 날짜가 카드에 보이게, 하루종일은 시간 열의 글자로 충분
+                LabelRow("하루종일", item, today, viewModel, onEdit, showWhen = item.task.dateType == DateType.RANGE)
+            }
+        }
+        itemsIndexed(slots, key = { _, slot -> "slot:${slot.item.key}:${slot.block.id}" }) { index, slot ->
+            val next = slots.getOrNull(index + 1)
+            val live = nowMin != null && slot.block.startMin <= nowMin && (slot.block.endMin?.let { nowMin < it } ?: true)
+            TimelineRow(slot, next, live, today, viewModel, onEdit)
+        }
+        if (bottom.isNotEmpty()) {
+            item { SectionTitle("언젠가", bottom.size) }
+            items(bottom, key = { "later:${it.key}" }) { item ->
+                LabelRow("언젠가", item, today, viewModel, onEdit, showWhen = item.task.dateType == DateType.FOLLOW)
+            }
+        }
+    }
+}
+
+// 시간 열에 글자만 있는 카드 (하루종일·기간·언젠가). 점과 선은 없음
+@Composable
+private fun LabelRow(
+    label: String,
+    item: TaskItem,
+    today: LocalDate,
+    viewModel: TodayViewModel,
+    onEdit: (TaskItem) -> Unit,
+    showWhen: Boolean,
+) {
+    Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.padding(start = TimeCol + CardGap)) {
+            TaskCard(item, today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) }, showWhen = showWhen, timeline = true)
+        }
+        Text(
+            label,
+            Modifier.align(Alignment.CenterStart).width(TimeCol), // 카드 높이의 세로 가운데
+            color = lerp(Muted, item.tone(), 0.6f), fontSize = 11.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1,
+        )
+    }
+}
+
+// 카드 하나 + 왼쪽 시간 열. 시간 열의 한가운데 축에 위에서 아래로: 시작 시간 글자, 시작 점, (실선), 끝 점, 끝 시간 글자.
+// 끝 글자 아래에서 다음 카드의 시작 글자 위까지는 점선(두 카드 색을 이어 줌). 글자는 선 위에 겹치지 않음
+@Composable
+private fun TimelineRow(
+    slot: Slot,
+    next: Slot?,
+    live: Boolean,
+    today: LocalDate,
+    viewModel: TodayViewModel,
+    onEdit: (TaskItem) -> Unit,
+) {
+    val item = slot.item
+    val color = item.tone()
+    val nextColor = next?.item?.tone() ?: color
+    val start = slot.block.startMin
+    val end = slot.block.endMin
+    val textColor = lerp(Muted, color, 0.6f)
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val x = (TimeCol / 2).toPx()
+                val dot = DotRadius.toPx()
+                val startY = DotY.toPx()
+                val endY = if (end != null) size.height - DotY.toPx() else null
+                // 실선: 같은 시간대 안
+                if (endY != null && endY > startY) {
+                    drawLine(lerp(Surface, color, 0.55f), Offset(x, startY), Offset(x, endY), strokeWidth = 2.dp.toPx())
+                }
+                // 점선: 다음 시간대로. 끝 글자 아래(끝이 없으면 점 아래)부터 다음 카드의 시작 글자 위까지
+                if (next != null) {
+                    val from = if (endY != null) size.height - 6.dp.toPx() else startY + dot + 3.dp.toPx()
+                    val to = size.height + RowGap.toPx() + (LabelTop - 2.dp).toPx()
+                    if (to > from) drawLine(
+                        Brush.verticalGradient(listOf(lerp(Surface, color, 0.45f), lerp(Surface, nextColor, 0.45f)), startY = from, endY = to),
+                        Offset(x, from), Offset(x, to),
+                        strokeWidth = 2.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())),
+                    )
+                }
+                // 점. 지금 시간이면 둘레에 은은한 빛
+                fun dotAt(y: Float) {
+                    if (live) {
+                        // 점 둘레로 번지는 빛: 가운데는 진하고 바깥으로 갈수록 투명
+                        val reach = dot * 4.2f
+                        drawCircle(
+                            Brush.radialGradient(
+                                0f to color.copy(alpha = 0.5f), 0.4f to color.copy(alpha = 0.22f), 1f to Color.Transparent,
+                                center = Offset(x, y), radius = reach,
+                            ),
+                            reach, Offset(x, y),
+                        )
+                    }
+                    drawCircle(color, dot, Offset(x, y))
+                }
+                dotAt(startY)
+                if (endY != null) dotAt(endY)
+            },
+    ) {
+        Box(Modifier.padding(start = TimeCol + CardGap)) {
+            TaskCard(
+                item, today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) },
+                showWhen = false, timeline = true,
+                segment = if (slot.total > 1) slot.index to slot.total else null,
+                glow = live,
+            )
+        }
+        val weight = if (live) FontWeight.Bold else FontWeight.Medium
+        Text(
+            clockText(start),
+            Modifier.align(Alignment.TopStart).width(TimeCol).offset(y = LabelTop),
+            color = textColor, fontSize = 11.sp, fontWeight = weight, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center, maxLines = 1,
+        )
+        if (end != null) {
+            Text(
+                clockText(end),
+                Modifier.align(Alignment.BottomStart).width(TimeCol).offset(y = -LabelTop),
+                color = textColor, fontSize = 11.sp, fontWeight = weight, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center, maxLines = 1,
+            )
+        }
+    }
+}

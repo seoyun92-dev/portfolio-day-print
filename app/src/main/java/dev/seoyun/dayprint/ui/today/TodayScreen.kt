@@ -138,6 +138,8 @@ fun TodayScreen(
     }
 
     var filtering by remember { mutableStateOf(false) }
+    // 타임라인 보기 모드 (회전 등에는 유지, 앱을 다시 열면 일반 목록)
+    var timeline by rememberSaveable { mutableStateOf(false) }
     val periodList = rememberLazyListState()
     var periodJump by remember { mutableStateOf(0) }
     val period = remember(periodRaw) {
@@ -173,7 +175,11 @@ fun TodayScreen(
     ScreenFrame {
         Header(
             header, realToday = today, onDay = go,
-            action = { FilterButton(active = period != null) { filtering = true } },
+            action = {
+                // 기간 필터 중에는 날짜별 타임라인이 의미 없어서 전환 버튼을 숨김
+                if (period == null) TimelineButton(active = timeline) { timeline = !timeline }
+                FilterButton(active = period != null) { filtering = true }
+            },
             tabs = {
                 FilterTabs(header.tabs, header.subTabs, header.selectedTab, viewModel::selectTab) {
                     Text(
@@ -212,7 +218,8 @@ fun TodayScreen(
                     onDispose { lists.remove(day) }
                 }
                 state?.let { loaded ->
-                    DayList(loaded, today, viewModel, onEdit, list, addedId.takeIf { day == date }) { addedId = null }
+                    if (timeline) TimelineList(loaded, today, viewModel, onEdit, list)
+                    else DayList(loaded, today, viewModel, onEdit, list, addedId.takeIf { day == date }) { addedId = null }
                     // 일괄 편집의 '전체 선택'은 지금 보는 날의 카드들
                     if (day == date) BulkVisible(loaded.open + loaded.finished)
                 }
@@ -575,5 +582,13 @@ fun QuickAdd(hint: String, onAdd: (String) -> Unit, onDetail: (String) -> Unit) 
         Box(Modifier.size(36.dp).clickable { submit() }, contentAlignment = Alignment.Center) {
             LineIcon(IconPath.ENTER, Muted, size = 16.dp)
         }
+    }
+}
+
+// 일반 목록 ↔ 타임라인 전환. 타임라인일 때 보라색 (FilterButton 과 같은 크기)
+@Composable
+private fun TimelineButton(active: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(width = 28.dp, height = 22.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        LineIcon(IconPath.TIMELINE, if (active) Accent else Faint, size = 19.dp, strokeWidth = 1.7f)
     }
 }

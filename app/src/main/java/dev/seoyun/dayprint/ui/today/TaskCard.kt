@@ -42,6 +42,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -128,6 +129,9 @@ fun TaskCard(
     showWhen: Boolean = true, // 언젠가 화면은 묶음 제목이 대신함
     dateLabel: String? = null, // 오늘이 아닌 날의 카드 (카테고리 모아보기)
     highlight: List<String> = emptyList(), // 검색어(소문자). 있으면 제목·메모·세부할일에서 일치하는 글자를 강조하고, 세부할일에 있으면 펼쳐 둠
+    timeline: Boolean = false, // 타임라인 보기: 메모·복사·칠하기는 빼고 진행 바와 세부할일만 (세부할일은 접어 두고 화살표로 폄)
+    segment: Pair<Int, Int>? = null, // 여러 구간인 할일의 n번째 구간 (n, 전체)
+    glow: Boolean = false, // 지금 시간에 해당하는 카드
 ) {
     // 사용자가 직접 접고 편 적이 없으면 검색어가 세부할일에 있을 때만 펼쳐 둠. 직접 누른 뒤에는 그 상태를 따름
     var picked by rememberSaveable(item.key) { mutableStateOf<Boolean?>(null) }
@@ -164,6 +168,8 @@ fun TaskCard(
     Box(
         Modifier
             .fillMaxWidth()
+            // clip 을 꺼야 왼쪽으로 걸친 리본이 안 잘림
+            .then(if (glow) Modifier.shadow(10.dp, RoundedCornerShape(12.dp), clip = false, ambientColor = color, spotColor = color) else Modifier)
             .bringIntoViewRequester(requester)
             .then(
                 if (bulk != null) {
@@ -200,6 +206,11 @@ fun TaskCard(
                     Modifier.weight(1f).padding(end = 6.dp),
                     color = Faint, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
+                if (segment != null) Text(
+                    "${segment.first}/${segment.second}구간",
+                    Modifier.background(lerp(Surface, color, 0.14f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+                    color = lerp(Ink, color, 0.55f), fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                )
                 if (showWhen) When(item, today, color, dateLabel, Modifier)
             }
 
@@ -225,22 +236,24 @@ fun TaskCard(
                             LineIcon(if (expanded) IconPath.DOWN else IconPath.RIGHT, Muted, size = 14.dp)
                         }
                     }
-                    Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { paintTask(item) }, contentAlignment = Alignment.Center) {
-                        LineIcon(IconPath.BRUSH, Muted, size = 15.dp)
-                    }
-                    Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { copying = true }, contentAlignment = Alignment.Center) {
-                        LineIcon(IconPath.COPY, Muted, size = 15.dp)
+                    if (!timeline) {
+                        Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { paintTask(item) }, contentAlignment = Alignment.Center) {
+                            LineIcon(IconPath.BRUSH, Muted, size = 15.dp)
+                        }
+                        Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { copying = true }, contentAlignment = Alignment.Center) {
+                            LineIcon(IconPath.COPY, Muted, size = 15.dp)
+                        }
                     }
                     Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable(onClick = onEdit), contentAlignment = Alignment.Center) {
                         LineIcon(IconPath.PENCIL, Muted, size = 15.dp)
                     }
                 }
 
-                if (item.task.memo.isNotEmpty()) {
+                if (item.task.memo.isNotEmpty() && !timeline) {
                     HighlightText(item.task.memo, highlight, Modifier.padding(start = 25.dp), color = Muted, fontSize = 12.sp)
                 }
 
-                if (item.subtasks.isNotEmpty()) {
+                if (item.subtasks.isNotEmpty() || timeline) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f).height(4.dp).background(Surface2, CircleShape)) {
                             Box(Modifier.fillMaxWidth(item.progress).height(4.dp).background(lerp(Surface, color, 0.65f), CircleShape))
