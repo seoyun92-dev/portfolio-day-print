@@ -112,7 +112,6 @@ fun EditSheet(viewModel: EditViewModel) {
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
                 IconAction(IconPath.CHECK, if (draft.title.isBlank()) Faint else Accent, "저장", Modifier.offset(x = 13.dp), size = 24.dp) { viewModel.save() }
-                }
             }
 
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
