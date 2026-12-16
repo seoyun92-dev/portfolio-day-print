@@ -200,7 +200,7 @@ fun TaskCard(
                         fontWeight = FontWeight.SemiBold,
                     )
                     if (item.subtasks.isNotEmpty()) {
-                        Box(Modifier.size(28.dp).clickable {
+                        Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable {
                             val next = !expanded
                             picked = next
                             reveal = next
@@ -208,13 +208,13 @@ fun TaskCard(
                             LineIcon(if (expanded) IconPath.DOWN else IconPath.RIGHT, Muted, size = 14.dp)
                         }
                     }
-                    Box(Modifier.size(28.dp).clickable { paintTask(item) }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { paintTask(item) }, contentAlignment = Alignment.Center) {
                         LineIcon(IconPath.BRUSH, Muted, size = 15.dp)
                     }
-                    Box(Modifier.size(28.dp).clickable { copying = true }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { copying = true }, contentAlignment = Alignment.Center) {
                         LineIcon(IconPath.COPY, Muted, size = 15.dp)
                     }
-                    Box(Modifier.size(28.dp).clickable(onClick = onEdit), contentAlignment = Alignment.CenterEnd) {
+                    Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable(onClick = onEdit), contentAlignment = Alignment.Center) {
                         LineIcon(IconPath.PENCIL, Muted, size = 15.dp)
                     }
                 }
