@@ -33,7 +33,6 @@ import dev.seoyun.dayprint.ui.theme.Faint
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
-import dev.seoyun.dayprint.ui.theme.Surface
 
 // 앱의 작은 창은 모두 아래에서 올라오는 시트: 왼쪽 위 X, 가운데 제목, 필요하면 오른쪽 위 ✓
 @OptIn(ExperimentalMaterial3Api::class)

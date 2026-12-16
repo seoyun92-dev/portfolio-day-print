@@ -3,7 +3,6 @@ package dev.seoyun.dayprint.ui.today
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
@@ -13,25 +12,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.common.BulkVisible
-import dev.seoyun.dayprint.ui.common.CardMaker
 import dev.seoyun.dayprint.ui.common.ListRow
 import dev.seoyun.dayprint.ui.common.PeriodHeader
 import dev.seoyun.dayprint.ui.common.TimelineEntry
 import dev.seoyun.dayprint.ui.common.periodRows
-import dev.seoyun.dayprint.ui.common.timelineEntries
 import dev.seoyun.dayprint.ui.theme.Muted
-import dev.seoyun.dayprint.data.TimeBlock
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 private const val FIRST_CHUNK = 30 // 맨 위에서 이만큼 먼저 보여 줌 ("오늘"로 갈 때는 오늘 항목 뒤로 이만큼 더)

@@ -183,7 +183,8 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
     };
     const isDone = done(r);
     const due = occ ? (occ.movedTo ?? occ.date) : null;
-    const allDay = task.allDay || (!plan && (task.dateType === "DAY" || task.dateType === "RANGE"));
+    // 반복 할일은 규칙의 하루종일보다 그 회차에 실제 있는 시간이 우선
+    const allDay = (task.allDay && !(occ && plan)) || (!plan && (task.dateType === "DAY" || task.dateType === "RANGE"));
     let strong = "오늘";
     let light = allDay ? "하루종일" : "";
     if (due && due < date && !isDone) {
@@ -226,7 +227,8 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
       edit: {
         startDate: task.startDate,
         endDate: task.endDate,
-        allDay: task.allDay,
+        // 반복 회차의 하루종일은 규칙이 아니라 그 회차의 상태 (시간이 있으면 아님)
+        allDay: task.allDay && !(occ && plan),
         // 반복 할일도 그 회차에 보이는 시간(칠한 블록 > 규칙 시간). 웹에서 바꾸면 그 회차의 블록에 저장됨
         startMin: plan?.startMin ?? null,
         endMin: plan?.endMin ?? null,
@@ -249,7 +251,7 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
     // 기간(시간 없음) → 하루종일(시간 없음) → 시간순 → 따라오는 할일
     const rank = (r: Raw) => {
       if (r.task.dateType === "FOLLOW") return 3;
-      const untimed = r.task.allDay || !r.plan;
+      const untimed = !r.plan || (r.task.allDay && !r.occ);
       return untimed ? (r.task.dateType === "RANGE" ? 0 : 1) : 2;
     };
     return rank(a) - rank(b) || (a.plan?.startMin ?? 0) - (b.plan?.startMin ?? 0);

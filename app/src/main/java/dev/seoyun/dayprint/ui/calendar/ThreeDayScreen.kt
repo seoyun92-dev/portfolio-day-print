@@ -6,7 +6,6 @@ import dev.seoyun.dayprint.ui.theme.Bad
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,10 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -31,38 +27,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.seoyun.dayprint.data.BlockKind
-import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.TimeBlock
-import dev.seoyun.dayprint.ui.day.PaintTarget
 import dev.seoyun.dayprint.ui.day.end
-import dev.seoyun.dayprint.ui.day.target
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
 import dev.seoyun.dayprint.ui.theme.Accent
-import dev.seoyun.dayprint.ui.theme.Bg
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.theme.Surface
 import dev.seoyun.dayprint.ui.today.DayNames
-import dev.seoyun.dayprint.ui.today.Header
-import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.TodayState
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -79,17 +62,24 @@ fun ThreeDayScreen(
     onDay: (LocalDate) -> Unit,
     onSelectView: (CalendarView) -> Unit,
     onSummary: (Period) -> Unit,
+    onAddPlan: (LocalDate, Int, Int) -> Unit, // 빈 칸을 길게 눌러 새 할일 (날짜, 시작, 끝)
+    onCopyPlan: (TimeBlock, LocalDate) -> Unit,
+    sheetOpen: Boolean, // 할일 추가·수정 시트가 열려 있는지 (길게 눌러 잡은 칸 표시를 지우려고)
     bottomBar: @Composable () -> Unit,
 ) {
     val data by viewModel.data.collectAsState()
     val today = header.today
+    val editor = rememberPlanEditor(viewModel, data, rows, today, sheetOpen, onAddPlan, onCopyPlan)
     val pager = rememberPagerState(
         initialPage = TODAY_PAGE + ChronoUnit.DAYS.between(today, viewModel.day).toInt(),
     ) { PAGES }
     val scope = rememberCoroutineScope()
     val center = today.plusDays((pager.currentPage - TODAY_PAGE).toLong())
+    editor.firstDay = center.minusDays(1) // 막대를 끌어 놓을 수 있는 날들
+    editor.lastDay = center.plusDays(1)
     var jumping by remember { mutableStateOf(false) }
     LaunchedEffect(pager.currentPage) { viewModel.day = center } // 가운데 날이 고른 날
+    LaunchedEffect(pager.currentPage) { editor.selectedId = null } // 넘기면 고른 블록은 풀림
     val go: (LocalDate) -> Unit = { date ->
         val days = ChronoUnit.DAYS.between(today, date).toInt()
         scope.launch { pager.scrollToPage((TODAY_PAGE + days).coerceIn(0, PAGES - 1)) }
@@ -162,10 +152,10 @@ fun ThreeDayScreen(
                     }
                 }
                 // 상단 막대와 아래 시간표는 주 보기와 같은 부품 (기간 → 하루종일 → 따라오는 할일)
-                Bars(bars, days.first(), today, weights, data, days.size)
+                Bars(bars, days.first(), today, weights, data, days.size, editor)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
 
-                Row(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
+                Row(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { editor.viewport = it.boundsInRoot() }.verticalScroll(scroll)) {
                     Column(Modifier.width(Gutter)) {
                         val current = today in days
                         repeat(24) { hour ->
@@ -184,12 +174,14 @@ fun ThreeDayScreen(
                             painted[i],
                             nowMin = if (day == today) now else null,
                             modifier = Modifier.weight(weights[i]),
+                            edit = editor.editFor(day),
                         )
                     }
                 }
             }
         }
 
+        editor.Tool() // 블록을 고르면 입력줄 자리의 도구 줄
         bottomBar()
     }
 

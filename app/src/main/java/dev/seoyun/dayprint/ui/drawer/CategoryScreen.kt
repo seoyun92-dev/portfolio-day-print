@@ -1,43 +1,26 @@
 package dev.seoyun.dayprint.ui.drawer
 
 import dev.seoyun.dayprint.ui.common.ScreenFrame
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -50,7 +33,6 @@ import dev.seoyun.dayprint.data.Group
 import dev.seoyun.dayprint.data.Occurrence
 import dev.seoyun.dayprint.data.Task
 import dev.seoyun.dayprint.data.TimeBlock
-import dev.seoyun.dayprint.data.matches
 import dev.seoyun.dayprint.data.repeats
 import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.common.BulkVisible
@@ -59,35 +41,26 @@ import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.ListRow
 import dev.seoyun.dayprint.ui.common.PeriodHeader
 import dev.seoyun.dayprint.ui.common.TitleSlot
-import dev.seoyun.dayprint.ui.common.doneDay
 import dev.seoyun.dayprint.ui.common.entryKey
 import dev.seoyun.dayprint.ui.common.entryLabel
 import dev.seoyun.dayprint.ui.common.nextRepeat
 import dev.seoyun.dayprint.ui.common.periodRows
 import dev.seoyun.dayprint.ui.day.duration
-import dev.seoyun.dayprint.ui.day.repeatBlockId
 import dev.seoyun.dayprint.ui.today.QuickAdd
-import dev.seoyun.dayprint.ui.theme.Bg
-import dev.seoyun.dayprint.ui.theme.Faint
-import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.today.SectionTitle
 import dev.seoyun.dayprint.ui.today.ScreenHeader
 import dev.seoyun.dayprint.ui.today.TabArea
 import dev.seoyun.dayprint.ui.today.TabBar
-import dev.seoyun.dayprint.ui.today.HeaderDate
 import dev.seoyun.dayprint.ui.today.ListStart
-import dev.seoyun.dayprint.ui.today.lastEndOf
 import dev.seoyun.dayprint.ui.today.Pad
 import dev.seoyun.dayprint.ui.today.TaskCard
 import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.TodayState
 import dev.seoyun.dayprint.ui.today.colorOf
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneId
 
 // ⑩-3 카테고리 모아보기: 날짜와 상관없이 그 카테고리 할일 전부
 // pickedGroup 이 있으면 그룹 모아보기: 그 그룹(하위 그룹 포함)의 카테고리 할일과 그룹만 고른 할일 전부
@@ -117,7 +90,6 @@ fun CategoryScreen(
     val tasks = data.tasks.filter { it.inside() }
     val (repeating, single) = tasks.partition { it.repeats }
     val occurrencesByTask = data.occurrences.groupBy { it.taskId }
-    val rowIds = rows.map { it.id }.toSet()
 
     val maker = remember(data, rows) { CardMaker(data, rows) }
     fun cardOf(task: Task, occurrence: Occurrence?, date: LocalDate?): TaskItem = maker.of(task, occurrence, date)

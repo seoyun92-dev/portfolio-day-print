@@ -34,6 +34,7 @@ object IconPath {
     // 타임라인: 왼쪽 세로선 위의 점 셋과 오른쪽 줄 셋
     const val TIMELINE = "M5 4v16 M5 7h.01 M5 12h.01 M5 17h.01 M10 7h10 M10 12h10 M10 17h7"
     const val MINUS = "M6 12h12"
+    const val SPLIT = "M5 4.5h14a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z M5 14.5h14a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"
     const val TRASH = "M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M10 11v6 M14 11v6"
     const val UNDO = "M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11"
     const val ERASER = "M7 21h13 M5 11l9-9 7 7-10 10H8l-4-4a2 2 0 0 1 0-3z M9 7l7 7"

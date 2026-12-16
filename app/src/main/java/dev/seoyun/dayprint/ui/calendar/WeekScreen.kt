@@ -6,7 +6,6 @@ import androidx.compose.runtime.LaunchedEffect
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,11 +14,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -33,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,34 +36,30 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.DateType
-import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.TimeBlock
-import dev.seoyun.dayprint.ui.day.PaintTarget
 import dev.seoyun.dayprint.ui.day.end
-import dev.seoyun.dayprint.ui.day.target
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
-import dev.seoyun.dayprint.ui.theme.Bg
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.theme.Surface
-import dev.seoyun.dayprint.ui.today.Header
-import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.TodayState
 import dev.seoyun.dayprint.ui.today.colorOf
 import java.time.LocalDate
@@ -77,7 +68,6 @@ import kotlinx.coroutines.launch
 
 private const val PAGES = 5200
 private const val THIS_PAGE = PAGES / 2 // 이번 주
-private const val MAX_BARS = 3
 internal val HourHeight = 34.dp // 3일 보기도 같은 시간표를 씀
 internal val Gutter = 20.dp
 private val SundayFirst = listOf("일", "월", "화", "수", "목", "금", "토")
@@ -92,17 +82,25 @@ fun WeekScreen(
     onDay: (LocalDate) -> Unit,
     onSelectView: (CalendarView) -> Unit,
     onSummary: (Period) -> Unit,
+    onAddPlan: (LocalDate, Int, Int) -> Unit, // 빈 칸을 길게 눌러 새 할일 (날짜, 시작, 끝)
+    onCopyPlan: (TimeBlock, LocalDate) -> Unit,
+    sheetOpen: Boolean, // 할일 추가·수정 시트가 열려 있는지 (길게 눌러 잡은 칸 표시를 지우려고)
     bottomBar: @Composable () -> Unit,
 ) {
     val data by viewModel.data.collectAsState()
     val today = header.today
+    val editor = rememberPlanEditor(viewModel, data, rows, today, sheetOpen, onAddPlan, onCopyPlan)
     val pager = rememberPagerState(
         initialPage = THIS_PAGE + ChronoUnit.WEEKS.between(sundayOf(today), sundayOf(viewModel.day)).toInt(),
     ) { PAGES }
     val scope = rememberCoroutineScope()
     val thisWeek = sundayOf(today)
     val shown = thisWeek.plusWeeks((pager.currentPage - THIS_PAGE).toLong())
+    editor.firstDay = shown // 막대를 끌어 놓을 수 있는 날들
+    editor.lastDay = shown.plusDays(6)
     var jumping by remember { mutableStateOf(false) }
+    // 주를 넘기면 고른 블록은 풀림
+    LaunchedEffect(pager.currentPage) { editor.selectedId = null }
     // 주를 넘기면 고른 날도 같은 요일로 따라감
     LaunchedEffect(pager.currentPage) {
         val diff = ChronoUnit.WEEKS.between(sundayOf(viewModel.day), shown)
@@ -183,10 +181,10 @@ fun WeekScreen(
                     }
                 }
 
-                Bars(bars, start, today, weights, data)
+                Bars(bars, start, today, weights, data, editor = editor)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
 
-                Row(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
+                Row(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { editor.viewport = it.boundsInRoot() }.verticalScroll(scroll)) {
                     Column(Modifier.width(Gutter)) {
                         val current = today in days
                         repeat(24) { hour ->
@@ -205,12 +203,14 @@ fun WeekScreen(
                             painted[i],
                             nowMin = if (day == today) now else null,
                             modifier = Modifier.weight(weights[i]),
+                            edit = editor.editFor(day),
                         )
                     }
                 }
             }
         }
 
+        editor.Tool() // 블록을 고르면 입력줄 자리의 도구 줄
         bottomBar()
     }
 
@@ -237,22 +237,21 @@ internal fun topBars(data: CalendarData, start: LocalDate, days: Int, today: Loc
 private fun barRank(data: CalendarData, event: CalendarEvent): Int? = when {
     event.task.dateType == DateType.RANGE -> 0
     event.task.dateType == DateType.FOLLOW -> 2
-    event.isPeriod() -> 1
+    data.isPeriod(event) -> 1
     event.task.dateType == DateType.DAY && !data.isTimed(event) -> 1
     else -> null
 }
 
 // 요일 아래 상단 막대 (월 보기와 같은 모양: 각지게)
 @Composable
-internal fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, today: LocalDate, weights: List<Float>, data: CalendarData, days: Int = 7) {
+internal fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, today: LocalDate, weights: List<Float>, data: CalendarData, days: Int = 7, editor: PlanEditor? = null) {
     if (placed.isEmpty()) return
     val end = start.plusDays(days - 1L)
-    val lanes = minOf(placed.maxOf { it.second } + 1, MAX_BARS)
-    val more = placed.count { it.second >= MAX_BARS }
+    val lanes = placed.maxOf { it.second } + 1 // 막대가 많으면 줄이 늘어남 (월 보기처럼 다 보임)
 
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = Gutter, top = 4.dp, bottom = 3.dp).height(15.dp * lanes)) {
         val unit = maxWidth / weights.sum()
-        placed.filter { it.second < MAX_BARS }.forEach { (event, lane) ->
+        placed.forEach { (event, lane) ->
             val from = ChronoUnit.DAYS.between(start, maxOf(event.start, start)).toInt()
             val to = ChronoUnit.DAYS.between(start, minOf(event.end, end)).toInt()
             val x = unit * weights.take(from).sum()
@@ -263,7 +262,8 @@ internal fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, toda
                     .offset(x = x + 1.dp, y = 15.dp * lane)
                     .width(width - 2.dp)
                     .height(13.dp)
-                    .alpha(if (event.done) 0.4f else if (event.end < today) 0.6f else 1f)
+                    .alpha(if (editor?.drag?.event?.task?.id == event.task.id) 0.3f else if (event.done) 0.4f else if (event.end < today) 0.6f else 1f)
+                    .then(if (editor != null && editor.canDrag(event)) barDrag(editor, event) else Modifier)
                     .then(
                         // 월 보기와 같은 모양: 기간은 진한 배경, 하루종일은 옅은 배경, 따라오는 할일은 글자만
                         when (barRank(data, event)) {
@@ -285,15 +285,15 @@ internal fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, toda
             }
         }
     }
-    if (more > 0) Text("+$more", Modifier.padding(start = Gutter), color = Muted, fontSize = 9.sp)
 }
 
 // 블록이 세로로 이어지는 타임라인
 @Composable
-internal fun DayColumn(sides: List<Pair<BlockKind, List<Painted>>>, nowMin: Int?, modifier: Modifier) {
+internal fun DayColumn(sides: List<Pair<BlockKind, List<Painted>>>, nowMin: Int?, modifier: Modifier, edit: DayEdit? = null) {
     Box(
         modifier
             .height(HourHeight * 24)
+            .then(if (edit != null) Modifier.onGloballyPositioned { edit.onPlaced(Rect(it.positionInRoot(), it.size.toSize())) } else Modifier)
             .todayTint(nowMin != null)
             .drawBehind {
                 val row = HourHeight.toPx()
@@ -306,9 +306,19 @@ internal fun DayColumn(sides: List<Pair<BlockKind, List<Painted>>>, nowMin: Int?
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .padding(horizontal = 1.dp),
+                        .padding(horizontal = 1.dp)
+                        .then(if (edit != null) laneGestures(kind, blocks.map { it.block }, edit) else Modifier),
                 ) {
                     blocks.forEach { Block(it, kind) }
+                    // 길게 눌러 잡은 칸 (추가 시트가 열려 있는 동안)
+                    val slot = if (kind == BlockKind.PLAN) edit?.pending else null
+                    if (slot != null) PendingSlot(slot.first, slot.second)
+                    // 막대를 끌고 있을 때 놓일 칸
+                    val dropSlot = if (kind == BlockKind.PLAN) edit?.drop else null
+                    if (dropSlot != null) PendingSlot(dropSlot.first, dropSlot.second, edit?.dropLabel ?: "")
+                    // 고른 블록: 계획이면 끌어서 고침, 실행이면 테두리만
+                    val picked = if (edit != null) blocks.firstOrNull { it.block.id == edit.selectedId }?.block else null
+                    if (picked != null && edit != null) SelectedBlock(picked, kind == BlockKind.PLAN && edit.canEdit(picked), edit)
                 }
             }
         }

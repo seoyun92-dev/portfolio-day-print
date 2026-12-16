@@ -53,6 +53,9 @@ data class TaskItem(
     // 타임라인에 그릴 구간들. 구간이 여럿이면 전부, 아니면 plan 하나(반복 규칙의 시간도 포함), 시간이 없으면 빈 목록
     val segments: List<TimeBlock> get() = if (plans.size > 1) plans else listOfNotNull(plan)
 
+    // 시간이 없는 카드. 반복 할일은 규칙의 하루종일보다 그 회차에 실제로 칠한 시간이 우선
+    val untimed: Boolean get() = plan == null || (task.allDay && occurrence == null)
+
     val done: Boolean get() = if (occurrence != null) occurrence.doneAt != null else task.doneAt != null
     val key: String get() = occurrence?.id ?: task.id
     // 이 회차를 하기로 한 날
@@ -205,7 +208,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             ).sortedWith(
             // 기간(시간 없음) → 하루종일(시간 없음) → 시간순 → 따라오는 할일
             compareBy<TaskItem> {
-                val untimed = it.task.allDay || it.plan == null
+                val untimed = it.untimed
                 when {
                     it.task.dateType == DateType.FOLLOW -> 3
                     untimed && it.task.dateType == DateType.RANGE -> 0

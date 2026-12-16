@@ -25,15 +25,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.BlockKind
-import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.TimeBlock
-import dev.seoyun.dayprint.ui.day.PaintTarget
 import dev.seoyun.dayprint.ui.day.blocksOf
 import dev.seoyun.dayprint.ui.day.end
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Surface
-import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.TodayState
 import dev.seoyun.dayprint.ui.today.colorOf
 import java.time.LocalDate

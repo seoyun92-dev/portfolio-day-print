@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,7 +49,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -61,10 +59,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.Task
 import dev.seoyun.dayprint.data.TimeBlock
-import dev.seoyun.dayprint.data.repeats
 import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.common.BulkVisible
 import dev.seoyun.dayprint.ui.common.CardMaker
@@ -78,9 +74,6 @@ import dev.seoyun.dayprint.ui.common.TimelineEntry
 import dev.seoyun.dayprint.ui.common.timelineEntries
 import dev.seoyun.dayprint.ui.common.ScreenFrame
 import dev.seoyun.dayprint.ui.common.TitleSlot
-import dev.seoyun.dayprint.ui.common.entryKey
-import dev.seoyun.dayprint.ui.common.entryLabel
-import dev.seoyun.dayprint.ui.common.nextRepeat
 import dev.seoyun.dayprint.ui.common.periodRows
 import dev.seoyun.dayprint.ui.edit.PickItem
 import dev.seoyun.dayprint.ui.theme.Accent
@@ -98,7 +91,6 @@ import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.TodayState
 import dev.seoyun.dayprint.ui.today.colorOf
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import kotlin.math.roundToInt
 import java.time.YearMonth
 
@@ -128,7 +120,6 @@ fun SearchScreen(
     val categoryById = remember(data) { data.categories.associateBy { it.id } }
     val groupById = remember(data) { data.groups.associateBy { it.id } }
     val subtasksByTask = remember(data) { data.subtasks.groupBy { it.taskId } }
-    val occurrencesByTask = remember(data) { data.occurrences.groupBy { it.taskId } }
     val maker = remember(data, rows) { CardMaker(data, rows) }
     val terms = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
 

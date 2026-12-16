@@ -63,6 +63,7 @@ data class TaskDraft(
     val blocks: List<TimeBlock> = emptyList(), // 그날(반복 할일은 그 회차 날) 계획 블록 전부. 2개 이상이면 시트에서 시간을 못 고침
     val startMin0: Int? = null, // 시트를 열 때 보여 준 시간. 이것과 다를 때만 시간을 바꾼 것으로 봄
     val endMin0: Int? = null,
+    val allDay0: Boolean? = null, // 시트를 열 때 보여 준 하루종일. 반복 회차는 규칙이 아니라 그 회차에 보이는 시간이 없을 때 켜짐
     val repeatUnit: RepeatUnit = RepeatUnit.NONE,
     val repeatDays: Int = 0,
     val lunar: Boolean = false,
@@ -131,6 +132,12 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    // 시간표의 빈 칸을 길게 눌렀을 때: 그날 그 시간으로 채운 '할일 추가' 화면
+    fun openNewAt(today: LocalDate, date: LocalDate, startMin: Int, endMin: Int) {
+        openNew("", today, date = date)
+        draft = draft?.copy(startMin = startMin, endMin = endMin)
+    }
+
     fun openEdit(task: Task, subtasks: List<Subtask>, occurrence: Occurrence?, today: LocalDate) = viewModelScope.launch {
         val date = task.startDate ?: today
         // 계획 시간: 하루 할일은 그날, 기간·따라오는 할일은 오늘 것
@@ -155,13 +162,15 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
             task.repeats && !erased -> task.repeatEndMin
             else -> null
         }
+        // 반복 회차의 하루종일은 규칙 값이 아니라 그 회차의 상태: 보이는 시간이 없으면 하루종일 (카드·캘린더와 같은 기준)
+        val shownAllDay = if (task.repeats && occurrence != null) shownStart == null else task.allDay
         draft = TaskDraft(
             original = task, today = today, title = task.title, categoryId = task.categoryId, groupId = task.groupId,
-            dateType = task.dateType, date = date, endDate = task.endDate ?: date, allDay = task.allDay,
+            dateType = task.dateType, date = date, endDate = task.endDate ?: date, allDay = shownAllDay,
             startMin = shownStart,
             endMin = shownEnd, isDday = task.isDday, memo = task.memo,
             subtasks = subtasks, originalSubtasks = subtasks, block = block, blocks = blocks,
-            startMin0 = shownStart, endMin0 = shownEnd,
+            startMin0 = shownStart, endMin0 = shownEnd, allDay0 = shownAllDay,
             repeatUnit = task.repeatUnit, repeatDays = task.repeatDays, lunar = task.lunar, repeatUntil = task.repeatUntil,
             occurrence = occurrence, occurrenceDate = occurrence?.let { it.movedTo ?: it.date },
             done = if (occurrence != null) occurrence.doneAt != null else task.doneAt != null,
@@ -241,7 +250,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                 // 시간을 직접 바꿨을 때만 allDay 와 계획 블록을 건드림 (칠한 시간이 다른 날에 있거나 쪼개져 있어도 보존).
                 // 반복 할일은 지금처럼 할일의 시간을 그대로 저장
                 val timeTouched = d.original == null || base.repeats != repeating ||
-                    d.startMin != d.startMin0 || d.endMin != d.endMin0 || d.allDay != base.allDay
+                    d.startMin != d.startMin0 || d.endMin != d.endMin0 || d.allDay != (d.allDay0 ?: base.allDay)
 
                 val task = base.copy(
                     title = d.title.trim(),
@@ -365,7 +374,12 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
 
     // 고른 날에 새 할일로 복사. 완료 체크와 실행 기록은 비우고, 반복 할일은 그날 하루만
     // edit 이면 저장하지 않고 채워진 '할일 추가' 화면을 엶
-    fun copy(item: TaskItem, date: LocalDate, edit: Boolean, onSaved: (String, LocalDate) -> Unit = { _, _ -> }) = viewModelScope.launch {
+    // startMin·endMin 을 주면 그 시간으로 (주·3일 보기에서 고른 블록의 시간)
+    fun copy(
+        item: TaskItem, date: LocalDate, edit: Boolean,
+        startMin: Int? = null, endMin: Int? = null,
+        onSaved: (String, LocalDate) -> Unit = { _, _ -> },
+    ) = viewModelScope.launch {
         val source = item.task
         val today = LocalDate.now()
         val start = source.startDate
@@ -381,9 +395,9 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
             dateType = if (range) DateType.RANGE else DateType.DAY, date = date,
             // 기간 할일은 길이를 그대로
             endDate = if (range) date.plusDays(ChronoUnit.DAYS.between(start, end)) else date,
-            allDay = source.allDay,
-            startMin = if (source.repeats) source.repeatStartMin else plan?.startMin,
-            endMin = if (source.repeats) source.repeatEndMin else plan?.endMin,
+            allDay = if (startMin != null) false else source.allDay, // 시간을 정해서 복사하면 하루종일이 아님
+            startMin = startMin ?: if (source.repeats) source.repeatStartMin else plan?.startMin,
+            endMin = endMin ?: if (source.repeats) source.repeatEndMin else plan?.endMin,
             isDday = source.isDday, memo = source.memo,
             subtasks = item.subtasks.mapIndexed { index, it -> Subtask(taskId = "", title = it.title, position = index) },
         )

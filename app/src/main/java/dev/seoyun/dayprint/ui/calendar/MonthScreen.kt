@@ -17,12 +17,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -41,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -59,13 +55,11 @@ import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
-import dev.seoyun.dayprint.ui.theme.Bg
 import dev.seoyun.dayprint.ui.theme.Faint
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.theme.Surface
-import dev.seoyun.dayprint.ui.today.Header
 import dev.seoyun.dayprint.ui.today.TodayState
 import dev.seoyun.dayprint.ui.today.colorOf
 import java.time.LocalDate
@@ -249,7 +243,7 @@ private fun Week(
                 outside = YearMonth.from(event.end) < month || YearMonth.from(event.start) > month,
                 width = cell * span - 4.dp,
                 // 하루 할일은 시간을 안 정했으면 하루종일
-                filled = event.isPeriod() || (event.task.dateType == DateType.DAY && !data.isTimed(event)),
+                filled = data.isPeriod(event) || (event.task.dateType == DateType.DAY && !data.isTimed(event)),
                 timed = data.isTimed(event),
                 modifier = Modifier.offset(x = cell * column + 2.dp, y = LaneTop + LaneHeight * lane),
             ) { onOpen(event) }
@@ -330,13 +324,20 @@ private fun EventBar(
     }
 }
 
-// 기간이거나 하루종일인 일정
-internal fun CalendarEvent.isPeriod() = task.allDay || task.dateType == DateType.RANGE || start != end
+// 기간이거나 하루종일인 일정. 반복 할일은 그 회차에 실제 계획 블록이 있으면 하루종일이 아님 (규칙의 하루종일보다 회차 시간이 우선)
+internal fun CalendarData.isPeriod(event: CalendarEvent): Boolean {
+    val task = event.task
+    val allDay = task.allDay && !(
+        event.occurrence != null &&
+            blocks.any { it.taskId == task.id && it.kind == BlockKind.PLAN && it.date == event.start && !it.deleted }
+        )
+    return allDay || task.dateType == DateType.RANGE || event.start != event.end
+}
 
 // 하루 안의 시간이 정해진 일정인지
 internal fun CalendarData.isTimed(event: CalendarEvent): Boolean {
     val task = event.task
-    if (event.isPeriod()) return false
+    if (isPeriod(event)) return false
     return task.repeatStartMin != null ||
         blocks.any { it.taskId == task.id && it.kind == BlockKind.PLAN && it.date == event.start && !it.deleted }
 }

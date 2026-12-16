@@ -35,7 +35,6 @@ import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Faint
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Muted
-import dev.seoyun.dayprint.ui.theme.Surface
 import dev.seoyun.dayprint.ui.today.colorOf
 
 const val NO_CATEGORY = "" // 카테고리 없는 할일

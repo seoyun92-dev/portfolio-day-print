@@ -47,12 +47,11 @@ private val DotRadius = 4.dp
 private val RowGap = 18.dp // 카드 사이 간격. 점선이 보이도록 넉넉히
 private val LabelTop = 8.dp // 시작 시간 글자의 위쪽 (카드 맨 위에서)
 private val DotY = 28.dp // 시작 점의 가운데 높이. 글자 바로 아래. 끝 점은 카드 맨 아래에서 같은 만큼 위
-private val LabelH = 14.dp // 시간 글자 한 줄 높이
 
 private class Slot(val item: TaskItem, val block: TimeBlock, val index: Int, val total: Int)
 
 // 시간이 있는 할일 (하루종일이거나 시간이 없으면 타임라인 줄에 못 올림)
-private val TaskItem.timed: Boolean get() = !task.allDay && plan != null
+private val TaskItem.timed: Boolean get() = !untimed
 
 // 타임라인 색: 카테고리 색, 없으면 앱 색
 private fun TaskItem.tone(): Color = if (category != null) colorOf(category.color) else Accent

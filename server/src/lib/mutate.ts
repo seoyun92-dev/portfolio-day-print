@@ -216,8 +216,10 @@ async function save(w: Writer, d: Draft, today: string) {
   const shownEnd = block ? block.endMin : isRepeating && !erased ? base.repeatEndMin : null;
   // 시간(시작·끝·하루종일)을 직접 바꿨을 때만 allDay 와 계획 블록을 건드림 (폰 EditViewModel.save 와 같음)
   // 웹 화면은 시간이 없으면 allDay 를 켠 채로 보내므로 '시간이 없는 상태'끼리 비교
+  // 반복 회차는 규칙의 allDay 가 아니라 그 회차에 보이는 시간으로 '시간 없음'을 판단 (today.ts 의 edit.allDay 와 같음)
+  const wasUntimed = isRepeating && occ ? shownStart == null : base.allDay || shownStart == null;
   const timeTouched = !d.id || d.startMin !== (shownStart ?? null) || d.endMin !== (shownEnd ?? null) ||
-    (d.allDay || d.startMin == null) !== (base.allDay || shownStart == null);
+    (d.allDay || d.startMin == null) !== wasUntimed;
 
   const task: Task = isRepeating
     ? { ...base, title: d.title.trim(), categoryId: d.categoryId, groupId: d.categoryId ? null : (d.groupId ?? null), memo: d.memo.trim(), isDday: d.isDday, isPinned: d.isDday && base.isPinned }

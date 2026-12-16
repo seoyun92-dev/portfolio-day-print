@@ -57,6 +57,8 @@ import dev.seoyun.dayprint.ui.day.DayScreen
 import dev.seoyun.dayprint.ui.day.DayViewModel
 import dev.seoyun.dayprint.ui.day.PaintTarget
 import dev.seoyun.dayprint.ui.day.SummarySheet
+import dev.seoyun.dayprint.ui.day.end
+import dev.seoyun.dayprint.ui.day.itemOf
 import dev.seoyun.dayprint.ui.drawer.CategoryScreen
 import dev.seoyun.dayprint.ui.drawer.GroupDrawer
 import dev.seoyun.dayprint.ui.drawer.GroupViewModel
@@ -353,6 +355,12 @@ class MainActivity : ComponentActivity() {
                                         WeekScreen(
                                             calendarViewModel, rows, whole, openDay, select,
                                             onSummary = { period = it },
+                                            sheetOpen = editViewModel.draft != null,
+                                            onAddPlan = { date, start, end -> editViewModel.openNewAt(whole.today, date, start, end) },
+                                            onCopyPlan = { block, date ->
+                                                val item = block.taskId?.let { id -> itemOf(calendarViewModel.data.value, whole, block.date, id) }
+                                                if (item != null) editViewModel.copy(item, date, false, startMin = block.startMin, endMin = block.end)
+                                            },
                                         bottomBar = calendarBar,
                                         )
                                     }
@@ -361,6 +369,12 @@ class MainActivity : ComponentActivity() {
                                         ThreeDayScreen(
                                             calendarViewModel, rows, whole, openDay, select,
                                             onSummary = { period = it },
+                                            sheetOpen = editViewModel.draft != null,
+                                            onAddPlan = { date, start, end -> editViewModel.openNewAt(whole.today, date, start, end) },
+                                            onCopyPlan = { block, date ->
+                                                val item = block.taskId?.let { id -> itemOf(calendarViewModel.data.value, whole, block.date, id) }
+                                                if (item != null) editViewModel.copy(item, date, false, startMin = block.startMin, endMin = block.end)
+                                            },
                                         bottomBar = calendarBar,
                                         )
                                     }

@@ -7,11 +7,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import dev.seoyun.dayprint.data.AppDatabase
+import dev.seoyun.dayprint.data.BlockKind
+import dev.seoyun.dayprint.data.DateType
+import dev.seoyun.dayprint.data.repeats
+import dev.seoyun.dayprint.data.TimeBlock
+import dev.seoyun.dayprint.data.now
 import java.time.LocalDate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class CalendarViewModel(application: Application) : AndroidViewModel(application) {
     private val db = AppDatabase.get(application)
@@ -35,6 +42,48 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         set(value) {
             chosen = value.takeIf { it != LocalDate.now() }
         }
+
+    // 주·3일 보기에서 시간대를 만들거나 옮기거나 지울 때 (삭제는 deleted = true 로 저장)
+    fun savePlan(block: TimeBlock) {
+        viewModelScope.launch { db.timeBlockDao().save(block.copy(updatedAt = now())) }
+    }
+
+    // 상단 막대(하루종일·따라오는 할일)를 시간표에 놓았을 때: 그날 하루 할일로 하고 시간을 정함.
+    // 다른 날에 있던 계획 블록은 남지 않게 지움. 반복 할일은 규칙은 그대로 두고 그 회차만 그날로 옮겨 시간을 정함
+    fun placeTask(event: CalendarEvent, date: LocalDate, startMin: Int, endMin: Int) {
+        val task = event.task
+        val occurrence = event.occurrence
+        viewModelScope.launch {
+            db.withTransaction {
+                if (task.repeats) {
+                    if (occurrence != null) {
+                        db.occurrenceDao().save(occurrence.copy(movedTo = date.takeIf { it != occurrence.date }, updatedAt = now()))
+                    }
+                    db.timeBlockDao().plansOn(task.id, event.start).filter { it.date != date }.forEach {
+                        db.timeBlockDao().save(it.copy(deleted = true, updatedAt = now()))
+                    }
+                    db.timeBlockDao().save(
+                        TimeBlock(kind = BlockKind.PLAN, date = date, startMin = startMin, endMin = endMin, taskId = task.id),
+                    )
+                    return@withTransaction
+                }
+                val moved = when (task.dateType) {
+                    DateType.FOLLOW -> task.copy(
+                        dateType = DateType.DAY, startDate = date, endDate = null, followSince = null,
+                        allDay = false, updatedAt = now(),
+                    )
+                    else -> task.copy(startDate = date, allDay = false, updatedAt = now())
+                }
+                db.taskDao().saveTask(moved)
+                db.timeBlockDao().plansOf(task.id).filter { it.date != date }.forEach {
+                    db.timeBlockDao().save(it.copy(deleted = true, updatedAt = now()))
+                }
+                db.timeBlockDao().save(
+                    TimeBlock(kind = BlockKind.PLAN, date = date, startMin = startMin, endMin = endMin, taskId = task.id),
+                )
+            }
+        }
+    }
 
     fun hide(view: CalendarView, categoryIds: Set<String>) {
         filters = filters + (view to categoryIds)
