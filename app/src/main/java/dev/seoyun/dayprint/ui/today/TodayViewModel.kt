@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import dev.seoyun.dayprint.data.AppDatabase
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.Category
+import androidx.room.withTransaction
 import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.Group
 import dev.seoyun.dayprint.data.Occurrence
@@ -308,17 +309,84 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun toggleTask(item: TaskItem) = viewModelScope.launch {
-        val finish = !item.done
+    fun toggleTask(item: TaskItem) = viewModelScope.launch { setDone(item, !item.done) }
+
+    // 반복 할일은 그 회차에, 아니면 할일(과 세부할일)에 완료를 저장
+    private suspend fun setDone(item: TaskItem, finish: Boolean) {
         item.occurrence?.let { occurrence ->
             val checked = if (finish) item.subtasks.joinToString(",") { it.id } else ""
             db.occurrenceDao().save(
                 occurrence.copy(doneAt = if (finish) now() else null, doneSubtasks = checked, updatedAt = now()),
             )
-            return@launch
+            return
         }
         db.taskDao().saveTask(item.task.copy(doneAt = if (finish) now() else null, updatedAt = now()))
         item.subtasks.forEach { db.taskDao().saveSubtask(it.copy(done = finish, updatedAt = now())) }
+    }
+
+    // ---- 일괄 편집 (카드를 여러 개 고른 뒤). 그룹·카테고리는 할일(반복이면 규칙 전체)에, 날짜·완료·삭제는 고른 그 카드(회차)에만 ----
+
+    fun bulkCategory(items: List<TaskItem>, categoryId: String?, groupId: String?) = viewModelScope.launch {
+        db.withTransaction {
+            items.map { it.task }.distinctBy { it.id }.forEach {
+                db.taskDao().saveTask(it.copy(categoryId = categoryId, groupId = groupId.takeIf { categoryId == null }, updatedAt = now()))
+            }
+        }
+    }
+
+    fun bulkDone(items: List<TaskItem>, finish: Boolean) = viewModelScope.launch {
+        db.withTransaction { items.filter { it.done != finish }.forEach { setDone(it, finish) } }
+    }
+
+    // 반복 할일은 그 회차를 옮기고(그날 칠한 계획 블록도 같이), 하루·기간 할일은 날짜를 옮김(기간은 길이 그대로). 언젠가 할일은 그날 하루 할일이 됨
+    fun bulkMove(items: List<TaskItem>, date: LocalDate) = viewModelScope.launch {
+        db.withTransaction {
+            items.forEach { item ->
+                val task = item.task
+                val occurrence = item.occurrence
+                if (occurrence != null) {
+                    val from = item.dueDate ?: occurrence.date
+                    db.occurrenceDao().save(occurrence.copy(movedTo = date.takeIf { it != occurrence.date }, updatedAt = now()))
+                    db.timeBlockDao().plansOn(task.id, from).forEach { db.timeBlockDao().save(it.copy(date = date, updatedAt = now())) }
+                } else {
+                    val start = task.startDate
+                    val moved = when (task.dateType) {
+                        DateType.RANGE -> task.copy(
+                            startDate = date,
+                            endDate = date.plusDays(ChronoUnit.DAYS.between(start ?: date, task.endDate ?: start ?: date)),
+                            updatedAt = now(),
+                        )
+                        DateType.DAY -> task.copy(startDate = date, updatedAt = now())
+                        else -> task.copy(dateType = DateType.DAY, startDate = date, endDate = null, followSince = null, updatedAt = now())
+                    }
+                    db.taskDao().saveTask(moved)
+                    if (task.dateType == DateType.DAY && start != null) {
+                        db.timeBlockDao().plansOn(task.id, start).forEach { db.timeBlockDao().save(it.copy(date = date, updatedAt = now())) }
+                    }
+                }
+            }
+        }
+    }
+
+    // whole 이 false 면 반복 할일은 고른 회차만 건너뜀(규칙은 남음). true 면 반복 할일도 규칙째 삭제. 반복이 아닌 할일은 어느 쪽이든 삭제
+    fun bulkDelete(items: List<TaskItem>, whole: Boolean) = viewModelScope.launch {
+        db.withTransaction {
+            items.forEach { item ->
+                val task = item.task
+                val occurrence = item.occurrence
+                if (occurrence != null && !whole) {
+                    db.occurrenceDao().save(occurrence.copy(skipped = true, updatedAt = now()))
+                    // 지운 회차에 칠한 계획 블록이 남지 않게
+                    db.timeBlockDao().plansOn(task.id, item.dueDate ?: occurrence.date).forEach {
+                        db.timeBlockDao().save(it.copy(deleted = true, updatedAt = now()))
+                    }
+                } else {
+                    db.taskDao().saveTask(task.copy(deleted = true, updatedAt = now()))
+                    item.subtasks.forEach { db.taskDao().saveSubtask(it.copy(deleted = true, updatedAt = now())) }
+                    db.timeBlockDao().plansOf(task.id).forEach { db.timeBlockDao().save(it.copy(deleted = true, updatedAt = now())) }
+                }
+            }
+        }
     }
 
     // 세부할일을 모두 체크하면 할일도 완료 (할일 대시보드와 같은 동작)

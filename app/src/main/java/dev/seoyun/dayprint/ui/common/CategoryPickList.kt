@@ -30,7 +30,7 @@ import dev.seoyun.dayprint.ui.today.colorOf
 // 그룹·카테고리 여러 개 고르는 목록. 캘린더 필터 시트(FilterSheet)와 같은 줄 모양: 왼쪽 접기 화살표, 이름, 오른쪽 체크박스.
 // picked 는 고른 그룹·카테고리 id (둘의 id 는 겹치지 않음). 그룹을 고르면 그 아래 줄은 옅은 체크(포함됨), 아래에 고른 게 있으면 체크박스에 −
 @Composable
-fun CategoryPickList(items: List<PickItem>, picked: Set<String>, onToggle: (String) -> Unit) {
+fun CategoryPickList(items: List<PickItem>, picked: Set<String>, checks: Boolean = true, onToggle: (String) -> Unit) {
     // 처음엔 1차 그룹만. 고른 것이 있는 곳은 펼쳐 둠
     var opened by remember {
         mutableStateOf(items.filter { item -> (item.choice?.id ?: item.path.last().first) in picked }.flatMap { item -> item.path.map { it.first } }.toSet())
@@ -53,7 +53,7 @@ fun CategoryPickList(items: List<PickItem>, picked: Set<String>, onToggle: (Stri
                 color = if (mark == Mark.OFF) Muted else Ink,
                 fontSize = 13.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             )
-            Box(Modifier.alpha(if (included) 0.45f else 1f)) { CheckMark(mark) }
+            if (checks) Box(Modifier.alpha(if (included) 0.45f else 1f)) { CheckMark(mark) }
         }
     }
 

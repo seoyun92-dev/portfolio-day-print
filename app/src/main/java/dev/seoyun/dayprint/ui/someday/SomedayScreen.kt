@@ -2,6 +2,7 @@ package dev.seoyun.dayprint.ui.someday
 
 import dev.seoyun.dayprint.ui.today.ListStart
 import dev.seoyun.dayprint.ui.today.Pad
+import dev.seoyun.dayprint.ui.common.BulkVisible
 import dev.seoyun.dayprint.ui.common.ScreenFrame
 import dev.seoyun.dayprint.ui.today.percentOfItems
 import dev.seoyun.dayprint.ui.today.within
@@ -65,6 +66,7 @@ fun SomedayScreen(
     val shown = state.someday.filter { tab == null || it.group.within(tab!!) }
     val (done, open) = shown.partition { it.done }
     val (following, kept) = open.partition { it.task.dateType == DateType.FOLLOW }
+    BulkVisible(shown) // 일괄 편집의 '전체 선택'
 
     fun LazyListScope.cards(list: List<TaskItem>) = items(list, key = { it.key }) { item ->
         TaskCard(

@@ -53,6 +53,7 @@ import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.data.matches
 import dev.seoyun.dayprint.data.repeats
 import dev.seoyun.dayprint.ui.calendar.CalendarData
+import dev.seoyun.dayprint.ui.common.BulkVisible
 import dev.seoyun.dayprint.ui.common.CardMaker
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.ListRow
@@ -190,6 +191,8 @@ fun CategoryScreen(
 
     // 월 머리글 › 주(일요일 시작) 머리글 › 카드. 검색과 같은 구분 로직
     val listRows = periodRows(timeline, today)
+
+    BulkVisible(listRows.filterIsInstance<ListRow.Card>().map { it.item } + shownLater) // 일괄 편집의 '전체 선택'
 
     // 열면 이번 달 머리글부터 보이게. 이번 달 이후가 없으면 맨 끝
     val listState = rememberLazyListState()

@@ -28,6 +28,9 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +47,9 @@ import dev.seoyun.dayprint.ui.calendar.ThreeDayScreen
 import dev.seoyun.dayprint.ui.calendar.WeekScreen
 import dev.seoyun.dayprint.ui.calendar.YearScreen
 import dev.seoyun.dayprint.ui.common.BottomBar
+import dev.seoyun.dayprint.ui.common.BulkBars
+import dev.seoyun.dayprint.ui.common.BulkSelection
+import dev.seoyun.dayprint.ui.common.LocalBulk
 import dev.seoyun.dayprint.ui.common.MainTab
 import dev.seoyun.dayprint.ui.common.LocalOpenMenu
 import dev.seoyun.dayprint.ui.common.LocalPaintTask
@@ -91,6 +97,8 @@ class MainActivity : ComponentActivity() {
             DayprintTheme {
                 var tab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
                 val today by todayViewModel.state.collectAsState()
+                val bulk = remember { BulkSelection() } // 여러 카드 일괄 편집의 선택 상태 (TaskCard 를 쓰는 모든 화면이 같이 씀)
+                val pickItems by editViewModel.pickItems.collectAsState()
                 var categoryId by rememberSaveable { mutableStateOf<String?>(null) } // 열어 둔 카테고리 모아보기
                 // 월 보기에서 날짜를 눌러 온 오늘 탭이면 뒤로가기로 월 보기에 돌아감
                 var fromMonth by rememberSaveable { mutableStateOf(false) }
@@ -146,6 +154,7 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 CompositionLocalProvider(
                     LocalOpenMenu provides { scope.launch { drawer.open() } },
+                    LocalBulk provides bulk,
                     LocalHeaderActions provides headerActions,
                     LocalCopyTask provides { item, date, edit ->
                         editViewModel.copy(item, date, edit) { id, day ->
@@ -183,6 +192,7 @@ class MainActivity : ComponentActivity() {
                         jump++
                     },
                 ) {
+                    Box(Modifier.fillMaxSize()) {
                     ModalNavigationDrawer(
                         drawerContent = {
                             GroupDrawer(
@@ -240,11 +250,15 @@ class MainActivity : ComponentActivity() {
                                     switchTab(MainTab.CALENDAR)
                                     calendarViewModel.view = CalendarView.MONTH
                                 }
+                                val periodData by calendarViewModel.data.collectAsState()
+                                val periodRows by dayViewModel.rows.collectAsState()
                                 TodayScreen(
                                     todayViewModel,
                                     onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
                                     onAddDetail = { title, date, group -> editViewModel.openNew(title, today.today, date = date, groupId = group) },
                                     onSummary = { date, items -> summary = SummaryRequest(date, today.selectedTab, items) },
+                                    data = periodData,
+                                    rows = periodRows,
                                     bottomBar = bottomBar,
                                 )
                             }
@@ -372,8 +386,19 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    // 선택 모드: 위(취소·N개 선택·전체 선택)와 아래(그룹·카테고리 / 날짜 / 완료 / 삭제) 줄을 화면 위에 덮음
+                    BulkBars(
+                        bulk, pickItems, today.today,
+                        onCategory = { category, group -> todayViewModel.bulkCategory(bulk.items, category, group) },
+                        onDate = { todayViewModel.bulkMove(bulk.items, it) },
+                        onDone = { todayViewModel.bulkDone(bulk.items, it) },
+                        onDelete = { todayViewModel.bulkDelete(bulk.items, it) },
+                    )
+                    }
                 }
                 BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
+                // 선택 모드에서는 뒤로가기가 선택 취소 (가장 나중에 등록해 다른 뒤로가기보다 먼저)
+                BackHandler(enabled = bulk.active) { bulk.clear() }
 
                 period?.let { shown ->
                     val data by calendarViewModel.data.collectAsState()

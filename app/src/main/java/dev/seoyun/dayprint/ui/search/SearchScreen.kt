@@ -66,6 +66,7 @@ import dev.seoyun.dayprint.data.Task
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.data.repeats
 import dev.seoyun.dayprint.ui.calendar.CalendarData
+import dev.seoyun.dayprint.ui.common.BulkVisible
 import dev.seoyun.dayprint.ui.common.CardMaker
 import dev.seoyun.dayprint.ui.common.CategoryPickList
 import dev.seoyun.dayprint.ui.common.Heart
@@ -73,6 +74,8 @@ import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.common.ListRow
 import dev.seoyun.dayprint.ui.common.PeriodHeader
+import dev.seoyun.dayprint.ui.common.TimelineEntry
+import dev.seoyun.dayprint.ui.common.timelineEntries
 import dev.seoyun.dayprint.ui.common.ScreenFrame
 import dev.seoyun.dayprint.ui.common.TitleSlot
 import dev.seoyun.dayprint.ui.common.entryKey
@@ -147,36 +150,16 @@ fun SearchScreen(
 
     // 반복 할일은 회차별로: 저장된(끝냈거나 옮긴) 회차 + 오늘 할 회차 + 다음 회차
     val result = remember(query, pickedRaw, data, rows, todayState) {
-        val dated = mutableListOf<Triple<TaskItem, String?, LocalDate?>>()
-        val later = mutableListOf<TaskItem>()
-        if (terms.isNotEmpty()) {
-            data.tasks.filter { it.inScope() && it.hit() }.forEach { task ->
-                if (!task.repeats) {
-                    val card = maker.of(task, null, task.startDate)
-                    val at = task.doneAt
-                    when {
-                        at != null -> dated += Triple(card, entryLabel(card, at, today), entryKey(card, at))
-                        task.dateType == DateType.DAY || task.dateType == DateType.RANGE ->
-                            dated += Triple(card, entryLabel(card, null, today), entryKey(card, null))
-                        else -> later += card
-                    }
-                } else {
-                    val saved = occurrencesByTask[task.id].orEmpty()
-                    val cards = mutableListOf<Pair<TaskItem, Long?>>()
-                    saved.filter { !it.skipped }.forEach { cards += maker.of(task, it, it.movedTo ?: it.date) to it.doneAt }
-                    todayState.all.filter { it.task.id == task.id && it.occurrence != null && !it.done }.forEach { cards += it to null }
-                    nextRepeat(task, saved, today)?.let { cards += maker.of(task, it.second, it.first) to null }
-                    cards.distinctBy { it.first.key }.forEach { (card, at) ->
-                        dated += Triple(card, entryLabel(card, at, today), entryKey(card, at))
-                    }
-                }
-            }
+        val (sorted, later) = if (terms.isEmpty()) {
+            emptyList<TimelineEntry>() to emptyList<TaskItem>()
+        } else {
+            timelineEntries(data.tasks.filter { it.inScope() && it.hit() }, data, maker, todayState.all, today)
         }
-        // 카테고리 모아보기와 같은 정렬: 오래된 날짜가 위
-        val sorted = dated.sortedWith(compareBy<Triple<TaskItem, String?, LocalDate?>>({ it.third ?: today }, { it.first.plan?.startMin ?: -1 }))
-        Triple(periodRows(sorted, today), later.toList(), sorted.size + later.size)
+        Triple(periodRows(sorted, today), later, sorted.size + later.size)
     }
     val (listRows, later, count) = result
+
+    BulkVisible(listRows.filterIsInstance<ListRow.Card>().map { it.item } + later) // 일괄 편집의 '전체 선택'
 
     // 결과가 바뀌면 이번 달 머리글부터 보이게. 이번 달 이후가 없으면 맨 끝
     val listState = rememberLazyListState()

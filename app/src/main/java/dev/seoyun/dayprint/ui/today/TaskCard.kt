@@ -3,13 +3,17 @@ package dev.seoyun.dayprint.ui.today
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.TextUnit
 import dev.seoyun.dayprint.data.TimeBlock
+import dev.seoyun.dayprint.ui.common.LocalBulk
 import dev.seoyun.dayprint.ui.common.drawMarker
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
 import dev.seoyun.dayprint.ui.common.LocalCopyTask
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -113,6 +117,7 @@ internal fun RibbonTag(name: String, color: Color, modifier: Modifier = Modifier
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TaskCard(
     item: TaskItem,
@@ -154,16 +159,28 @@ fun TaskCard(
     val hasRibbon = item.category != null || item.group != null // 카테고리 없이 그룹만 고른 할일도 리본(중립색)
     val radius = with(LocalDensity.current) { 12.dp.toPx() }
 
+    // 여러 카드 일괄 편집: 길게 눌러 선택 모드로 들어가고, 이후에는 카드를 눌러 선택·해제 (선택한 카드는 보라색 테두리)
+    val bulk = LocalBulk.current
     Box(
         Modifier
             .fillMaxWidth()
             .bringIntoViewRequester(requester)
+            .then(
+                if (bulk != null) {
+                    Modifier.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() }, indication = null,
+                        onClick = { if (bulk.active) bulk.toggle(item) },
+                        onLongClick = { if (bulk.active) bulk.toggle(item) else bulk.start(item) },
+                    )
+                } else Modifier,
+            )
             .drawBehind {
-                drawRoundRect(Surface, cornerRadius = CornerRadius(radius))
+                val picked = bulk?.has(item.key) == true
+                drawRoundRect(if (picked) lerp(Surface, Accent, 0.07f) else Surface, cornerRadius = CornerRadius(radius))
                 // 외곽선도 여기서(리본보다 먼저) 그려야 리본 위로 겹치지 않음
-                val line = 1.dp.toPx()
+                val line = (if (picked) 2.dp else 1.dp).toPx()
                 drawRoundRect(
-                    color = Line,
+                    color = if (picked) Accent else Line,
                     topLeft = Offset(line / 2, line / 2),
                     size = Size(size.width - line, size.height - line),
                     cornerRadius = CornerRadius(radius),
@@ -268,6 +285,12 @@ fun TaskCard(
                     }
                 }
             }
+        }
+        // 선택 모드에서는 카드 어디를 눌러도 선택·해제 (카드 안의 버튼은 동작하지 않음)
+        if (bulk != null && bulk.active) {
+            Box(
+                Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { bulk.toggle(item) },
+            )
         }
     }
 }

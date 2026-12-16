@@ -6,6 +6,15 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
 import dev.seoyun.dayprint.ui.calendar.PeriodRow
+import androidx.compose.runtime.produceState
+import dev.seoyun.dayprint.ui.common.CardMaker
+import dev.seoyun.dayprint.ui.common.TimelineEntry
+import dev.seoyun.dayprint.ui.common.timelineEntries
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import dev.seoyun.dayprint.ui.calendar.CalendarData
+import dev.seoyun.dayprint.ui.calendar.FilterButton
+import dev.seoyun.dayprint.data.TimeBlock
 import kotlinx.coroutines.launch
 import java.time.temporal.ChronoUnit
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,6 +84,7 @@ import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.Group
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconPath
+import dev.seoyun.dayprint.ui.common.BulkVisible
 import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.common.LocalOpenMenu
 import dev.seoyun.dayprint.ui.theme.Accent
@@ -101,6 +111,8 @@ fun TodayScreen(
     onEdit: (TaskItem) -> Unit,
     onAddDetail: (String, LocalDate, String?) -> Unit,
     onSummary: (LocalDate, List<TaskItem>) -> Unit,
+    data: CalendarData,
+    rows: List<TimeBlock>,
     bottomBar: @Composable () -> Unit,
 ) {
     val real by viewModel.state.collectAsState()
@@ -119,14 +131,43 @@ fun TodayScreen(
     }
     val go: (LocalDate) -> Unit = { day -> scope.launch { pager.scrollToPage(pageOf(day)) } }
 
+    // 기간 필터 ("시작,끝"). 걸리면 일별 목록 자리에 그 기간의 목록이 나오고, 머리글·탭·퍼센트는 그대로
+    var periodRaw by rememberSaveable { mutableStateOf("") }
+    var filtering by remember { mutableStateOf(false) }
+    val period = remember(periodRaw) {
+        periodRaw.split(",").takeIf { it.size == 2 }?.let { LocalDate.parse(it[0]) to LocalDate.parse(it[1]) }
+    }
+    if (filtering) PeriodFilterSheet(
+        period, today,
+        onPick = { picked -> periodRaw = picked?.let { "${it.first},${it.second}" }.orEmpty(); filtering = false },
+        onClose = { filtering = false },
+    )
+
+    // 기간 안의 카드들(그룹 탭 거르기 전). 카드 계산은 백그라운드에서 한 번만
+    val periodEntries by produceState<List<TimelineEntry>?>(null, period, data, rows, real.all) {
+        val r = period
+        value = if (r == null) null else withContext(Dispatchers.Default) {
+            val (sorted, _) = timelineEntries(data.tasks, data, CardMaker(data, rows), real.all, today)
+            sorted.filter { (_, _, day) -> day != null && day >= r.first && day <= r.second }
+        }
+    }
+
     val flow = remember(date) { viewModel.stateOf(date) }
     val viewed by flow.collectAsState(initial = real)
     // 디데이는 언제나 진짜 오늘 기준
-    val header = viewed.copy(today = date, dday = real.dday, ddays = real.ddays)
+    val header0 = viewed.copy(today = date, dday = real.dday, ddays = real.ddays)
+    // 기간 필터가 걸려 있으면 그룹 탭 안의 그 기간 카드만 보이고, 퍼센트도 그 카드들 기준(평균 진행률). 없으면 지금 그대로
+    val periodShown = remember(periodEntries, header0.selectedTab) {
+        val tab = header0.selectedTab
+        periodEntries?.filter { tab == null || it.first.group.within(tab) }
+    }
+    val periodItems = remember(periodShown) { periodShown?.map { it.first } }
+    val header = periodItems?.let { header0.copy(percent = percentOfItems(it), all = it) } ?: header0
 
     ScreenFrame {
         Header(
             header, realToday = today, onDay = go,
+            action = { FilterButton(active = period != null) { filtering = true } },
             tabs = {
                 FilterTabs(header.tabs, header.subTabs, header.selectedTab, viewModel::selectTab) {
                     Text(
@@ -146,7 +187,8 @@ fun TodayScreen(
             viewModel.focusId?.let { addedId = it }
             viewModel.focusId = null
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        val range = period
+        if (range != null) PeriodList(periodShown, real.today, viewModel, onEdit) else Box(Modifier.weight(1f).fillMaxWidth()) {
             HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { index ->
                 val day = today.plusDays((index - TODAY_INDEX).toLong())
                 val pageFlow = remember(day) { viewModel.stateOf(day) }
@@ -156,7 +198,11 @@ fun TodayScreen(
                     lists[day] = list
                     onDispose { lists.remove(day) }
                 }
-                state?.let { DayList(it, today, viewModel, onEdit, list, addedId.takeIf { day == date }) { addedId = null } }
+                state?.let { loaded ->
+                    DayList(loaded, today, viewModel, onEdit, list, addedId.takeIf { day == date }) { addedId = null }
+                    // 일괄 편집의 '전체 선택'은 지금 보는 날의 카드들
+                    if (day == date) BulkVisible(loaded.open + loaded.finished)
+                }
             }
             // 캘린더의 "오늘"과 같은 자리. 목록을 스크롤해도 그대로 있음
             // 스크롤해서 카드가 밑으로 지나갈 때만 줄 전체에 바탕색
@@ -251,6 +297,10 @@ fun RowScope.HeaderDate(
 }
 
 // 머리글의 틀: ☰ 줄(+화면별 버튼), 날짜 자리 줄, D-day 줄. 오늘 탭과 모아보기 등이 같이 쓰므로 세로 위치가 구조적으로 같음.
+// ☰ 서랍 줄의 위쪽 여백과 높이. 일괄 선택 모드의 위쪽 바(BulkBars)가 이 줄만 정확히 덮도록 같은 값을 씀
+val MenuRowTop = 10.dp
+val MenuRowHeight = 22.dp
+
 // dateRow 만 화면마다 갈아끼움
 @Composable
 fun HeaderFrame(
@@ -259,11 +309,11 @@ fun HeaderFrame(
     dateRow: @Composable RowScope.() -> Unit,
 ) {
     val actions = LocalHeaderActions.current
-    Column(Modifier.padding(start = Pad, end = Pad, top = 10.dp)) {
+    Column(Modifier.padding(start = Pad, end = Pad, top = MenuRowTop)) {
         // ☰ 오른쪽 끝은 화면별 버튼 자리. 버튼이 있든 없든 높이는 같게
-        Row(Modifier.height(22.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(MenuRowHeight), verticalAlignment = Alignment.CenterVertically) {
             val openMenu = LocalOpenMenu.current
-            Box(Modifier.size(width = 40.dp, height = 22.dp).clickable(onClick = openMenu), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.size(width = 40.dp, height = MenuRowHeight).clickable(onClick = openMenu), contentAlignment = Alignment.CenterStart) {
                 LineIcon(IconPath.MENU, Ink, size = 22.dp)
             }
             Spacer(Modifier.weight(1f))
