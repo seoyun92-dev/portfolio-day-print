@@ -301,16 +301,18 @@ fun CategoryScreen(
                     ) {
                         val colors = if (category != null) listOf(category.color) else data.categories.filter { it.id in categoryIds }.map { it.color }.distinct().take(4)
                         Heart(colors.map(::colorOf).ifEmpty { listOf(colorOf(null)) }, size = with(density) { (titleSize * 0.78f).toDp() })
-                        Text(
-                            category?.name ?: pickedGroup?.name.orEmpty(),
-                            Modifier.weight(1f, fill = false),
-                            color = Ink, fontSize = titleSize, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                        // 연월·요일 자리: 소속 경로를 작게
-                        val path = if (pickedGroup != null) headTop?.name.orEmpty() else listOfNotNull(headTop?.name, headGroup?.name).joinToString(" › ")
-                        if (path.isNotEmpty()) {
-                            Text(path, Modifier.widthIn(max = 96.dp), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // 이름과 소속 경로는 같은 글자 기준선(베이스라인)에 맞춤
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                category?.name ?: pickedGroup?.name.orEmpty(),
+                                Modifier.weight(1f, fill = false).alignByBaseline(),
+                                color = Ink, fontSize = titleSize, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            val path = if (pickedGroup != null) headTop?.name.orEmpty() else listOfNotNull(headTop?.name, headGroup?.name).joinToString(" › ")
+                            if (path.isNotEmpty()) {
+                                Text(path, Modifier.widthIn(max = 96.dp).alignByBaseline(), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
