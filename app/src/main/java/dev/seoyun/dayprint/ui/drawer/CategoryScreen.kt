@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -231,7 +232,7 @@ fun CategoryScreen(
             if (m != month) {
                 month = m
                 week = null
-                add(ListRow.Header("m:$index", if (m.year == today.year) "${m.monthValue}월" else "${m.year}년 ${m.monthValue}월", true, m))
+                add(ListRow.Header("m:$index", "${m.year}년 ${m.monthValue}월", true, m))
             }
             if (w != week) {
                 week = w
@@ -352,21 +353,27 @@ fun CategoryScreen(
     }
 }
 
-// 월·주 경계. 가는 선과 작은 글씨로 눈에 덜 띄게
+// 월·주 경계. 월: 가운데 글자 + 양쪽에서 이어지는 가는 선. 주: 연한 회색 알약 칩(채운 배경만, 테두리 없음)을 가운데에
 @Composable
 private fun PeriodHeader(text: String, month: Boolean) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = if (month) 8.dp else 0.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text,
-            color = if (month) Ink else Faint,
-            fontSize = if (month) 12.sp else 10.5.sp,
-            fontWeight = if (month) FontWeight.Bold else FontWeight.Normal,
-        )
-        Box(Modifier.weight(1f).height(1.dp).background(if (month) Line else Line.copy(alpha = 0.5f)))
+    if (month) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.weight(1f).height(1.dp).background(Line))
+            Text(text, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.weight(1f).height(1.dp).background(Line))
+        }
+    } else {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Text(
+                text,
+                Modifier.background(Line.copy(alpha = 0.5f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
+                color = Muted, fontSize = 10.5.sp, letterSpacing = 0.4.sp,
+            )
+        }
     }
 }
 
