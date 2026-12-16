@@ -125,6 +125,9 @@ fun MonthScreen(
             onReset = { go(today) },
         )
 
+        // 요일 줄은 달을 넘겨도 세로로 스크롤해도 월 줄 아래에 그대로 (달력 격자만 움직임)
+        WeekdayRow()
+
         HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->
             val month = thisMonth.plusMonths((page - START_PAGE).toLong())
             MonthGrid(month, data, hidden, today, viewModel.day, tap) { onOpen(it, data) }
@@ -147,6 +150,26 @@ fun FilterButton(active: Boolean, onClick: () -> Unit) {
     Box(Modifier.size(width = 28.dp, height = 22.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         LineIcon(IconPath.FILTER, if (active) Accent else Faint, size = 19.dp, strokeWidth = 1.7f)
         if (active) Box(Modifier.align(Alignment.TopEnd).padding(end = 2.dp).size(6.dp).background(Accent, CircleShape))
+    }
+}
+
+// 일~토 줄. 격자 카드의 윗부분(위쪽만 둥근 흰 바탕)이라 아래 격자와 한 카드로 이어져 보임
+@Composable
+private fun WeekdayRow() {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .background(Surface, RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+            .padding(start = 4.dp, end = 4.dp, top = 6.dp)
+            .line()
+            .padding(bottom = 5.dp),
+    ) {
+        SundayFirst.forEachIndexed { i, name ->
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Text(name, color = if (i == 0) Bad else if (i == 6) Sat else Muted, fontSize = 10.5.sp)
+            }
+        }
     }
 }
 
@@ -173,16 +196,9 @@ private fun MonthGrid(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-            .background(Surface, RoundedCornerShape(14.dp))
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .background(Surface, RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp))
+            .padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
     ) {
-        Row(Modifier.fillMaxWidth().line().padding(bottom = 5.dp)) {
-            SundayFirst.forEachIndexed { i, name ->
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(name, color = if (i == 0) Bad else if (i == 6) Sat else Muted, fontSize = 10.5.sp)
-                }
-            }
-        }
         repeat(weeks) { week ->
             val start = gridStart.plusDays(week * 7L)
             Week(start, month, today, selected, data, hidden, layoutWeek(events, start), isLast = week == weeks - 1, onDay, onOpen)
