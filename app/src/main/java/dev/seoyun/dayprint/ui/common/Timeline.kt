@@ -30,6 +30,7 @@ import dev.seoyun.dayprint.data.Occurrence
 import dev.seoyun.dayprint.data.Task
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.data.matches
+import dev.seoyun.dayprint.data.repeats
 import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.day.repeatBlockId
 import dev.seoyun.dayprint.ui.theme.Ink
@@ -187,4 +188,44 @@ fun RowScope.TitleSlot(state: TodayState, content: @Composable RowScope.(titleSi
             }
         }
     }
+}
+
+
+typealias TimelineEntry = Triple<TaskItem, String?, java.time.LocalDate?>
+
+// 할일들을 (카드, 날짜 글자, 정렬 날짜)로 펼치고 오래된 날짜가 위로 정렬. 날짜 없는 할일은 따로(later).
+// 반복 할일은 회차별로: 저장된(끝냈거나 옮긴) 회차 + 오늘 할 회차 + 다음 회차
+fun timelineEntries(
+    tasks: List<Task>,
+    data: CalendarData,
+    maker: CardMaker,
+    todayAll: List<TaskItem>,
+    today: java.time.LocalDate,
+): Pair<List<TimelineEntry>, List<TaskItem>> {
+    val occurrencesByTask = data.occurrences.groupBy { it.taskId }
+    val dated = mutableListOf<TimelineEntry>()
+    val later = mutableListOf<TaskItem>()
+    tasks.forEach { task ->
+        if (!task.repeats) {
+            val card = maker.of(task, null, task.startDate)
+            val at = task.doneAt
+            when {
+                at != null -> dated += Triple(card, entryLabel(card, at, today), entryKey(card, at))
+                task.dateType == DateType.DAY || task.dateType == DateType.RANGE ->
+                    dated += Triple(card, entryLabel(card, null, today), entryKey(card, null))
+                else -> later += card
+            }
+        } else {
+            val saved = occurrencesByTask[task.id].orEmpty()
+            val cards = mutableListOf<Pair<TaskItem, Long?>>()
+            saved.filter { !it.skipped }.forEach { cards += maker.of(task, it, it.movedTo ?: it.date) to it.doneAt }
+            todayAll.filter { it.task.id == task.id && it.occurrence != null && !it.done }.forEach { cards += it to null }
+            nextRepeat(task, saved, today)?.let { cards += maker.of(task, it.second, it.first) to null }
+            cards.distinctBy { it.first.key }.forEach { (card, at) ->
+                dated += Triple(card, entryLabel(card, at, today), entryKey(card, at))
+            }
+        }
+    }
+    val sorted = dated.sortedWith(compareBy<TimelineEntry>({ it.third ?: today }, { it.first.plan?.startMin ?: -1 }))
+    return sorted to later
 }
