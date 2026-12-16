@@ -22,6 +22,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -281,24 +285,33 @@ fun CategoryScreen(
                 Row(Modifier.fillMaxWidth().alpha(0f), verticalAlignment = Alignment.CenterVertically) {
                     HeaderDate(todayState.today, todayState.week, todayState.today, {}, {})
                 }
-                Row(
-                    Modifier.matchParentSize(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    val colors = if (category != null) listOf(category.color) else data.categories.filter { it.id in categoryIds }.map { it.color }.distinct().take(4)
-                    Heart(colors.map(::colorOf).ifEmpty { listOf(colorOf(null)) }, size = 34.dp)
-                    // 날짜 숫자 자리: 같은 44sp ExtraBold. 길면 한 줄에서 말줄임
-                    Text(
-                        category?.name ?: pickedGroup?.name.orEmpty(),
-                        Modifier.weight(1f, fill = false),
-                        color = Ink, fontSize = 44.sp, lineHeight = 44.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    // 연월·요일 자리: 소속 경로를 작게
-                    val path = if (pickedGroup != null) headTop?.name.orEmpty() else listOfNotNull(headTop?.name, headGroup?.name).joinToString(" › ")
-                    if (path.isNotEmpty()) {
-                        Text(path, Modifier.widthIn(max = 96.dp), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BoxWithConstraints(Modifier.matchParentSize()) {
+                    // 날짜 줄(위의 투명 HeaderDate)이 정한 높이 안에 한글 줄 높이(글꼴 패딩 포함)가 들어가는 최대 크기로 자동 계산.
+                    // 100sp 로 실제 재서 sp 당 줄 높이(px)를 구한 뒤 나눔. 최대 44sp = 오늘 탭 큰 날짜
+                    val measurer = rememberTextMeasurer()
+                    val density = LocalDensity.current
+                    val pxPerSp = remember(measurer, density) {
+                        measurer.measure("가Ag", TextStyle(fontSize = 100.sp, fontWeight = FontWeight.ExtraBold)).size.height / 100f
+                    }
+                    val titleSize = (constraints.maxHeight / pxPerSp * 0.97f).coerceIn(18f, 44f).sp
+                    Row(
+                        Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        val colors = if (category != null) listOf(category.color) else data.categories.filter { it.id in categoryIds }.map { it.color }.distinct().take(4)
+                        Heart(colors.map(::colorOf).ifEmpty { listOf(colorOf(null)) }, size = with(density) { (titleSize * 0.78f).toDp() })
+                        Text(
+                            category?.name ?: pickedGroup?.name.orEmpty(),
+                            Modifier.weight(1f, fill = false),
+                            color = Ink, fontSize = titleSize, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        // 연월·요일 자리: 소속 경로를 작게
+                        val path = if (pickedGroup != null) headTop?.name.orEmpty() else listOfNotNull(headTop?.name, headGroup?.name).joinToString(" › ")
+                        if (path.isNotEmpty()) {
+                            Text(path, Modifier.widthIn(max = 96.dp), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
