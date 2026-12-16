@@ -14,9 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +22,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,11 +44,7 @@ fun ModalSheet(
     action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Surface,
-    ) {
+    AppSheet(onClose) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Box(Modifier.fillMaxWidth().height(40.dp)) {
                 IconAction(IconPath.CLOSE, Muted, "취소", Modifier.align(Alignment.CenterStart).offset(x = (-10).dp), onClick = onClose)
@@ -67,7 +60,6 @@ fun ModalSheet(
             Column(
                 Modifier
                     .weight(1f, fill = false)
-                    .nestedScroll(KeepSheetStill)
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 16.dp),
                 content = content,

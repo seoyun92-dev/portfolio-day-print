@@ -13,11 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,9 +28,9 @@ import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.data.repeats
-import dev.seoyun.dayprint.ui.common.KeepSheetStill
 import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.calendar.events
+import dev.seoyun.dayprint.ui.common.AppSheet
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Ink
@@ -90,12 +87,8 @@ fun BlockSheet(
     val planned = plan.sumOf { it.end - it.startMin }
     val spent = done.sumOf { it.end - it.startMin }
 
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Surface,
-    ) {
-        Column(Modifier.fillMaxWidth().nestedScroll(KeepSheetStill).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
+    AppSheet(onClose) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
             // 윗줄 그룹 › 카테고리, 아랫줄 하트 · 이름 · 체크
             val top = data.allGroups.firstOrNull { it.id == group?.parentId }
             val path = listOfNotNull(top?.name, group?.name, if (task != null) category?.name else null).joinToString(" › ")

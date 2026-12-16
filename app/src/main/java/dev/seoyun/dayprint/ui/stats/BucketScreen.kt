@@ -1,8 +1,6 @@
 package dev.seoyun.dayprint.ui.stats
 
-import dev.seoyun.dayprint.ui.common.KeepSheetStill
 import dev.seoyun.dayprint.ui.theme.Sat
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -28,9 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.StatBucket
 import dev.seoyun.dayprint.data.StatGoal
 import dev.seoyun.dayprint.ui.calendar.CalendarData
+import dev.seoyun.dayprint.ui.common.AppSheet
 import dev.seoyun.dayprint.ui.common.ColorPicker
 import dev.seoyun.dayprint.ui.common.DeleteSheet
 import dev.seoyun.dayprint.ui.common.Heart
@@ -247,11 +244,7 @@ private fun BucketSheet(original: StatBucket?, data: CalendarData, viewModel: St
     }
     var removing by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Surface,
-    ) {
+    AppSheet(onClose) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconAction(IconPath.CLOSE, Muted, "취소", onClick = onClose)
@@ -264,7 +257,7 @@ private fun BucketSheet(original: StatBucket?, data: CalendarData, viewModel: St
                     onClose()
                 }
             }
-            Column(Modifier.weight(1f).nestedScroll(KeepSheetStill).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 BasicTextField(
                     name, { name = it },
                     Modifier.fillMaxWidth().underline(Accent).padding(vertical = 10.dp),

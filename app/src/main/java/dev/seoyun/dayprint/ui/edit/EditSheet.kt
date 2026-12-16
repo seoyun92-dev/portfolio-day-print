@@ -25,10 +25,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.TimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,7 +47,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -65,12 +62,12 @@ import dev.seoyun.dayprint.data.RepeatUnit
 import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.monthDayBit
 import dev.seoyun.dayprint.data.toLunar
+import dev.seoyun.dayprint.ui.common.AppSheet
 import dev.seoyun.dayprint.ui.common.ChoiceSheet
 import dev.seoyun.dayprint.ui.common.DeleteSheet
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
-import dev.seoyun.dayprint.ui.common.KeepSheetStill
 import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.common.ModalSheet
 import dev.seoyun.dayprint.ui.common.SheetCheck
@@ -103,11 +100,7 @@ fun EditSheet(viewModel: EditViewModel) {
     val category = categories.firstOrNull { it.id == draft.categoryId }
     val color = colorOf(category?.color)
 
-    ModalBottomSheet(
-        onDismissRequest = viewModel::close,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Surface,
-    ) {
+    AppSheet(viewModel::close) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.95f).padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(IconPath.CLOSE, Muted, "취소", Modifier.offset(x = (-15).dp)) { viewModel.close() }
@@ -120,7 +113,7 @@ fun EditSheet(viewModel: EditViewModel) {
                 IconAction(IconPath.CHECK, if (draft.title.isBlank()) Faint else Accent, "저장", Modifier.offset(x = 13.dp), size = 24.dp) { viewModel.save() }
             }
 
-            Column(Modifier.weight(1f).nestedScroll(KeepSheetStill).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 // 제목. 왼쪽 동그라미로 완료 (새 할일에는 없음)
                 Row(
                     Modifier.fillMaxWidth().underline(Accent, 1.5.dp).padding(vertical = 8.dp),
