@@ -109,6 +109,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
 
     var day by mutableStateOf<LocalDate?>(null) // 오늘 탭에서 보고 있는 날. null 이면 오늘
     var focusId by mutableStateOf<String?>(null) // 복사한 할일. 오늘 탭이 열리면 그 카드로 스크롤
+    var timeline by mutableStateOf(false) // 타임라인 보기. 월 보기에서 날짜를 눌러 오면 켜짐 (앱을 닫으면 일반 목록으로)
 
     private val data = today.flatMapLatest { dataOf(it, it) }
 

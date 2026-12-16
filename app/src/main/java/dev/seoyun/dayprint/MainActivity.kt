@@ -118,8 +118,11 @@ class MainActivity : ComponentActivity() {
                         val again = it == tab && categoryId == null
                         fromMonth = false
                         switchTab(it)
-                        // 오늘 탭에서 한 번 더 누르면 오늘로, 캘린더에서 한 번 더 누르면 월 보기로
-                        if (again && it == MainTab.TODAY) todayViewModel.day = null
+                        // 오늘 탭에서 한 번 더 누르면 오늘로(타임라인 보기도 해제), 캘린더에서 한 번 더 누르면 월 보기로
+                        if (again && it == MainTab.TODAY) {
+                            todayViewModel.day = null
+                            todayViewModel.timeline = false
+                        }
                         if (again && it == MainTab.CALENDAR) calendarViewModel.view = CalendarView.MONTH
                         categoryId = null
                     }
@@ -338,6 +341,7 @@ class MainActivity : ComponentActivity() {
                                         onDay = { date ->
                                             calendarViewModel.day = date
                                             switchTab(MainTab.TODAY)
+                                            todayViewModel.timeline = true // 캘린더에서 고를 때는 시간순으로 보고 싶을 때
                                             fromMonth = true
                                         },
                                         onSelectView = select,

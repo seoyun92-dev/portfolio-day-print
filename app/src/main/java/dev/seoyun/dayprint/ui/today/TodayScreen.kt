@@ -138,8 +138,8 @@ fun TodayScreen(
     }
 
     var filtering by remember { mutableStateOf(false) }
-    // 타임라인 보기 모드 (회전 등에는 유지, 앱을 다시 열면 일반 목록)
-    var timeline by rememberSaveable { mutableStateOf(false) }
+    // 타임라인 보기 모드 (앱을 다시 열면 일반 목록). 월 보기에서 날짜를 눌러 오면 켜진 채로 열림
+    val timeline = viewModel.timeline
     val periodList = rememberLazyListState()
     var periodJump by remember { mutableStateOf(0) }
     val period = remember(periodRaw) {
@@ -177,7 +177,7 @@ fun TodayScreen(
             header, realToday = today, onDay = go,
             action = {
                 // 기간 필터 중에는 날짜별 타임라인이 의미 없어서 전환 버튼을 숨김
-                if (period == null) TimelineButton(active = timeline) { timeline = !timeline }
+                if (period == null) TimelineButton(active = timeline) { viewModel.timeline = !timeline }
                 FilterButton(active = period != null) { filtering = true }
             },
             tabs = {
