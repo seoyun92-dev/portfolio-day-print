@@ -17,6 +17,7 @@ export interface Group extends Meta { name: string; parentId: string | null; isR
 export interface Category extends Meta { groupId: string; name: string; color: string; position: number; bucketId: string | null }
 export interface Task extends Meta {
   categoryId: string | null;
+  groupId: string | null; // 카테고리 없이 그룹까지만 고른 할일. 카테고리가 있으면 쓰지 않음
   title: string;
   memo: string;
   dateType: DateType;
@@ -83,7 +84,7 @@ export function addRow(s: Snapshot, tbl: string, m: Meta, d: Record<string, unkn
     case "tasks":
       s.tasks.push({
         ...m,
-        categoryId: str(d.categoryId), title: str(d.title) ?? "", memo: str(d.memo) ?? "",
+        categoryId: str(d.categoryId), groupId: str(d.groupId), title: str(d.title) ?? "", memo: str(d.memo) ?? "",
         dateType: (str(d.dateType) as DateType) ?? "DAY",
         startDate: date(d.startDate), endDate: date(d.endDate), followSince: date(d.followSince),
         allDay: bool(d.allDay), remindAt: num(d.remindAt), isDday: bool(d.isDday), isPinned: bool(d.isPinned),
@@ -135,7 +136,7 @@ export async function loadSnapshot(db: Db, userId: string, blocksFrom: string, b
 
 // ---- 저장: 모델 → 서버 행 (폰 SyncJson.of 와 같은 칸)
 export const taskData = (t: Task) => ({
-  categoryId: t.categoryId, title: t.title, memo: t.memo, dateType: t.dateType,
+  categoryId: t.categoryId, groupId: t.groupId, title: t.title, memo: t.memo, dateType: t.dateType,
   startDate: t.startDate, endDate: t.endDate, followSince: t.followSince, allDay: t.allDay, remindAt: t.remindAt,
   isDday: t.isDday, isPinned: t.isPinned, doneAt: t.doneAt, repeatUnit: t.repeatUnit, repeatDays: t.repeatDays,
   lunar: t.lunar, repeatFrom: t.repeatFrom, repeatUntil: t.repeatUntil, repeatStartMin: t.repeatStartMin, repeatEndMin: t.repeatEndMin,

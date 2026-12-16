@@ -13,6 +13,7 @@ export interface ViewItem {
   title: string;
   memo: string;
   categoryId: string | null;
+  groupId: string | null; // 카테고리 없이 고른 그룹
   categoryName: string | null;
   color: string | null;
   tags: string[]; // #그룹 #그룹
@@ -31,6 +32,7 @@ export interface ViewItem {
 }
 
 export interface ViewCategory { id: string; label: string; color: string; name: string }
+export interface ViewGroup { id: string; label: string } // 그룹 전체 경로 (고르는 목록용)
 export interface ViewTab { id: string; name: string; children: { id: string; name: string }[] }
 
 export interface TodayView {
@@ -38,6 +40,7 @@ export interface TodayView {
   realToday: string;
   tabs: ViewTab[];
   categories: ViewCategory[];
+  groupChoices: ViewGroup[];
   week: { date: string; colors: string[] }[];
   dday: { days: number; title: string } | null;
   open: ViewItem[];
@@ -76,6 +79,16 @@ export function categoryChoices(groups: Group[], categories: Category[]): ViewCa
     ...groups.filter((x) => x.parentId === g.id).flatMap((sub) => choices([g, sub])),
     ...choices([g]),
   ]);
+}
+
+// 그룹 줄 목록. 1차 그룹 다음에 그 아래 2차 그룹
+export function groupChoices(groups: Group[]): ViewGroup[] {
+  return groups
+    .filter((g) => !g.parentId)
+    .flatMap((g) => [
+      { id: g.id, label: g.name },
+      ...groups.filter((x) => x.parentId === g.id).map((x) => ({ id: x.id, label: `${g.name} › ${x.name}` })),
+    ]);
 }
 
 export function buildToday(snap: Snapshot, date: string, realToday: string, tzOffsetMin: number): TodayView {
@@ -150,7 +163,8 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
         plan = { id: "", updatedAt: 0, deleted: false, kind: "PLAN", date, startMin: task.repeatStartMin, endMin: task.repeatEndMin, taskId: task.id, categoryId: null };
       }
     }
-    const group = groupById.get(category?.groupId ?? "");
+    // 카테고리가 있으면 그 그룹, 없으면 할일에 직접 담은 그룹
+    const group = groupById.get(category?.groupId ?? task.groupId ?? "");
     return { task, category, group, top: groupById.get(group?.parentId ?? ""), subs, plan, occ };
   };
 
@@ -186,6 +200,7 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
       title: task.title,
       memo: task.memo,
       categoryId: task.categoryId,
+      groupId: task.categoryId ? null : (r.group?.id ?? null),
       categoryName: r.category?.name ?? null,
       color: r.category?.color ?? null,
       tags: names.map((n) => "#" + n.replace(/ /g, "")),
@@ -263,6 +278,7 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
       children: groups.filter((x) => x.parentId === g.id).map((x) => ({ id: x.id, name: x.name })),
     })),
     categories: categoryChoices(groups, snap.categories),
+    groupChoices: groupChoices(groups),
     week,
     dday,
     open: items.filter((x) => !done(x.r)).map((x) => x.v),

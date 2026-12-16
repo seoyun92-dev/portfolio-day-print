@@ -25,7 +25,7 @@ const TZ = 540;
 const U = "me";
 
 const taskBase = {
-  categoryId: null, title: "", memo: "", dateType: "DAY", startDate: null, endDate: null, followSince: null,
+  categoryId: null, groupId: null, title: "", memo: "", dateType: "DAY", startDate: null, endDate: null, followSince: null,
   allDay: false, remindAt: null, isDday: false, isPinned: false, doneAt: null, repeatUnit: "NONE", repeatDays: 0,
   lunar: false, repeatFrom: null, repeatUntil: null, repeatStartMin: null, repeatEndMin: null,
 };
@@ -227,6 +227,19 @@ describe("추가·수정·삭제", () => {
     const i = (await view()).open[0];
     expect(i).toMatchObject({ title: "문제 풀기", categoryName: "알고리즘", strong: "14:00", light: "– 16:00", memo: "3문제", progress: 0.5 });
     expect(i.subtasks.map((s) => s.title)).toEqual(["하나", "둘"]);
+  });
+
+  it("카테고리 없이 그룹만 골라 추가: 그 그룹 탭에 보이고, 카테고리를 고르면 그룹 값은 지워짐", async () => {
+    await seed(
+      row("groups", "g1", { name: "이직준비", parentId: null, isRoutine: false, position: 0 }),
+      row("categories", "c1", { groupId: "g1", name: "알고리즘", color: "#2f9e6b", position: 0, bucketId: null }),
+    );
+    await act({ type: "save", draft: draft({ title: "그룹만", groupId: "g1" }) });
+    const i = (await view()).open[0];
+    expect(i).toMatchObject({ title: "그룹만", categoryId: null, groupId: "g1", tags: ["#이직준비"] });
+    expect(i.groupIds).toContain("g1");
+    await act({ type: "save", draft: draft({ id: i.taskId, title: "그룹만", groupId: "g1", categoryId: "c1" }) });
+    expect((await view()).open[0]).toMatchObject({ categoryId: "c1", groupId: null });
   });
 
   it("수정: 제목·날짜·시간 해제·세부할일 삭제", async () => {

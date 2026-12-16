@@ -133,6 +133,7 @@ interface Draft {
   id?: string;
   title: string;
   categoryId: string | null;
+  groupId: string | null; // 카테고리 없이 고른 그룹
   dateType: DateType;
   date: string;
   endDate: string;
@@ -149,15 +150,15 @@ interface Draft {
 let counter = 0;
 const key = () => `k${++counter}`;
 
-const blankDraft = (title: string, date: string): Draft => ({
-  title, categoryId: null, dateType: "DAY", date, endDate: date, allDay: true, startMin: null, endMin: null,
+const blankDraft = (title: string, date: string, groupId: string | null = null): Draft => ({
+  title, categoryId: null, groupId, dateType: "DAY", date, endDate: date, allDay: true, startMin: null, endMin: null,
   isDday: false, memo: "", subtasks: [], occDate: null, repeat: null,
 });
 
 const draftOf = (i: ViewItem, viewDate: string): Draft => {
   const date = i.edit.startDate ?? viewDate;
   return {
-    id: i.taskId, title: i.title, categoryId: i.categoryId, dateType: i.dateType, date, endDate: i.edit.endDate ?? date,
+    id: i.taskId, title: i.title, categoryId: i.categoryId, groupId: i.groupId, dateType: i.dateType, date, endDate: i.edit.endDate ?? date,
     allDay: i.edit.allDay || i.edit.startMin == null, startMin: i.edit.startMin, endMin: i.edit.endMin,
     isDday: i.edit.isDday, memo: i.memo, subtasks: i.subtasks.map((s) => ({ k: key(), id: s.id, title: s.title, done: s.done })),
     occDate: i.occDate, repeat: i.repeat,
@@ -170,9 +171,10 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
   );
 }
 
-function Dialog({ initial, categories, onClose, onSave, onDelete, onSkip }: {
+function Dialog({ initial, categories, groups, onClose, onSave, onDelete, onSkip }: {
   initial: Draft;
   categories: TodayView["categories"];
+  groups: TodayView["groupChoices"];
   onClose: () => void;
   onSave: (d: Draft) => void;
   onDelete: () => void;
@@ -185,6 +187,7 @@ function Dialog({ initial, categories, onClose, onSave, onDelete, onSkip }: {
   const isNew = !initial.id;
   const someday = d.dateType === "FOLLOW" || d.dateType === "KEEP";
   const cat = categories.find((c) => c.id === d.categoryId);
+  const group = cat ? undefined : groups.find((g) => g.id === d.groupId);
   const marks = d.subtasks.filter((s) => s.title.trim());
   const doneCount = marks.filter((s) => s.done).length;
   const canSave = d.title.trim() !== "";
@@ -239,6 +242,8 @@ function Dialog({ initial, categories, onClose, onSave, onDelete, onSkip }: {
                 <span>{cat.name}</span>
                 <span className="path">{cat.label.split(" › ").slice(0, -1).join(" › ")}</span>
               </>
+            ) : group ? (
+              <span>{group.label} › <span className="mu">카테고리 없음</span></span>
             ) : (
               <span className="mu">없음</span>
             )}
@@ -247,11 +252,16 @@ function Dialog({ initial, categories, onClose, onSave, onDelete, onSkip }: {
         </div>
         {pickCat && (
           <div className="catlist">
-            <button type="button" className={`catopt${d.categoryId == null ? " on" : ""}`} onClick={() => { set({ categoryId: null }); setPickCat(false); }}>
+            <button type="button" className={`catopt${d.categoryId == null && !group ? " on" : ""}`} onClick={() => { set({ categoryId: null, groupId: null }); setPickCat(false); }}>
               <span className="mu">없음</span>
             </button>
+            {groups.map((g) => (
+              <button type="button" key={g.id} className={`catopt${group?.id === g.id ? " on" : ""}`} onClick={() => { set({ categoryId: null, groupId: g.id }); setPickCat(false); }}>
+                <span>{g.label} › <span className="mu">카테고리 없음</span></span>
+              </button>
+            ))}
             {categories.map((c) => (
-              <button type="button" key={c.id} className={`catopt${c.id === d.categoryId ? " on" : ""}`} onClick={() => { set({ categoryId: c.id }); setPickCat(false); }}>
+              <button type="button" key={c.id} className={`catopt${c.id === d.categoryId ? " on" : ""}`} onClick={() => { set({ categoryId: c.id, groupId: null }); setPickCat(false); }}>
                 <Heart colors={[c.color]} />
                 <span>{c.label}</span>
               </button>
@@ -479,7 +489,7 @@ export default function App() {
     await act({
       type: "save",
       draft: {
-        id: d.id, title: d.title.trim(), categoryId: d.categoryId, dateType: d.dateType, date: d.date,
+        id: d.id, title: d.title.trim(), categoryId: d.categoryId, groupId: d.categoryId ? null : d.groupId, dateType: d.dateType, date: d.date,
         endDate: d.dateType === "RANGE" && d.endDate > d.date ? d.endDate : d.date,
         allDay: d.allDay, startMin: d.allDay ? null : d.startMin, endMin: d.allDay ? null : d.endMin,
         isDday: d.isDday, memo: d.memo,
@@ -493,7 +503,7 @@ export default function App() {
     const title = text.trim();
     if (!title || !view) return;
     setText("");
-    await saveDraft(blankDraft(title, view.date));
+    await saveDraft(blankDraft(title, view.date, tab));
   };
 
   const logout = async () => {
@@ -568,7 +578,7 @@ export default function App() {
 
         <div className="inwrap">
           <div className="inl">
-            <button type="button" className="plus" onClick={() => setDialog(blankDraft(text.trim(), view.date))} aria-label="상세 설정으로 추가"><Svg d={I.plus} /></button>
+            <button type="button" className="plus" onClick={() => setDialog(blankDraft(text.trim(), view.date, tab))} aria-label="상세 설정으로 추가"><Svg d={I.plus} /></button>
             <input
               value={text}
               placeholder={view.date === realToday ? "할일 적기" : `${Number(mm)}월 ${Number(dd)}일 할일 적기`}
@@ -576,7 +586,7 @@ export default function App() {
               onKeyDown={(e) => {
                 if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
                 e.preventDefault();
-                if (e.shiftKey) { setDialog(blankDraft(text.trim(), view.date)); setText(""); } else void quickAdd();
+                if (e.shiftKey) { setDialog(blankDraft(text.trim(), view.date, tab)); setText(""); } else void quickAdd();
               }}
             />
             <button type="button" className="ent" onClick={() => void quickAdd()} disabled={!text.trim()} aria-label="추가"><Svg d={I.enter} /></button>
@@ -597,6 +607,7 @@ export default function App() {
           key={dialog.id ?? "new"}
           initial={dialog}
           categories={view.categories}
+          groups={view.groupChoices}
           onClose={() => setDialog(null)}
           onSave={saveDraft}
           onDelete={() => {
