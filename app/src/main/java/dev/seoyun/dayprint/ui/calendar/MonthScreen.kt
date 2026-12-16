@@ -331,10 +331,10 @@ private fun EventBar(
 }
 
 // 기간이거나 하루종일인 일정
-private fun CalendarEvent.isPeriod() = task.allDay || task.dateType == DateType.RANGE || start != end
+internal fun CalendarEvent.isPeriod() = task.allDay || task.dateType == DateType.RANGE || start != end
 
 // 하루 안의 시간이 정해진 일정인지
-private fun CalendarData.isTimed(event: CalendarEvent): Boolean {
+internal fun CalendarData.isTimed(event: CalendarEvent): Boolean {
     val task = event.task
     if (event.isPeriod()) return false
     return task.repeatStartMin != null ||

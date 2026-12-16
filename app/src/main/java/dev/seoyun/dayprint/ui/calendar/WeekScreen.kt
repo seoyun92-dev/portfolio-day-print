@@ -143,9 +143,10 @@ fun WeekScreen(
             // 오늘은 계획 | 실행 두 칸이라 넓게
             val weights = days.map { if (it == today) 2f else 1f }
             val bars = remember(data, start, today, hidden) {
-                val ranges = data.events(start, start.plusDays(6), today)
-                    .filter { it.task.dateType == DateType.RANGE && data.filterId(it.task.categoryId) !in hidden }
-                layoutWeek(ranges, start)
+                // 상단 막대: 기간 → 하루종일 → 따라오는 할일 (카드 정렬과 같은 순서). 시간이 정해진 일정은 아래 시간표에 있음
+                val top = data.events(start, start.plusDays(6), today)
+                    .filter { barRank(data, it) != null && data.filterId(it.task.categoryId) !in hidden }
+                layoutWeek(top, start) { barRank(data, it) ?: 0 }
             }
             val painted = remember(data, rows, start, today, hidden) {
                 days.map { day -> kindsOf(day, today).map { it to data.painted(rows, day, today, it, hidden) } }
@@ -190,7 +191,7 @@ fun WeekScreen(
                     }
                 }
 
-                Bars(bars, start, today, weights)
+                Bars(bars, start, today, weights, data)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
 
                 Row(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
@@ -235,9 +236,18 @@ fun WeekScreen(
 private fun Modifier.todayTint(today: Boolean) =
     if (today) background(lerp(Surface, Accent, 0.03f)) else this
 
-// 요일 아래 기간 할일 막대 (월 보기와 같은 모양: 배경만, 각지게)
+// 상단 막대에 올릴 일정의 순서. 0 기간, 1 하루종일(시간 없음), 2 따라오는 할일. 시간이 정해진 일정은 null (막대에 안 올림)
+private fun barRank(data: CalendarData, event: CalendarEvent): Int? = when {
+    event.task.dateType == DateType.RANGE -> 0
+    event.task.dateType == DateType.FOLLOW -> 2
+    event.isPeriod() -> 1
+    event.task.dateType == DateType.DAY && !data.isTimed(event) -> 1
+    else -> null
+}
+
+// 요일 아래 상단 막대 (월 보기와 같은 모양: 각지게)
 @Composable
-private fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, today: LocalDate, weights: List<Float>) {
+private fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, today: LocalDate, weights: List<Float>, data: CalendarData) {
     if (placed.isEmpty()) return
     val end = start.plusDays(6)
     val lanes = minOf(placed.maxOf { it.second } + 1, MAX_BARS)
@@ -257,7 +267,14 @@ private fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, today
                     .width(width - 2.dp)
                     .height(13.dp)
                     .alpha(if (event.done) 0.4f else if (event.end < today) 0.6f else 1f)
-                    .background(lerp(Surface, color, 0.22f)),
+                    .then(
+                        // 월 보기와 같은 모양: 기간은 진한 배경, 하루종일은 옅은 배경, 따라오는 할일은 글자만
+                        when (barRank(data, event)) {
+                            0 -> Modifier.background(lerp(Surface, color, 0.22f))
+                            1 -> Modifier.background(lerp(Surface, color, 0.12f))
+                            else -> Modifier
+                        },
+                    ),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(

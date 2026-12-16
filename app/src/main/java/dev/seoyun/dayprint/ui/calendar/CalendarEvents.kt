@@ -88,13 +88,15 @@ fun CalendarData.doneColors(date: LocalDate, hidden: Set<String>): List<String> 
 }
 
 // 한 주 안에서 겹치지 않게 줄을 정함. 먼저 시작하고 긴 것부터 위에
-fun layoutWeek(events: List<CalendarEvent>, weekStart: LocalDate): List<Pair<CalendarEvent, Int>> {
+// rank 가 있으면 그 순서(작은 것이 위)가 먼저, 그 안에서 시작·긴 것 순
+fun layoutWeek(events: List<CalendarEvent>, weekStart: LocalDate, rank: (CalendarEvent) -> Int = { 0 }): List<Pair<CalendarEvent, Int>> {
     val weekEnd = weekStart.plusDays(6)
     val lanes = mutableListOf<LocalDate>() // 줄마다 마지막으로 차 있는 날
     return events
         .filter { it.end >= weekStart && it.start <= weekEnd }
         .sortedWith(
-            compareBy<CalendarEvent> { maxOf(it.start, weekStart) }
+            compareBy<CalendarEvent> { rank(it) }
+                .thenBy { maxOf(it.start, weekStart) }
                 .thenByDescending { it.end }
                 .thenBy { it.task.repeatStartMin ?: Int.MAX_VALUE }
                 .thenBy { it.task.title },
