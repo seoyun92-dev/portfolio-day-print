@@ -263,21 +263,22 @@ fun CategoryScreen(
                 Box(Modifier.size(width = 40.dp, height = 22.dp).clickable(onClick = LocalOpenMenu.current), contentAlignment = Alignment.CenterStart) {
                     LineIcon(IconPath.MENU, Ink, size = 22.dp)
                 }
-                val bold = SpanStyle(color = Ink, fontWeight = FontWeight.Bold)
-                Text(
-                    buildAnnotatedString {
-                        append("남은 할일 ")
-                        withStyle(bold) { append("$openCount") }
-                        append(" · 이번 달 실행 ")
-                        withStyle(bold) { append(duration(minutes)) }
-                    },
-                    Modifier.weight(1f).padding(start = 8.dp),
-                    color = Muted, fontSize = 11.5.sp, textAlign = TextAlign.End,
-                )
             }
             Column {
+            // ☰ 줄과 제목 사이의 요약 줄. 오른쪽 끝은 오늘 탭 오른쪽 여백(Pad)에 맞춤
+            val bold = SpanStyle(color = Ink, fontWeight = FontWeight.Bold)
+            Text(
+                buildAnnotatedString {
+                    append("남은 할일 ")
+                    withStyle(bold) { append("$openCount") }
+                    append(" · 이번 달 실행 ")
+                    withStyle(bold) { append(duration(minutes)) }
+                },
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                color = Muted, fontSize = 11.5.sp, textAlign = TextAlign.End,
+            )
             Row(
-                Modifier.padding(top = 12.dp),
+                Modifier.padding(top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
