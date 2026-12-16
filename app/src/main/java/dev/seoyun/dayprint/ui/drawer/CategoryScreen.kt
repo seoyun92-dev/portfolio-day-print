@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -50,6 +51,7 @@ import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.common.IconPath
+import dev.seoyun.dayprint.ui.common.LocalHeaderActions
 import dev.seoyun.dayprint.ui.common.LocalOpenMenu
 import dev.seoyun.dayprint.ui.day.duration
 import dev.seoyun.dayprint.ui.day.repeatBlockId
@@ -60,6 +62,7 @@ import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.today.SectionTitle
+import dev.seoyun.dayprint.ui.today.DdayLine
 import dev.seoyun.dayprint.ui.today.Pad
 import dev.seoyun.dayprint.ui.today.TodayHeaderHeight
 import dev.seoyun.dayprint.ui.today.TabLabel
@@ -272,8 +275,9 @@ fun CategoryScreen(
                     color = Muted, fontSize = 11.5.sp, textAlign = TextAlign.End,
                 )
             }
+            Column {
             Row(
-                Modifier.padding(top = 12.dp, bottom = 10.dp),
+                Modifier.padding(top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -287,6 +291,22 @@ fun CategoryScreen(
                         Text(path, Modifier.alignByBaseline(), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+            }
+            // 오늘 탭 머리글과 같은 규칙: 앱 전체에서 핀한 D-day. 없으면 D-day 개수, 그것도 없으면 같은 높이의 빈 자리
+            // (어느 모아보기든 제목 위치가 같게)
+            val actions = LocalHeaderActions.current
+            val dday = todayState.dday
+            if (dday != null) {
+                DdayLine(dday.first, dday.second, actions.openDday)
+            } else if (todayState.ddays.isNotEmpty()) {
+                Text(
+                    "D-DAY ${todayState.ddays.size}",
+                    Modifier.padding(top = 10.dp).clickable(onClick = actions.openDday),
+                    color = Muted, fontSize = 12.sp,
+                )
+            } else {
+                Spacer(Modifier.height(32.dp))
+            }
             }
         }
 

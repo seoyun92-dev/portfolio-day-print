@@ -244,15 +244,7 @@ fun Header(
         }
         val dday = state.dday
         if (dday != null) {
-            val (days, title) = dday
-            Row(Modifier.padding(top = 10.dp).clickable(onClick = actions.openDday), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    ddayText(days),
-                    Modifier.background(lerp(Surface, Bad, 0.12f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
-                    color = Bad, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
-                )
-                Text(title, Modifier.padding(start = 7.dp), fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            DdayLine(dday.first, dday.second, actions.openDday)
         } else if (state.ddays.isNotEmpty()) {
             // 핀이 없어도 목록은 열 수 있게
             Text(
@@ -261,6 +253,19 @@ fun Header(
                 color = Muted, fontSize = 12.sp,
             )
         }
+    }
+}
+
+// 머리글의 D-day 줄: 빨간 배지 + 이름. 모아보기 화면도 같이 씀
+@Composable
+fun DdayLine(days: Long, title: String, onClick: () -> Unit) {
+    Row(Modifier.padding(top = 10.dp).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            ddayText(days),
+            Modifier.background(lerp(Surface, Bad, 0.12f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
+            color = Bad, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+        )
+        Text(title, Modifier.padding(start = 7.dp), fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
