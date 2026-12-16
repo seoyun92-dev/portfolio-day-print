@@ -1,6 +1,8 @@
 package dev.seoyun.dayprint.ui.stats
 
+import dev.seoyun.dayprint.ui.common.KeepSheetStill
 import dev.seoyun.dayprint.ui.theme.Sat
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -262,7 +264,7 @@ private fun BucketSheet(original: StatBucket?, data: CalendarData, viewModel: St
                     onClose()
                 }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(1f).nestedScroll(KeepSheetStill).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 BasicTextField(
                     name, { name = it },
                     Modifier.fillMaxWidth().underline(Accent).padding(vertical = 10.dp),

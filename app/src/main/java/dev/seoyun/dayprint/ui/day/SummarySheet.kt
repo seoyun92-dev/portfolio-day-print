@@ -1,11 +1,13 @@
 package dev.seoyun.dayprint.ui.day
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.heightIn
 import java.time.temporal.ChronoUnit
 import dev.seoyun.dayprint.data.repeats
 import androidx.compose.runtime.remember
+import dev.seoyun.dayprint.ui.common.KeepSheetStill
 import dev.seoyun.dayprint.ui.calendar.blocksIn
 import dev.seoyun.dayprint.ui.calendar.progressIn
 import dev.seoyun.dayprint.ui.calendar.Period
@@ -288,7 +290,7 @@ private fun SummaryBody(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Surface,
     ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).nestedScroll(KeepSheetStill).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(title, Modifier.weight(1f), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(dateText, color = Muted, fontSize = 11.5.sp)

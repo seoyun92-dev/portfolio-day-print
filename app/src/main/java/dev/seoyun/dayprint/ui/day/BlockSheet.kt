@@ -17,6 +17,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.data.repeats
+import dev.seoyun.dayprint.ui.common.KeepSheetStill
 import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.calendar.events
 import dev.seoyun.dayprint.ui.common.Heart
@@ -93,7 +95,7 @@ fun BlockSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Surface,
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
+        Column(Modifier.fillMaxWidth().nestedScroll(KeepSheetStill).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
             // 윗줄 그룹 › 카테고리, 아랫줄 하트 · 이름 · 체크
             val top = data.allGroups.firstOrNull { it.id == group?.parentId }
             val path = listOfNotNull(top?.name, group?.name, if (task != null) category?.name else null).joinToString(" › ")
