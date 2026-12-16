@@ -1,5 +1,9 @@
 package dev.seoyun.dayprint.ui.today
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
 import dev.seoyun.dayprint.ui.common.LocalCopyTask
@@ -119,8 +123,12 @@ fun TaskCard(
     onEdit: () -> Unit,
     showWhen: Boolean = true, // 언젠가 화면은 묶음 제목이 대신함
     dateLabel: String? = null, // 오늘이 아닌 날의 카드 (카테고리 모아보기)
+    highlight: List<String> = emptyList(), // 검색어(소문자). 있으면 제목·메모·세부할일에서 일치하는 글자를 강조하고, 세부할일에 있으면 펼쳐 둠
 ) {
-    var expanded by rememberSaveable(item.key) { mutableStateOf(false) }
+    // 사용자가 직접 접고 편 적이 없으면 검색어가 세부할일에 있을 때만 펼쳐 둠. 직접 누른 뒤에는 그 상태를 따름
+    var picked by rememberSaveable(item.key) { mutableStateOf<Boolean?>(null) }
+    val inSubtasks = highlight.isNotEmpty() && item.subtasks.any { sub -> highlight.any { it in sub.title.lowercase() } }
+    val expanded = picked ?: inSubtasks
     var copying by remember { mutableStateOf(false) }
     val copyTask = LocalCopyTask.current
     val paintTask = LocalPaintTask.current
@@ -186,7 +194,7 @@ fun TaskCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Check(item.done, color, 15, onToggle)
                     Text(
-                        item.task.title,
+                        highlighted(item.task.title, highlight),
                         Modifier.weight(1f),
                         color = if (item.done) Muted else Ink,
                         textDecoration = if (item.done) TextDecoration.LineThrough else null,
@@ -194,8 +202,9 @@ fun TaskCard(
                     )
                     if (item.subtasks.isNotEmpty()) {
                         Box(Modifier.size(28.dp).clickable {
-                            expanded = !expanded
-                            reveal = expanded
+                            val next = !expanded
+                            picked = next
+                            reveal = next
                         }, contentAlignment = Alignment.Center) {
                             LineIcon(if (expanded) IconPath.DOWN else IconPath.RIGHT, Muted, size = 14.dp)
                         }
@@ -212,7 +221,7 @@ fun TaskCard(
                 }
 
                 if (item.task.memo.isNotEmpty()) {
-                    Text(item.task.memo, Modifier.padding(start = 25.dp), color = Muted, fontSize = 12.sp)
+                    Text(highlighted(item.task.memo, highlight), Modifier.padding(start = 25.dp), color = Muted, fontSize = 12.sp)
                 }
 
                 if (item.subtasks.isNotEmpty()) {
@@ -243,7 +252,7 @@ fun TaskCard(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Check(subtask.done, color, 13) { onToggleSubtask(subtask) }
                                 Text(
-                                    subtask.title,
+                                    highlighted(subtask.title, highlight),
                                     Modifier.weight(1f),
                                     color = if (subtask.done) Muted else Ink,
                                     textDecoration = if (subtask.done) TextDecoration.LineThrough else null,
@@ -260,6 +269,29 @@ fun TaskCard(
                     }
                 }
             }
+        }
+    }
+}
+
+// 검색어와 일치하는 글자에 연한 강조색 배경. 띄어쓰기로 나눈 단어마다, 대소문자 구분 없이 (terms 는 소문자)
+private fun highlighted(text: String, terms: List<String>): AnnotatedString {
+    val lower = text.lowercase()
+    if (terms.isEmpty() || lower.length != text.length) return AnnotatedString(text)
+    val marked = BooleanArray(text.length)
+    terms.filter { it.isNotEmpty() }.forEach { term ->
+        var at = lower.indexOf(term)
+        while (at >= 0) {
+            for (i in at until at + term.length) marked[i] = true
+            at = lower.indexOf(term, at + 1)
+        }
+    }
+    return buildAnnotatedString {
+        var i = 0
+        while (i < text.length) {
+            var j = i
+            while (j < text.length && marked[j] == marked[i]) j++
+            if (marked[i]) withStyle(SpanStyle(background = Accent.copy(alpha = 0.22f))) { append(text.substring(i, j)) } else append(text.substring(i, j))
+            i = j
         }
     }
 }

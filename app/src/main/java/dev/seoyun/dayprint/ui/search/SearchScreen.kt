@@ -193,7 +193,7 @@ fun SearchScreen(
                     is ListRow.Card -> TaskCard(
                         row.item, today,
                         { onToggle(row.item) }, { onToggleSubtask(row.item, it) }, { onEdit(row.item) },
-                        dateLabel = row.date,
+                        dateLabel = row.date, highlight = terms,
                     )
                 }
             }
@@ -201,7 +201,7 @@ fun SearchScreen(
             if (later.isNotEmpty()) {
                 item { SectionTitle("언젠가", later.size) }
                 items(later, key = { "later:${it.key}" }) { item ->
-                    TaskCard(item, today, { onToggle(item) }, { onToggleSubtask(item, it) }, { onEdit(item) }, dateLabel = null)
+                    TaskCard(item, today, { onToggle(item) }, { onToggleSubtask(item, it) }, { onEdit(item) }, dateLabel = null, highlight = terms)
                 }
             }
             if (count == 0) {
