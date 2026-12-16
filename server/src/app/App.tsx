@@ -82,10 +82,10 @@ function Card({ item, onToggle, onSub, onEdit }: {
   const color = item.color ?? NO_CATEGORY;
   const doneCount = item.subtasks.filter((s) => s.done).length;
   return (
-    <article className={`card${item.categoryName ? "" : " nocat"}`} style={{ "--c": color } as React.CSSProperties}>
+    <article className={`card${item.categoryName || item.groupId ? "" : " nocat"}`} style={{ "--c": color } as React.CSSProperties}>
       <div className="ch">
-        {item.categoryName && <span className="rb"><b>{item.categoryName}</b></span>}
-        <span className="tg">{item.categoryName ? item.tags.join(" ") : ""}</span>
+        {(item.categoryName || item.groupId) && <span className="rb"><b>{item.categoryName ?? "카테고리 없음"}</b></span>}
+        <span className="tg">{item.tags.join(" ")}</span>
         <span className="wh">
           <b>{item.strong}</b>
           {item.light && <span>{item.light}</span>}

@@ -143,6 +143,7 @@ fun TaskCard(
         }
     }
     val color = colorOf(item.category?.color)
+    val hasRibbon = item.category != null || item.group != null // 카테고리 없이 그룹만 고른 할일도 리본(중립색)
     val radius = with(LocalDensity.current) { 12.dp.toPx() }
 
     Box(
@@ -165,12 +166,12 @@ fun TaskCard(
         Column(Modifier.padding(top = 10.dp, bottom = 10.dp)) {
             // 머리줄: 카테고리 리본(왼쪽으로 8dp 걸침) · #그룹 · 날짜
             Row(
-                Modifier.fillMaxWidth().height(24.dp).padding(start = if (item.category == null) 12.dp else 0.dp, end = 12.dp),
+                Modifier.fillMaxWidth().height(24.dp).padding(start = if (hasRibbon) 0.dp else 12.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                item.category?.let { RibbonTag(it.name, color, Modifier.offset(x = (-8).dp)) }
+                if (hasRibbon) RibbonTag(item.category?.name ?: "카테고리 없음", color, Modifier.offset(x = (-8).dp))
                 Text(
-                    if (item.category == null) "" else groupTags(item.topGroup?.name, item.group?.name),
+                    groupTags(item.topGroup?.name, item.group?.name), // 카테고리 없이 그룹만 고른 할일도 #그룹
                     Modifier.weight(1f).padding(end = 6.dp),
                     color = Faint, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
