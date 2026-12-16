@@ -138,6 +138,8 @@ fun TodayScreen(
     }
 
     var filtering by remember { mutableStateOf(false) }
+    val periodList = rememberLazyListState()
+    var periodJump by remember { mutableStateOf(0) }
     val period = remember(periodRaw) {
         periodRaw.split(",").takeIf { it.size == 2 }?.let { LocalDate.parse(it[0]) to LocalDate.parse(it[1]) }
     }
@@ -192,7 +194,14 @@ fun TodayScreen(
             viewModel.focusId = null
         }
         val range = period
-        if (range != null) PeriodList(periodShown, real.today, viewModel, onEdit) else Box(Modifier.weight(1f).fillMaxWidth()) {
+        if (range != null) Box(Modifier.weight(1f).fillMaxWidth()) {
+            PeriodList(periodShown, real.today, periodList, periodJump, viewModel, onEdit)
+            // 날짜 일 보기와 같은 "오늘" 버튼. 기간 목록에서는 항상 보이고, 오늘에 가장 가까운 항목으로 감(기간 필터는 유지)
+            PeriodRow(
+                null, "오늘", onLabel = {}, onReset = { periodJump++ },
+                modifier = if (periodList.canScrollBackward) Modifier.background(Bg) else Modifier,
+            )
+        } else Box(Modifier.weight(1f).fillMaxWidth()) {
             HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { index ->
                 val day = today.plusDays((index - TODAY_INDEX).toLong())
                 val pageFlow = remember(day) { viewModel.stateOf(day) }
