@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -101,7 +102,7 @@ fun TimelineList(
             item { SectionTitle("하루종일·기간", top.size) }
             items(top, key = { "top:${it.key}" }) { item ->
                 // 기간 일정은 날짜가 카드에 보이게, 하루종일은 시간 열의 글자로 충분
-                LabelRow("하루종일", item, today, viewModel, onEdit, showWhen = item.task.dateType == DateType.RANGE)
+                LabelRow(if (item.task.dateType == DateType.RANGE) "기간" else "하루종일", item, today, viewModel, onEdit, showWhen = item.task.dateType == DateType.RANGE)
             }
         }
         itemsIndexed(slots, key = { _, slot -> "slot:${slot.item.key}:${slot.block.id}" }) { index, slot ->
@@ -135,7 +136,7 @@ private fun LabelRow(
         Text(
             label,
             Modifier.align(Alignment.CenterStart).width(TimeCol), // 카드 높이의 세로 가운데
-            color = lerp(Muted, item.tone(), 0.6f), fontSize = 11.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1,
+            color = lerp(Ink, item.tone(), 0.72f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, // PC 시안: 카드 색 72% + 글자색 28%
         )
     }
 }
@@ -156,7 +157,8 @@ private fun TimelineRow(
     val nextColor = next?.item?.tone() ?: color
     val start = slot.block.startMin
     val end = slot.block.endMin
-    val textColor = lerp(Muted, color, 0.6f)
+    val startColor = lerp(Ink, color, 0.72f) // 시작 시간: 카드 색 72% + 글자색 28%, 굵게 (PC 시안)
+    val endColor = Muted // 종료 시간: 더 옅게, 보통 굵기
 
     Box(
         Modifier
@@ -182,7 +184,7 @@ private fun TimelineRow(
                     )
                 }
                 // 점. 지금 시간이면 둘레에 은은한 빛
-                fun dotAt(y: Float) {
+                fun dotAt(y: Float, hollow: Boolean) {
                     if (live) {
                         // 점 둘레로 번지는 빛: 가운데는 진하고 바깥으로 갈수록 투명
                         val reach = dot * 4.2f
@@ -194,10 +196,16 @@ private fun TimelineRow(
                             reach, Offset(x, y),
                         )
                     }
-                    drawCircle(color, dot, Offset(x, y))
+                    if (hollow) {
+                        // 종료 점: 속이 빈 링 (바깥 지름은 시작 점과 같게)
+                        drawCircle(Surface, dot, Offset(x, y))
+                        drawCircle(color, dot - 1.dp.toPx(), Offset(x, y), style = Stroke(2.dp.toPx()))
+                    } else {
+                        drawCircle(color, dot, Offset(x, y))
+                    }
                 }
-                dotAt(startY)
-                if (endY != null) dotAt(endY)
+                dotAt(startY, hollow = false)
+                if (endY != null) dotAt(endY, hollow = true)
             },
     ) {
         Box(Modifier.padding(start = TimeCol + CardGap)) {
@@ -208,17 +216,16 @@ private fun TimelineRow(
                 glow = live,
             )
         }
-        val weight = if (live) FontWeight.Bold else FontWeight.Medium
         Text(
             clockText(start),
             Modifier.align(Alignment.TopStart).width(TimeCol).offset(y = LabelTop),
-            color = textColor, fontSize = 11.sp, fontWeight = weight, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center, maxLines = 1,
+            color = startColor, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center, maxLines = 1,
         )
         if (end != null) {
             Text(
                 clockText(end),
                 Modifier.align(Alignment.BottomStart).width(TimeCol).offset(y = -LabelTop),
-                color = textColor, fontSize = 11.sp, fontWeight = weight, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center, maxLines = 1,
+                color = endColor, fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center, maxLines = 1,
             )
         }
     }
