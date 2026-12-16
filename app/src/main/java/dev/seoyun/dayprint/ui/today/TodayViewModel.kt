@@ -97,6 +97,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
     private val tab = MutableStateFlow<String?>(null)
 
     var day by mutableStateOf<LocalDate?>(null) // 오늘 탭에서 보고 있는 날. null 이면 오늘
+    var focusId by mutableStateOf<String?>(null) // 복사한 할일. 오늘 탭이 열리면 그 카드로 스크롤
 
     private val data = today.flatMapLatest { dataOf(it, it) }
 

@@ -132,6 +132,11 @@ fun TodayScreen(
         // 날짜마다의 목록 스크롤 상태
         val lists = remember { mutableStateMapOf<LocalDate, LazyListState>() }
         var addedId by remember { mutableStateOf<String?>(null) } // 방금 추가한 할일, 목록에 나타나면 그 카드로 이동
+        // 다른 화면에서 복사한 할일도 같은 방식으로 이동
+        LaunchedEffect(viewModel.focusId) {
+            viewModel.focusId?.let { addedId = it }
+            viewModel.focusId = null
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { index ->
                 val day = today.plusDays((index - TODAY_INDEX).toLong())

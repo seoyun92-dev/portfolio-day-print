@@ -71,6 +71,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
 
     var draft by mutableStateOf<TaskDraft?>(null)
         private set
+    private var afterCopy: ((String, LocalDate) -> Unit)? = null // 복사해 저장되면 새 할일 id와 날짜를 알려 줌
 
     val categories = combine(
         db.categoryDao().observeGroups(),
@@ -165,12 +166,15 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
 
     fun close() {
         draft = null
+        afterCopy = null
     }
 
     fun save() {
         val d = draft ?: return
         if (d.title.isBlank()) return
         draft = null // 두 번 눌러도 한 번만 저장
+        val copied = afterCopy
+        afterCopy = null
         viewModelScope.launch {
             db.withTransaction {
                 val base = d.original ?: Task(title = d.title.trim(), dateType = d.dateType)
@@ -249,13 +253,14 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     d.block?.let { db.timeBlockDao().save(it.copy(deleted = true, updatedAt = now())) }
                 }
+                copied?.invoke(task.id, d.date)
             }
         }
     }
 
     // 고른 날에 새 할일로 복사. 완료 체크와 실행 기록은 비우고, 반복 할일은 그날 하루만
     // edit 이면 저장하지 않고 채워진 '할일 추가' 화면을 엶
-    fun copy(item: TaskItem, date: LocalDate, edit: Boolean) = viewModelScope.launch {
+    fun copy(item: TaskItem, date: LocalDate, edit: Boolean, onSaved: (String, LocalDate) -> Unit = { _, _ -> }) = viewModelScope.launch {
         val source = item.task
         val today = LocalDate.now()
         val start = source.startDate
@@ -277,6 +282,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
             isDday = source.isDday, memo = source.memo,
             subtasks = item.subtasks.mapIndexed { index, it -> Subtask(taskId = "", title = it.title, position = index) },
         )
+        afterCopy = onSaved
         if (!edit) save()
     }
 

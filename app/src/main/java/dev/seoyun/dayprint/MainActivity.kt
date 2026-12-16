@@ -146,7 +146,16 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     LocalOpenMenu provides { scope.launch { drawer.open() } },
                     LocalHeaderActions provides headerActions,
-                    LocalCopyTask provides { item, date, edit -> editViewModel.copy(item, date, edit) },
+                    LocalCopyTask provides { item, date, edit ->
+                        editViewModel.copy(item, date, edit) { id, day ->
+                            // 복사된 날의 오늘 탭으로 가서 그 카드로 스크롤
+                            categoryId = null
+                            fromMonth = false
+                            switchTab(MainTab.TODAY)
+                            todayViewModel.day = day.takeIf { it != today.today }
+                            todayViewModel.focusId = id
+                        }
+                    },
                     LocalPaintTask provides { item ->
                         val now = today.today
                         val start = item.task.startDate
