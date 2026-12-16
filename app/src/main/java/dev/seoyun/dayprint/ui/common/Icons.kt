@@ -23,6 +23,7 @@ object IconPath {
     const val COPY = "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"
     const val PLUS = "M12 5v14 M5 12h14"
     const val ENTER = "M20 4v7a4 4 0 0 1-4 4H4 M9 10l-5 5 5 5"
+    const val SEARCH = "M11 3a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M21 21l-4.3-4.3"
     const val MENU = "M3 6h18 M3 12h18 M3 18h18"
     const val CHECK = "M5 12.5l4.5 4.5L19 7"
     const val LEFT = "M15 6l-6 6 6 6"

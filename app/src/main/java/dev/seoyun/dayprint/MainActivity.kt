@@ -56,6 +56,7 @@ import dev.seoyun.dayprint.ui.drawer.GroupDrawer
 import dev.seoyun.dayprint.ui.drawer.GroupViewModel
 import dev.seoyun.dayprint.ui.edit.EditSheet
 import dev.seoyun.dayprint.ui.edit.EditViewModel
+import dev.seoyun.dayprint.ui.search.SearchScreen
 import dev.seoyun.dayprint.ui.someday.SomedayScreen
 import dev.seoyun.dayprint.ui.theme.DayprintTheme
 import dev.seoyun.dayprint.ui.today.TodayScreen
@@ -254,6 +255,19 @@ class MainActivity : ComponentActivity() {
                                     onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
                                     onAddDetail = { editViewModel.openNew(it, today.today, DateType.KEEP) },
                                     onSummary = { summary = SummaryRequest(today.today, it, null) },
+                                    bottomBar = bottomBar,
+                                )
+                            }
+                            MainTab.SEARCH -> {
+                                BackHandler { tab = MainTab.TODAY }
+                                val data by calendarViewModel.data.collectAsState()
+                                val rows by dayViewModel.rows.collectAsState()
+                                val pickItems by editViewModel.pickItems.collectAsState()
+                                SearchScreen(
+                                    data, rows, today, pickItems,
+                                    onToggle = { todayViewModel.toggleTask(it) },
+                                    onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
+                                    onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
                                     bottomBar = bottomBar,
                                 )
                             }

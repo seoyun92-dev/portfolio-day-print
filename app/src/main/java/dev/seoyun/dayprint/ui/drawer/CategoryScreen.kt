@@ -53,7 +53,16 @@ import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.data.matches
 import dev.seoyun.dayprint.data.repeats
 import dev.seoyun.dayprint.ui.calendar.CalendarData
+import dev.seoyun.dayprint.ui.common.CardMaker
 import dev.seoyun.dayprint.ui.common.Heart
+import dev.seoyun.dayprint.ui.common.ListRow
+import dev.seoyun.dayprint.ui.common.PeriodHeader
+import dev.seoyun.dayprint.ui.common.TitleSlot
+import dev.seoyun.dayprint.ui.common.doneDay
+import dev.seoyun.dayprint.ui.common.entryKey
+import dev.seoyun.dayprint.ui.common.entryLabel
+import dev.seoyun.dayprint.ui.common.nextRepeat
+import dev.seoyun.dayprint.ui.common.periodRows
 import dev.seoyun.dayprint.ui.day.duration
 import dev.seoyun.dayprint.ui.day.repeatBlockId
 import dev.seoyun.dayprint.ui.today.QuickAdd
@@ -109,26 +118,8 @@ fun CategoryScreen(
     val occurrencesByTask = data.occurrences.groupBy { it.taskId }
     val rowIds = rows.map { it.id }.toSet()
 
-    fun cardOf(task: Task, occurrence: Occurrence?, date: LocalDate?): TaskItem {
-        var own = data.subtasks.filter { it.taskId == task.id }
-        // 세부할일 체크는 회차마다 따로
-        if (occurrence != null) own = own.map { it.copy(done = it.id in occurrence.checkedIds) }
-        val plans = rows.filter { !it.deleted && it.kind == BlockKind.PLAN && it.taskId == task.id && it.date == date }.sortedBy { it.startMin }
-        var plan = plans.firstOrNull()
-        if (plan == null && occurrence != null && date != null && repeatBlockId(task.id, date) !in rowIds) {
-            plan = task.repeatStartMin?.let {
-                TimeBlock(kind = BlockKind.PLAN, date = date, startMin = it, endMin = task.repeatEndMin, taskId = task.id)
-            }
-        }
-        val cat = data.categories.firstOrNull { it.id == task.categoryId }
-        val grp = data.groups.firstOrNull { it.id == (cat?.groupId ?: task.groupId) }
-        return TaskItem(
-            task, cat, grp, own, plan, occurrence, data.groups.firstOrNull { it.id == grp?.parentId },
-            planCount = plans.size.coerceAtLeast(1), planEnd = lastEndOf(plans),
-        )
-    }
-
-    fun doneDay(at: Long) = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+    val maker = remember(data, rows) { CardMaker(data, rows) }
+    fun cardOf(task: Task, occurrence: Occurrence?, date: LocalDate?): TaskItem = maker.of(task, occurrence, date)
 
     val open = single.filter { it.doneAt == null }
     val (dated, someday) = open.partition { it.dateType == DateType.DAY || it.dateType == DateType.RANGE }
@@ -144,17 +135,7 @@ fun CategoryScreen(
 
     // 오늘 나온 게 없는 반복 할일은 다음 회차 하나만
     val nextRepeats = repeating.filter { task -> dueRepeats.none { it.task.id == task.id } }.mapNotNull { task ->
-        val saved = occurrencesByTask[task.id].orEmpty()
-        val byDate = saved.associateBy { it.date }
-        val tomorrow = today.plusDays(1)
-        val from = maxOf(tomorrow, task.repeatFrom ?: tomorrow)
-        val byRule = (0L..800L).asSequence().map { from.plusDays(it) }.firstOrNull { day ->
-            val found = byDate[day]
-            task.matches(day) && (found == null || (found.doneAt == null && !found.skipped && found.movedTo == null))
-        }?.let { it to (byDate[it] ?: Occurrence.of(task.id, it)) }
-        val moved = saved.filter { it.doneAt == null && !it.skipped && it.movedTo != null && it.movedTo > today }
-            .map { it.movedTo!! to it }
-        (moved + listOfNotNull(byRule)).minByOrNull { it.first }?.let { cardOf(task, it.second, it.first) to it.first }
+        nextRepeat(task, occurrencesByTask[task.id].orEmpty(), today)?.let { cardOf(task, it.second, it.first) to it.first }
     }
     val upcoming = (dated.filter { it.first() > today }.map { cardOf(it, null, it.startDate) to it.first() } + nextRepeats)
         .sortedBy { it.second }.map { it.first }
@@ -180,28 +161,10 @@ fun CategoryScreen(
             if (owner != null && (owner.categoryId != null || owner.groupId != null)) owner.inside() else it.categoryId in categoryIds
     }.sumOf { (it.endMin ?: it.startMin) - it.startMin }
 
-    fun label(day: LocalDate) =
-        if (day.year == today.year) "%02d.%02d".format(day.monthValue, day.dayOfMonth)
-        else "%d.%02d.%02d".format(day.year, day.monthValue, day.dayOfMonth)
-
-    // 오늘이 아닌 카드는 오른쪽 위에 날짜를 보여 줌
-    fun dateOf(item: TaskItem, done: Long?): String? {
-        val task = item.task
-        val start = item.dueDate ?: task.startDate
-        val end = task.endDate
-        return when {
-            task.dateType == DateType.RANGE && start != null && end != null -> "${label(start)} – ${label(end)}"
-            task.dateType == DateType.DAY && start != null -> label(start)
-            done != null -> label(doneDay(done))
-            else -> null // 따라오는·모아둔
-        }
-    }
+    fun dateOf(item: TaskItem, done: Long?): String? = entryLabel(item, done, today)
 
     // 정렬·구분에 쓰는 날짜. 카드 오른쪽 위 날짜와 같은 기준
-    fun keyOf(item: TaskItem, done: Long?): LocalDate? = when (item.task.dateType) {
-        DateType.DAY, DateType.RANGE -> item.dueDate ?: item.task.startDate
-        else -> done?.let(::doneDay)
-    }
+    fun keyOf(item: TaskItem, done: Long?): LocalDate? = entryKey(item, done)
 
     // 상태 필터. 이 화면 안에서만 기억
     var filter by remember(category?.id ?: pickedGroup?.id) { mutableStateOf(StatusFilter.ALL) }
@@ -225,29 +188,8 @@ fun CategoryScreen(
             }
         }
 
-    // 월 머리글 › 주(일요일 시작) 머리글 › 카드. 접기는 없음
-    val listRows = buildList<ListRow> {
-        var month: YearMonth? = null
-        var week: LocalDate? = null
-        timeline.forEachIndexed { index, (card, date, key) ->
-            val day = key ?: today
-            val m = YearMonth.from(day)
-            val w = day.minusDays((day.dayOfWeek.value % 7).toLong())
-            if (m != month) {
-                month = m
-                week = null
-                add(ListRow.Header("m:$index", "${m.year}년 ${m.monthValue}월", true, m))
-            }
-            if (w != week) {
-                week = w
-                // 달이 걸치는 주는 그 달 안의 날짜만
-                val from = maxOf(w, m.atDay(1))
-                val to = minOf(w.plusDays(6), m.atEndOfMonth())
-                add(ListRow.Header("w:$index", "${label(from).takeLast(5)} – ${label(to).takeLast(5)}", false, m))
-            }
-            add(ListRow.Card("c:$index:${card.key}", card, date))
-        }
-    }
+    // 월 머리글 › 주(일요일 시작) 머리글 › 카드. 검색과 같은 구분 로직
+    val listRows = periodRows(timeline, today)
 
     // 열면 이번 달 머리글부터 보이게. 이번 달 이후가 없으면 맨 끝
     val listState = rememberLazyListState()
@@ -284,41 +226,21 @@ fun CategoryScreen(
                 }
             },
         ) {
-            Box(Modifier.weight(1f)) {
-                // 오늘 탭 날짜 줄(큰 날짜·연월·요일·주간 보기)을 투명하게 깔아 높이를 똑같이 차지함.
-                // 제목은 그 위에 얹기만 해서(matchParentSize) 글꼴·줄 높이가 달라도 줄 높이를 늘리지 못함
-                Row(Modifier.fillMaxWidth().alpha(0f), verticalAlignment = Alignment.CenterVertically) {
-                    HeaderDate(todayState.today, todayState.week, todayState.today, {}, {})
-                }
-                BoxWithConstraints(Modifier.matchParentSize()) {
-                    // 날짜 줄(위의 투명 HeaderDate)이 정한 높이 안에 한글 줄 높이(글꼴 패딩 포함)가 들어가는 최대 크기로 자동 계산.
-                    // 100sp 로 실제 재서 sp 당 줄 높이(px)를 구한 뒤 나눔. 최대 44sp = 오늘 탭 큰 날짜
-                    val measurer = rememberTextMeasurer()
-                    val density = LocalDensity.current
-                    val pxPerSp = remember(measurer, density) {
-                        measurer.measure("가Ag", TextStyle(fontSize = 100.sp, fontWeight = FontWeight.ExtraBold)).size.height / 100f
-                    }
-                    val titleSize = (constraints.maxHeight / pxPerSp * 0.97f).coerceIn(18f, 44f).sp
-                    Row(
-                        Modifier.fillMaxSize(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        val colors = if (category != null) listOf(category.color) else data.categories.filter { it.id in categoryIds }.map { it.color }.distinct().take(4)
-                        Heart(colors.map(::colorOf).ifEmpty { listOf(colorOf(null)) }, size = with(density) { (titleSize * 0.78f).toDp() })
-                        // 이름과 소속 경로는 같은 글자 기준선(베이스라인)에 맞춤
-                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                category?.name ?: pickedGroup?.name.orEmpty(),
-                                Modifier.weight(1f, fill = false).alignByBaseline(),
-                                color = Ink, fontSize = titleSize, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                            val path = if (pickedGroup != null) headTop?.name.orEmpty() else listOfNotNull(headTop?.name, headGroup?.name).joinToString(" › ")
-                            if (path.isNotEmpty()) {
-                                Text(path, Modifier.widthIn(max = 96.dp).alignByBaseline(), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
+            TitleSlot(todayState) { titleSize ->
+                val density = LocalDensity.current
+                val colors = if (category != null) listOf(category.color) else data.categories.filter { it.id in categoryIds }.map { it.color }.distinct().take(4)
+                Heart(colors.map(::colorOf).ifEmpty { listOf(colorOf(null)) }, size = with(density) { (titleSize * 0.78f).toDp() })
+                // 이름과 소속 경로는 같은 글자 기준선(베이스라인)에 맞춤
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        category?.name ?: pickedGroup?.name.orEmpty(),
+                        Modifier.weight(1f, fill = false).alignByBaseline(),
+                        color = Ink, fontSize = titleSize, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    val path = if (pickedGroup != null) headTop?.name.orEmpty() else listOfNotNull(headTop?.name, headGroup?.name).joinToString(" › ")
+                    if (path.isNotEmpty()) {
+                        Text(path, Modifier.widthIn(max = 96.dp).alignByBaseline(), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -355,35 +277,6 @@ fun CategoryScreen(
         QuickAdd("오늘 할일 적기", onAdd, onAddDetail)
         bottomBar()
     }
-}
-
-// 월·주 경계. 월: 가운데 글자 + 양쪽에서 이어지는 가는 선. 주: 연한 회색 알약 칩(채운 배경만, 테두리 없음)을 가운데에
-@Composable
-private fun PeriodHeader(text: String, month: Boolean) {
-    if (month) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(Modifier.weight(1f).height(1.dp).background(Line))
-            Text(text, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Box(Modifier.weight(1f).height(1.dp).background(Line))
-        }
-    } else {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text(
-                text,
-                Modifier.background(Line.copy(alpha = 0.5f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
-                color = Muted, fontSize = 10.5.sp, letterSpacing = 0.4.sp,
-            )
-        }
-    }
-}
-
-private sealed class ListRow(val key: String) {
-    class Header(key: String, val text: String, val month: Boolean, val yearMonth: YearMonth) : ListRow(key)
-    class Card(key: String, val item: TaskItem, val date: String?) : ListRow(key)
 }
 
 private enum class StatusFilter(val label: String) {
