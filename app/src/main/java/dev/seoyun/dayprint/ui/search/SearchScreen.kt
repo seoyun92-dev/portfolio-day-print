@@ -1,6 +1,8 @@
 package dev.seoyun.dayprint.ui.search
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -169,6 +172,9 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) { focus.requestFocus() }
 
+    // 시스템 뒤로가기로도 필터 목록이 닫힘
+    BackHandler(enabled = pickerOpen) { pickerOpen = false }
+
     ScreenFrame {
         ScreenHeader(
             todayState,
@@ -181,8 +187,9 @@ fun SearchScreen(
             }
         }
 
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
+            Modifier.fillMaxSize(),
             state = listState,
             contentPadding = PaddingValues(start = ListStart, end = Pad, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -214,6 +221,11 @@ fun SearchScreen(
                 item { Text(note, color = Muted, fontSize = 12.sp) }
             }
         }
+        // 필터 목록이 열려 있을 때 목록 쪽을 누르면 닫힘
+        if (pickerOpen) {
+            Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { pickerOpen = false })
+        }
+        }
 
         // 그룹·카테고리 고르는 목록. 입력창 바로 위에 펼쳐짐
         if (pickerOpen) {
@@ -225,6 +237,10 @@ fun SearchScreen(
                     .drawBehind { drawRect(Line, size = Size(size.width, 1.dp.toPx())) }
                     .verticalScroll(rememberScrollState()),
             ) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (picked.isEmpty()) "그룹·카테고리 선택" else "${picked.size}개 선택", Modifier.weight(1f), color = Muted, fontSize = 12.sp)
+                    Text("완료", Modifier.clickable { pickerOpen = false }.padding(horizontal = 12.dp, vertical = 10.dp), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
                 CategoryPickList(pickItems, picked) { toggle(it) }
             }
         }

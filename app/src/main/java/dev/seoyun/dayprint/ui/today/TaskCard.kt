@@ -1,10 +1,9 @@
 package dev.seoyun.dayprint.ui.today
 
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.TextUnit
 import dev.seoyun.dayprint.data.TimeBlock
+import dev.seoyun.dayprint.ui.common.drawMarker
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
 import dev.seoyun.dayprint.ui.common.LocalCopyTask
 import androidx.compose.foundation.Canvas
@@ -193,8 +192,8 @@ fun TaskCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Check(item.done, color, 15, onToggle)
-                    Text(
-                        highlighted(item.task.title, highlight),
+                    HighlightText(
+                        item.task.title, highlight,
                         Modifier.weight(1f),
                         color = if (item.done) Muted else Ink,
                         textDecoration = if (item.done) TextDecoration.LineThrough else null,
@@ -221,7 +220,7 @@ fun TaskCard(
                 }
 
                 if (item.task.memo.isNotEmpty()) {
-                    Text(highlighted(item.task.memo, highlight), Modifier.padding(start = 25.dp), color = Muted, fontSize = 12.sp)
+                    HighlightText(item.task.memo, highlight, Modifier.padding(start = 25.dp), color = Muted, fontSize = 12.sp)
                 }
 
                 if (item.subtasks.isNotEmpty()) {
@@ -251,8 +250,8 @@ fun TaskCard(
                         item.subtasks.forEachIndexed { index, subtask ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Check(subtask.done, color, 13) { onToggleSubtask(subtask) }
-                                Text(
-                                    highlighted(subtask.title, highlight),
+                                HighlightText(
+                                    subtask.title, highlight,
                                     Modifier.weight(1f),
                                     color = if (subtask.done) Muted else Ink,
                                     textDecoration = if (subtask.done) TextDecoration.LineThrough else null,
@@ -273,10 +272,10 @@ fun TaskCard(
     }
 }
 
-// 검색어와 일치하는 글자에 연한 강조색 배경. 띄어쓰기로 나눈 단어마다, 대소문자 구분 없이 (terms 는 소문자)
-private fun highlighted(text: String, terms: List<String>): AnnotatedString {
+// 검색어와 일치하는 구간(띄어쓰기로 나눈 단어마다, 대소문자 구분 없이. terms 는 소문자). 겹치면 합침
+private fun matchRanges(text: String, terms: List<String>): List<IntRange> {
     val lower = text.lowercase()
-    if (terms.isEmpty() || lower.length != text.length) return AnnotatedString(text)
+    if (terms.isEmpty() || lower.length != text.length) return emptyList()
     val marked = BooleanArray(text.length)
     terms.filter { it.isNotEmpty() }.forEach { term ->
         var at = lower.indexOf(term)
@@ -285,15 +284,63 @@ private fun highlighted(text: String, terms: List<String>): AnnotatedString {
             at = lower.indexOf(term, at + 1)
         }
     }
-    return buildAnnotatedString {
-        var i = 0
-        while (i < text.length) {
-            var j = i
-            while (j < text.length && marked[j] == marked[i]) j++
-            if (marked[i]) withStyle(SpanStyle(background = Accent.copy(alpha = 0.22f))) { append(text.substring(i, j)) } else append(text.substring(i, j))
-            i = j
-        }
+    val ranges = mutableListOf<IntRange>()
+    var i = 0
+    while (i < text.length) {
+        if (!marked[i]) { i++; continue }
+        var j = i
+        while (j < text.length && marked[j]) j++
+        ranges += i until j
+        i = j
     }
+    return ranges
+}
+
+private val Marker = Color(0xFFFFE14D) // 형광펜 노랑: 어두운 글자(Ink·Muted) 뒤에서도 잘 읽힘
+
+// 일치한 글자 뒤에 형광펜: D-day 고르기와 같은 모양(위쪽이 오른쪽으로 기울어진 평행사변형, 글자 아래쪽, 양옆으로 살짝 나감). 줄바꿈되면 줄마다 그림
+@Composable
+private fun HighlightText(
+    text: String,
+    terms: List<String>,
+    modifier: Modifier = Modifier,
+    color: Color,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontWeight: FontWeight? = null,
+    textDecoration: TextDecoration? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+) {
+    val ranges = remember(text, terms) { matchRanges(text, terms) }
+    if (ranges.isEmpty()) {
+        Text(text, modifier, color = color, fontSize = fontSize, fontWeight = fontWeight, textDecoration = textDecoration, maxLines = maxLines, overflow = overflow)
+        return
+    }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text,
+        modifier.drawBehind {
+            val result = layout ?: return@drawBehind
+            ranges.forEach { range ->
+                val first = result.getLineForOffset(range.first)
+                val last = result.getLineForOffset(range.last)
+                for (line in first..last) {
+                    // 말줄임으로 가려진 글자는 건너뜀
+                    val start = maxOf(range.first, result.getLineStart(line))
+                    val end = minOf(range.last + 1, result.getLineEnd(line, visibleEnd = true))
+                    if (start >= end) continue
+                    val left = result.getHorizontalPosition(start, true)
+                    val right = result.getHorizontalPosition(end, true)
+                    // 모양은 D-day 고르기와 같은 공용 형광펜(MarkerStyle)
+                    val lineHeight = result.getLineBottom(line) - result.getLineTop(line)
+                    drawMarker(left, right, result.getLineBottom(line), lineHeight, Marker)
+                }
+            }
+        },
+        color = color, fontSize = fontSize, fontWeight = fontWeight, textDecoration = textDecoration,
+        maxLines = maxLines, overflow = overflow,
+        onTextLayout = { layout = it },
+    )
 }
 
 // 보이는 동그라미는 작게, 누르는 영역은 넓게

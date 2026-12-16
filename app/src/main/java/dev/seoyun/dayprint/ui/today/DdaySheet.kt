@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.common.AppSheet
 import dev.seoyun.dayprint.ui.common.IconPath
+import dev.seoyun.dayprint.ui.common.drawMarker
 import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
@@ -139,18 +140,9 @@ private fun Marked(text: String, color: Color, on: Boolean, onClick: () -> Unit)
             .clickable(onClick = onClick)
             .drawBehind {
                 if (on) {
-                    val out = 4.dp.toPx() // 글자 양옆으로 나가는 만큼
-                    val slant = 5.dp.toPx()
-                    val top = 11.dp.toPx()
-                    val bottom = 21.dp.toPx()
-                    val mark = Path().apply {
-                        moveTo(-out + slant, top)
-                        lineTo(size.width + out, top)
-                        lineTo(size.width + out - slant, bottom)
-                        lineTo(-out, bottom)
-                        close()
-                    }
-                    drawPath(mark, lerp(Surface, color, 0.22f))
+                    // 13sp 글자 한 줄(약 15.6dp)이 28dp 칸 가운데에 있다고 보고 공용 형광펜(MarkerStyle)을 그림
+                    val lineHeight = 15.6.dp.toPx()
+                    drawMarker(0f, size.width, (size.height + lineHeight) / 2f, lineHeight, lerp(Surface, color, 0.22f))
                 }
             },
         contentAlignment = Alignment.Center,
