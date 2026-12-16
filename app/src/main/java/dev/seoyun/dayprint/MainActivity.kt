@@ -352,8 +352,6 @@ class MainActivity : ComponentActivity() {
                                         val rows by dayViewModel.rows.collectAsState()
                                         WeekScreen(
                                             calendarViewModel, rows, whole, openDay, select,
-                                            onToggle = { todayViewModel.toggleTask(it) },
-                                            onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
                                             onSummary = { period = it },
                                         bottomBar = calendarBar,
                                         )
@@ -362,8 +360,6 @@ class MainActivity : ComponentActivity() {
                                         val rows by dayViewModel.rows.collectAsState()
                                         ThreeDayScreen(
                                             calendarViewModel, rows, whole, openDay, select,
-                                            onToggle = { todayViewModel.toggleTask(it) },
-                                            onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
                                             onSummary = { period = it },
                                         bottomBar = calendarBar,
                                         )
@@ -379,8 +375,6 @@ class MainActivity : ComponentActivity() {
                                                 onDateChange = { calendarViewModel.day = it },
                                                 onSelectView = select,
                                                 onSummary = { summary = SummaryRequest(it) },
-                                                onToggle = { todayViewModel.toggleTask(it) },
-                                                onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
                                                 quickAdd = calendarAdd,
                                                 bottomBar = bottomBar,
                                             )

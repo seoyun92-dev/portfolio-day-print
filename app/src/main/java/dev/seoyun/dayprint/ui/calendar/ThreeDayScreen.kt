@@ -78,8 +78,6 @@ fun ThreeDayScreen(
     header: TodayState,
     onDay: (LocalDate) -> Unit,
     onSelectView: (CalendarView) -> Unit,
-    onToggle: (TaskItem) -> Unit,
-    onToggleSubtask: (TaskItem, Subtask) -> Unit,
     onSummary: (Period) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
@@ -99,7 +97,6 @@ fun ThreeDayScreen(
     // 날짜는 한 번 누르면 고르기만, 고른 날을 다시 누르면 이동
     val tap: (LocalDate) -> Unit = { date -> if (date == viewModel.day) onDay(date) else go(date) }
     var filtering by remember { mutableStateOf(false) }
-    var opened by remember { mutableStateOf<Opened?>(null) } // 시트를 연 블록
     val hidden = viewModel.hidden(CalendarView.THREE)
     val now = nowMinute()
     val startHour = (now / 60 - 6).coerceAtLeast(0)
@@ -187,7 +184,7 @@ fun ThreeDayScreen(
                             painted[i],
                             nowMin = if (day == today) now else null,
                             modifier = Modifier.weight(weights[i]),
-                        ) { opened = Opened(day, it) }
+                        )
                     }
                 }
             }
@@ -195,8 +192,6 @@ fun ThreeDayScreen(
 
         bottomBar()
     }
-
-    opened?.let { OpenedSheet(it, data, rows, header, onToggle, onToggleSubtask) { opened = null } }
 
     if (filtering) {
         FilterSheet("3일 보기에 표시", data, hidden, { viewModel.hide(CalendarView.THREE, it) }) { filtering = false }

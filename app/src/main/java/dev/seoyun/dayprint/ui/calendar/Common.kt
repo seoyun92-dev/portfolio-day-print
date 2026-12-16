@@ -27,11 +27,9 @@ import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.TimeBlock
-import dev.seoyun.dayprint.ui.day.BlockSheet
 import dev.seoyun.dayprint.ui.day.PaintTarget
 import dev.seoyun.dayprint.ui.day.blocksOf
 import dev.seoyun.dayprint.ui.day.end
-import dev.seoyun.dayprint.ui.day.isFor
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Surface
@@ -111,29 +109,6 @@ fun List<Painted>.at(minute: Int): Painted? {
         else -> 0
     }
     return minByOrNull(::gap)?.takeIf { gap(it) <= 10 }
-}
-
-// 주·3일에서 누른 블록
-data class Opened(val date: LocalDate, val target: PaintTarget)
-
-// 일 보기와 같은 블록 시트. 필터와 상관없이 그날 계획·실행을 모두 보여 줌
-@Composable
-fun OpenedSheet(
-    opened: Opened,
-    data: CalendarData,
-    rows: List<TimeBlock>,
-    todayState: TodayState,
-    onToggle: (TaskItem) -> Unit,
-    onToggleSubtask: (TaskItem, Subtask) -> Unit,
-    onClose: () -> Unit,
-) {
-    fun of(kind: BlockKind) = blocksOf(rows, data, opened.date, todayState.today, kind)
-        .filter { it.isFor(opened.target) }
-        .sortedBy { it.startMin }
-    BlockSheet(
-        data, todayState, opened.date, opened.target, of(BlockKind.PLAN), of(BlockKind.DONE),
-        onToggle, onToggleSubtask, onClose,
-    )
 }
 
 // 머리말은 보고 있는 날 기준. 요일·큰 날짜를 눌러도 지금 보기에 머묾

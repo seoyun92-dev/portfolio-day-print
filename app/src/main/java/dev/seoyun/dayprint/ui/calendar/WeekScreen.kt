@@ -91,8 +91,6 @@ fun WeekScreen(
     header: TodayState,
     onDay: (LocalDate) -> Unit,
     onSelectView: (CalendarView) -> Unit,
-    onToggle: (TaskItem) -> Unit,
-    onToggleSubtask: (TaskItem, Subtask) -> Unit,
     onSummary: (Period) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
@@ -118,7 +116,6 @@ fun WeekScreen(
     // 날짜는 한 번 누르면 고르기만, 고른 날을 다시 누르면 이동
     val tap: (LocalDate) -> Unit = { date -> if (date == viewModel.day) onDay(date) else go(date) }
     var filtering by remember { mutableStateOf(false) }
-    var opened by remember { mutableStateOf<Opened?>(null) } // 시트를 연 블록
     val hidden = viewModel.hidden(CalendarView.WEEK)
     val now = nowMinute()
     // 주를 넘겨도 보던 시각이 유지되게 하나로 씀
@@ -208,7 +205,7 @@ fun WeekScreen(
                             painted[i],
                             nowMin = if (day == today) now else null,
                             modifier = Modifier.weight(weights[i]),
-                        ) { opened = Opened(day, it) }
+                        )
                     }
                 }
             }
@@ -216,8 +213,6 @@ fun WeekScreen(
 
         bottomBar()
     }
-
-    opened?.let { OpenedSheet(it, data, rows, header, onToggle, onToggleSubtask) { opened = null } }
 
     if (filtering) {
         FilterSheet("주 보기에 표시", data, hidden, { viewModel.hide(CalendarView.WEEK, it) }) { filtering = false }
@@ -295,8 +290,7 @@ internal fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, toda
 
 // 블록이 세로로 이어지는 타임라인
 @Composable
-internal fun DayColumn(sides: List<Pair<BlockKind, List<Painted>>>, nowMin: Int?, modifier: Modifier, onOpen: (PaintTarget) -> Unit) {
-    val open by rememberUpdatedState(onOpen)
+internal fun DayColumn(sides: List<Pair<BlockKind, List<Painted>>>, nowMin: Int?, modifier: Modifier) {
     Box(
         modifier
             .height(HourHeight * 24)
@@ -312,13 +306,7 @@ internal fun DayColumn(sides: List<Pair<BlockKind, List<Painted>>>, nowMin: Int?
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .padding(horizontal = 1.dp)
-                        .pointerInput(blocks) {
-                            detectTapGestures { position ->
-                                val minute = (position.y / HourHeight.toPx() * 60).toInt()
-                                blocks.at(minute)?.let { open(it.block.target) }
-                            }
-                        },
+                        .padding(horizontal = 1.dp),
                 ) {
                     blocks.forEach { Block(it, kind) }
                 }

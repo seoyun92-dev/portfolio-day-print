@@ -75,7 +75,6 @@ import androidx.compose.ui.window.PopupPositionProvider
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.DateType
-import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.calendar.CalendarEvent
@@ -103,7 +102,6 @@ import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.theme.Surface
 import dev.seoyun.dayprint.ui.today.Header
-import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.TodayState
 import dev.seoyun.dayprint.ui.today.colorOf
 import java.time.DayOfWeek
@@ -157,8 +155,6 @@ fun DayScreen(
     onDateChange: (LocalDate) -> Unit,
     onSelectView: (CalendarView) -> Unit,
     onSummary: (LocalDate) -> Unit,
-    onToggle: (TaskItem) -> Unit,
-    onToggleSubtask: (TaskItem, Subtask) -> Unit,
     quickAdd: @Composable () -> Unit, // 칠하지 않을 때 아래에 두는 입력줄
     bottomBar: @Composable () -> Unit,
 ) {
@@ -170,7 +166,6 @@ fun DayScreen(
     val scope = rememberCoroutineScope()
     val date = today.plusDays((pager.currentPage - TODAY_PAGE).toLong())
     var jumping by remember { mutableStateOf(false) }
-    var opened by remember { mutableStateOf<PaintTarget?>(null) } // 시트를 연 블록
 
     // 팔레트를 열었거나 칠할 것·지우개를 고른 상태
     val painting = viewModel.paletteOpen || viewModel.target != null || viewModel.erasing
@@ -209,7 +204,7 @@ fun DayScreen(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
                 val pageDate = today.plusDays((page - TODAY_PAGE).toLong())
-                Timetable(viewModel, data, rows, pageDate, today) { opened = it }
+                Timetable(viewModel, data, rows, pageDate, today)
             }
             if (viewModel.paletteOpen) {
                 Palette(viewModel, data, date, today)
@@ -233,14 +228,6 @@ fun DayScreen(
 
         if (painting) Tool(viewModel, data) else quickAdd()
         bottomBar()
-    }
-
-    opened?.let { target ->
-        fun of(kind: BlockKind) = blocksOf(rows, data, date, today, kind).filter { it.isFor(target) }.sortedBy { it.startMin }
-        BlockSheet(
-            data, todayState, date, target, of(BlockKind.PLAN), of(BlockKind.DONE),
-            onToggle, onToggleSubtask, onClose = { opened = null },
-        )
     }
 
     if (jumping) {
@@ -271,7 +258,6 @@ private fun Timetable(
     rows: List<TimeBlock>,
     date: LocalDate,
     today: LocalDate,
-    onOpen: (PaintTarget) -> Unit,
 ) {
     val now by produceState(LocalTime.now()) {
         while (true) {
@@ -337,18 +323,10 @@ private fun Timetable(
                         val block = blocks.firstOrNull { it.startMin < cell + 10 && it.end > cell }
                         when {
                             !wide -> viewModel.show(kind)
-                            // 칠할 것을 안 골랐으면 누르기만 해도 열림
-                            block != null && viewModel.target == null && !viewModel.erasing -> onOpen(block.target)
                             else -> viewModel.tap(cell, date, blocks)
                         }
                     },
-                    onHold = { cell ->
-                        val block = blocks.firstOrNull { it.startMin < cell + 10 && it.end > cell }
-                        if (block != null) {
-                            viewModel.clearAnchor()
-                            onOpen(block.target)
-                        }
-                    },
+                    onHold = { viewModel.clearAnchor() },
                 )
             }
             if (side == BlockKind.PLAN) Hours(nowMin)
