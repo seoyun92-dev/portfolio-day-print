@@ -58,7 +58,8 @@ data class TaskDraft(
     val done: Boolean = false,
     val removed: List<Subtask> = emptyList(),
     val originalSubtasks: List<Subtask> = emptyList(),
-    val block: TimeBlock? = null, // 원래 있던 계획 블록
+    val block: TimeBlock? = null, // 원래 있던 계획 블록 (여러 개면 가장 이른 것)
+    val blocks: List<TimeBlock> = emptyList(), // 그날 계획 블록 전부. 2개 이상이면 시트에서 시간을 못 고침
     val repeatUnit: RepeatUnit = RepeatUnit.NONE,
     val repeatDays: Int = 0,
     val lunar: Boolean = false,
@@ -68,6 +69,8 @@ data class TaskDraft(
 ) {
     val repeating: Boolean get() = dateType == DateType.DAY && repeatUnit != RepeatUnit.NONE
     val someday: Boolean get() = dateType == DateType.FOLLOW || dateType == DateType.KEEP
+    // 색칠하다 쪼개진 계획: 시트는 시간을 건드리지 않음 (바꾸려면 일 보기에서 칠한 구간을 바꿈)
+    val splitPlan: Boolean get() = blocks.size > 1
 }
 
 class EditViewModel(application: Application) : AndroidViewModel(application) {
@@ -129,13 +132,14 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         val date = task.startDate ?: today
         // 계획 시간: 하루 할일은 그날, 기간·따라오는 할일은 오늘 것
         val anchor = if (task.dateType == DateType.DAY) date else today
-        val block = if (task.repeats) null else db.timeBlockDao().findPlan(task.id, anchor)
+        val blocks = if (task.repeats) emptyList() else db.timeBlockDao().plansOn(task.id, anchor)
+        val block = blocks.firstOrNull()
         draft = TaskDraft(
             original = task, today = today, title = task.title, categoryId = task.categoryId, groupId = task.groupId,
             dateType = task.dateType, date = date, endDate = task.endDate ?: date, allDay = task.allDay,
             startMin = if (task.repeats) task.repeatStartMin else block?.startMin,
             endMin = if (task.repeats) task.repeatEndMin else block?.endMin, isDday = task.isDday, memo = task.memo,
-            subtasks = subtasks, originalSubtasks = subtasks, block = block,
+            subtasks = subtasks, originalSubtasks = subtasks, block = block, blocks = blocks,
             repeatUnit = task.repeatUnit, repeatDays = task.repeatDays, lunar = task.lunar, repeatUntil = task.repeatUntil,
             occurrence = occurrence, occurrenceDate = occurrence?.let { it.movedTo ?: it.date },
             done = if (occurrence != null) occurrence.doneAt != null else task.doneAt != null,
@@ -209,6 +213,10 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                 // 규칙이 그대로면 챙기기 시작한 날 유지, 바뀌면 오늘(또는 앞으로의 기준일)부터
                 val sameRule = base.repeatUnit == d.repeatUnit && base.repeatDays == d.repeatDays &&
                     base.lunar == d.lunar && base.startDate == d.date
+                // 시간을 직접 바꿨을 때만 allDay 와 계획 블록을 건드림 (칠한 시간이 다른 날에 있거나 쪼개져 있어도 보존).
+                // 반복 할일은 지금처럼 할일의 시간을 그대로 저장
+                val timeTouched = d.original == null || repeating ||
+                    d.startMin != d.block?.startMin || d.endMin != d.block?.endMin || d.allDay != base.allDay
 
                 val task = base.copy(
                     title = d.title.trim(),
@@ -219,7 +227,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                     startDate = if (d.someday) null else d.date,
                     endDate = if (d.dateType == DateType.RANGE) d.endDate else null,
                     followSince = if (d.dateType == DateType.FOLLOW) base.followSince ?: d.today else null,
-                    allDay = !d.someday && (d.allDay || d.startMin == null),
+                    allDay = if (d.someday) false else if (timeTouched) (d.allDay || d.startMin == null) else base.allDay,
                     isDday = !d.someday && d.isDday,
                     isPinned = !d.someday && d.isDday && base.isPinned,
                     doneAt = if (repeating) null else doneAt, // 반복은 회차에 저장
@@ -270,12 +278,20 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 val start = d.startMin
-                if (start != null && !d.someday && !d.allDay && !repeating) {
-                    val date = if (d.dateType == DateType.DAY || d.original == null) d.date else d.today
-                    val block = d.block ?: TimeBlock(kind = BlockKind.PLAN, date = date, startMin = start, taskId = task.id)
-                    db.timeBlockDao().save(block.copy(date = date, startMin = start, endMin = d.endMin, updatedAt = now()))
+                val targetDate = if (d.dateType == DateType.DAY || d.original == null) d.date else d.today
+                if (!timeTouched) {
+                    // 시간은 그대로. 하루 할일의 날짜를 옮겼으면 계획 블록도 같이 옮김
+                    if (d.dateType == DateType.DAY && !d.someday) {
+                        d.blocks.filter { it.date != targetDate }.forEach {
+                            db.timeBlockDao().save(it.copy(date = targetDate, updatedAt = now()))
+                        }
+                    }
+                } else if (start != null && !d.someday && !d.allDay && !repeating) {
+                    val block = d.block ?: TimeBlock(kind = BlockKind.PLAN, date = targetDate, startMin = start, taskId = task.id)
+                    db.timeBlockDao().save(block.copy(date = targetDate, startMin = start, endMin = d.endMin, updatedAt = now()))
                 } else {
-                    d.block?.let { db.timeBlockDao().save(it.copy(deleted = true, updatedAt = now())) }
+                    // 시간을 비우거나 하루종일로 바꾸면 그날 계획 블록 전체를 정리 (일부만 남아 어긋나지 않게)
+                    d.blocks.forEach { db.timeBlockDao().save(it.copy(deleted = true, updatedAt = now())) }
                 }
                 copied?.invoke(task.id, d.date)
             }

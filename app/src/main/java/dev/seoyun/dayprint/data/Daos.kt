@@ -75,6 +75,10 @@ interface TimeBlockDao {
     @Query("SELECT * FROM time_blocks WHERE deleted = 0 AND kind = 'PLAN' AND taskId = :taskId AND date = :date ORDER BY startMin LIMIT 1")
     suspend fun findPlan(taskId: String, date: LocalDate): TimeBlock?
 
+    // 그 날의 계획 블록 전부 (쪼개진 계획 포함)
+    @Query("SELECT * FROM time_blocks WHERE deleted = 0 AND kind = 'PLAN' AND taskId = :taskId AND date = :date ORDER BY startMin")
+    suspend fun plansOn(taskId: String, date: LocalDate): List<TimeBlock>
+
     @Query("SELECT * FROM time_blocks WHERE deleted = 0 AND kind = 'PLAN' AND taskId = :taskId")
     suspend fun plansOf(taskId: String): List<TimeBlock>
 

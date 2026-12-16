@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.today
 
+import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
 import dev.seoyun.dayprint.ui.common.LocalCopyTask
 import androidx.compose.foundation.Canvas
@@ -279,6 +280,12 @@ fun Check(done: Boolean, color: Color, size: Int, onClick: () -> Unit) {
     }
 }
 
+// 시작 뒤에 붙는 "– 끝" + (구간이 여럿이면) " · N구간". 여러 구간이면 끝은 마지막 구간의 끝
+private fun planTail(item: TaskItem, plan: TimeBlock): String {
+    val end = if (item.planCount > 1) item.planEnd else plan.endMin
+    return ((end?.let { "– ${clock(it)}" } ?: "") + if (item.planCount > 1) " · ${item.planCount}구간" else "").trim()
+}
+
 // 카드 오른쪽 위: 시간 / 기간 / 따라오는 중
 @Composable
 private fun When(item: TaskItem, today: LocalDate, color: Color, dateLabel: String?, modifier: Modifier) {
@@ -297,7 +304,7 @@ private fun When(item: TaskItem, today: LocalDate, color: Color, dateLabel: Stri
         }
         plan != null -> {
             strong = clock(plan.startMin)
-            light = plan.endMin?.let { "– ${clock(it)}" } ?: ""
+            light = planTail(item, plan)
         }
         task.dateType == DateType.FOLLOW -> {
             val days = task.followSince?.let { ChronoUnit.DAYS.between(it, today) + 1 } ?: 1
@@ -311,7 +318,7 @@ private fun When(item: TaskItem, today: LocalDate, color: Color, dateLabel: Stri
     }
     if (dateLabel != null) {
         strong = dateLabel
-        light = plan?.let { p -> clock(p.startMin) + (p.endMin?.let { " – ${clock(it)}" } ?: "") }
+        light = plan?.let { p -> clock(p.startMin) + planTail(item, p).let { if (it.isEmpty()) "" else " $it" } }
             ?: if (allDay) "하루종일" else ""
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

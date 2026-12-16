@@ -231,6 +231,19 @@ fun EditSheet(viewModel: EditViewModel) {
                     // 시간을 안 정한 할일은 곧 하루종일
                     val start = draft.startMin
                     val allDay = draft.allDay || start == null
+                    if (draft.splitPlan) {
+                        // 계획에서 색칠하다 쪼개진 시간: 여기서는 고치지 않음
+                        val first = draft.blocks.first().startMin
+                        val last = draft.blocks.maxOfOrNull { it.endMin ?: it.startMin } ?: first
+                        Line9("시간", divider = false) {
+                            Value("${clock(first)} – ${clock(last)} · ${draft.blocks.size}구간", Ink)
+                        }
+                        Text(
+                            "여러 구간은 계획에서 칠한 구간을 바꿔 주세요",
+                            Modifier.fillMaxWidth().underline(Line).padding(bottom = 10.dp),
+                            color = Muted, fontSize = 11.5.sp,
+                        )
+                    } else {
                     Line9("하루종일") {
                         Toggle(allDay) { on ->
                             viewModel.update { it.copy(allDay = on) }
@@ -259,6 +272,7 @@ fun EditSheet(viewModel: EditViewModel) {
                                 }
                             }
                         }
+                    }
                     }
                     Line9("D-DAY로 표시") { Toggle(draft.isDday) { on -> viewModel.update { it.copy(isDday = on) } } }
                 }

@@ -68,6 +68,7 @@ import dev.seoyun.dayprint.ui.today.TabArea
 import dev.seoyun.dayprint.ui.today.TabBar
 import dev.seoyun.dayprint.ui.today.HeaderDate
 import dev.seoyun.dayprint.ui.today.ListStart
+import dev.seoyun.dayprint.ui.today.lastEndOf
 import dev.seoyun.dayprint.ui.today.Pad
 import dev.seoyun.dayprint.ui.today.TaskCard
 import dev.seoyun.dayprint.ui.today.TaskItem
@@ -112,8 +113,8 @@ fun CategoryScreen(
         var own = data.subtasks.filter { it.taskId == task.id }
         // 세부할일 체크는 회차마다 따로
         if (occurrence != null) own = own.map { it.copy(done = it.id in occurrence.checkedIds) }
-        var plan = rows.filter { !it.deleted && it.kind == BlockKind.PLAN && it.taskId == task.id && it.date == date }
-            .minByOrNull { it.startMin }
+        val plans = rows.filter { !it.deleted && it.kind == BlockKind.PLAN && it.taskId == task.id && it.date == date }.sortedBy { it.startMin }
+        var plan = plans.firstOrNull()
         if (plan == null && occurrence != null && date != null && repeatBlockId(task.id, date) !in rowIds) {
             plan = task.repeatStartMin?.let {
                 TimeBlock(kind = BlockKind.PLAN, date = date, startMin = it, endMin = task.repeatEndMin, taskId = task.id)
@@ -121,7 +122,10 @@ fun CategoryScreen(
         }
         val cat = data.categories.firstOrNull { it.id == task.categoryId }
         val grp = data.groups.firstOrNull { it.id == (cat?.groupId ?: task.groupId) }
-        return TaskItem(task, cat, grp, own, plan, occurrence, data.groups.firstOrNull { it.id == grp?.parentId })
+        return TaskItem(
+            task, cat, grp, own, plan, occurrence, data.groups.firstOrNull { it.id == grp?.parentId },
+            planCount = plans.size.coerceAtLeast(1), planEnd = lastEndOf(plans),
+        )
     }
 
     fun doneDay(at: Long) = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()

@@ -45,6 +45,8 @@ data class TaskItem(
     val plan: TimeBlock?, // 오늘 계획 블록 (여러 개면 가장 이른 것)
     val occurrence: Occurrence? = null, // 반복 할일이면 이 카드의 회차
     val topGroup: Group? = null, // group 이 2차 그룹이면 그 위의 1차 그룹
+    val planCount: Int = 1, // 그날 계획 구간 수 (색칠하다 쪼개지면 2 이상)
+    val planEnd: Int? = null, // 구간이 여러 개일 때 마지막 구간의 끝 (하나라도 끝이 없으면 null)
 ) {
     val done: Boolean get() = if (occurrence != null) occurrence.doneAt != null else task.doneAt != null
     val key: String get() = occurrence?.id ?: task.id
@@ -64,6 +66,10 @@ fun Group?.within(tab: String) = this != null && (id == tab || parentId == tab)
 // 진행률: 세부할일을 체크한 만큼도 침
 fun percentOfItems(items: List<TaskItem>) =
     if (items.isEmpty()) 0 else (items.sumOf { it.progress.toDouble() } / items.size * 100).roundToInt()
+
+// 구간이 둘 이상일 때 마지막 구간의 끝. 끝이 없는(실행 중) 구간이 있으면 null
+fun lastEndOf(plans: List<TimeBlock>): Int? =
+    if (plans.size < 2 || plans.any { it.endMin == null }) null else plans.maxOf { it.endMin ?: 0 }
 
 // 디데이 목록의 한 줄. 반복 할일이면 다음 회차 기준
 data class DdayItem(
@@ -162,8 +168,8 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         fun item(task: Task, occurrence: Occurrence?): TaskItem {
             val category = categoryById[task.categoryId]
             var own = subtasks.filter { it.taskId == task.id }
-            var plan = live.filter { it.kind == BlockKind.PLAN && it.date == date && it.taskId == task.id }
-                .minByOrNull { it.startMin }
+            val plans = live.filter { it.kind == BlockKind.PLAN && it.date == date && it.taskId == task.id }.sortedBy { it.startMin }
+            var plan = plans.firstOrNull()
             if (occurrence != null) {
                 // 세부할일 체크는 회차마다 따로
                 own = own.map { it.copy(done = it.id in occurrence.checkedIds) }
@@ -175,7 +181,10 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             }
             // 카테고리가 있으면 그 그룹, 없으면 할일에 직접 담은 그룹
             val group = groupById[category?.groupId ?: task.groupId]
-            return TaskItem(task, category, group, own, plan, occurrence, groupById[group?.parentId])
+            return TaskItem(
+                task, category, group, own, plan, occurrence, groupById[group?.parentId],
+                planCount = plans.size.coerceAtLeast(1), planEnd = lastEndOf(plans),
+            )
         }
 
         val (repeating, single) = tasks.partition { it.repeats }
