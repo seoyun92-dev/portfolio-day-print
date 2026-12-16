@@ -70,9 +70,6 @@ import kotlinx.coroutines.launch
 
 private const val PAGES = 40000
 private const val TODAY_PAGE = PAGES / 2 // 어제·오늘·내일
-private val HourHeight = 27.dp
-private val Gutter = 22.dp
-private val Gap = 6.dp
 
 @Composable
 fun ThreeDayScreen(
@@ -125,6 +122,7 @@ fun ThreeDayScreen(
             val middle = today.plusDays((page - TODAY_PAGE).toLong())
             val days = (-1L..1L).map { middle.plusDays(it) }
             val weights = days.map { if (it == today) 2f else 1f }
+            val bars = remember(data, middle, today, hidden) { topBars(data, days.first(), 3, today, hidden) }
             val painted = remember(data, rows, middle, today, hidden) {
                 days.map { day -> kindsOf(day, today).map { it to data.painted(rows, day, today, it, hidden) } }
             }
@@ -134,12 +132,12 @@ fun ThreeDayScreen(
                     .fillMaxSize()
                     .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                     .background(Surface, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 4.dp, vertical = 6.dp), // 주 보기와 같게
             ) {
-                Row(Modifier.fillMaxWidth().padding(start = Gutter), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                Row(Modifier.fillMaxWidth().padding(start = Gutter)) {
                     days.forEachIndexed { i, day ->
                         Column(
-                            Modifier.weight(weights[i]).clickable { tap(day) }.padding(vertical = 3.dp),
+                            Modifier.weight(weights[i]).todayTint(day == today).clickable { tap(day) }.padding(vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             val color = when {
@@ -151,58 +149,45 @@ fun ThreeDayScreen(
                             Row(
                                 Modifier.height(18.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                Text(DayNames[day.dayOfWeek.value - 1], color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(DayNames[day.dayOfWeek.value - 1], color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 DayMark(day.dayOfMonth, day == viewModel.day, day == today, color)
                             }
                             Row(Modifier.fillMaxWidth()) {
                                 kindsOf(day, today).forEach {
                                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                        Text(it.label, color = Muted, fontSize = 10.5.sp)
+                                        Text(it.label, color = Muted, fontSize = 9.sp)
                                     }
                                 }
                             }
                         }
                     }
                 }
+                // 상단 막대와 아래 시간표는 주 보기와 같은 부품 (기간 → 하루종일 → 따라오는 할일)
+                Bars(bars, days.first(), today, weights, data, days.size)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
 
-                Row(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
-                    horizontalArrangement = Arrangement.spacedBy(Gap),
-                ) {
-                    // 시간 숫자 뒤의 간격까지 합쳐 머리의 들여쓰기와 같게
-                    Column(Modifier.width(Gutter - Gap)) {
+                Row(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
+                    Column(Modifier.width(Gutter)) {
                         val current = today in days
                         repeat(24) { hour ->
                             val isNow = current && now / 60 == hour
                             Text(
                                 hour.toString().padStart(2, '0'),
-                                Modifier.height(HourHeight).padding(top = 6.dp),
+                                Modifier.height(HourHeight).padding(top = 3.dp),
                                 color = if (isNow) Accent else Muted,
-                                fontSize = 9.5.sp, fontFamily = FontFamily.Monospace,
+                                fontSize = 9.sp, fontFamily = FontFamily.Monospace,
                                 fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal,
                             )
                         }
                     }
                     days.forEachIndexed { i, day ->
-                        Row(
-                            Modifier
-                                .weight(weights[i])
-                                // 날짜 사이 구분선은 칸 간격 가운데에
-                                .drawBehind {
-                                    if (i > 0) {
-                                        val x = -(Gap / 2).toPx()
-                                        drawLine(Line, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                                    }
-                                },
-                            horizontalArrangement = Arrangement.spacedBy(Gap),
-                        ) {
-                            painted[i].forEach { (kind, blocks) ->
-                                Strip(kind, blocks, if (day == today) now else null, Modifier.weight(1f)) { opened = Opened(day, it) }
-                            }
-                        }
+                        DayColumn(
+                            painted[i],
+                            nowMin = if (day == today) now else null,
+                            modifier = Modifier.weight(weights[i]),
+                        ) { opened = Opened(day, it) }
                     }
                 }
             }
@@ -220,61 +205,4 @@ fun ThreeDayScreen(
     if (jumping) {
         CalendarDialog(false, center, center, { jumping = false }) { date, _ -> go(date) }
     }
-}
-
-// 일 보기처럼 한 줄이 1시간. 이름 없이 색만
-@Composable
-private fun Strip(kind: BlockKind, blocks: List<Painted>, nowMin: Int?, modifier: Modifier, onOpen: (PaintTarget) -> Unit) {
-    val open by rememberUpdatedState(onOpen)
-    Box(
-        modifier
-            .height(HourHeight * 24)
-            .pointerInput(blocks) {
-                detectTapGestures { position ->
-                    val hour = (position.y / HourHeight.toPx()).toInt().coerceIn(0, 23)
-                    val minute = hour * 60 + (position.x / size.width * 60).toInt().coerceIn(0, 59)
-                    blocks.at(minute)?.let { open(it.block.target) }
-                }
-            }
-            .drawBehind {
-                val row = HourHeight.toPx()
-                val inset = 4.dp.toPx()
-                val radius = CornerRadius(3.dp.toPx())
-                val gap = 1.dp.toPx()
-                repeat(24) { drawLine(Line, Offset(0f, row * (it + 1)), Offset(size.width, row * (it + 1)), 1.dp.toPx()) }
-
-                // 시간 줄마다 잘라서 그림. 처음과 끝만 둥글게
-                blocks.forEach { painted ->
-                    val block = painted.block
-                    val color = kind.fill(painted.color)
-                    var from = block.startMin
-                    while (from < block.end) {
-                        val hour = from / 60
-                        val to = minOf(block.end, (hour + 1) * 60)
-                        val first = if (from == block.startMin) radius else CornerRadius.Zero
-                        val last = if (to == block.end) radius else CornerRadius.Zero
-                        val path = Path().apply {
-                            addRoundRect(
-                                RoundRect(
-                                    left = (from - hour * 60) / 60f * size.width + if (from == block.startMin) gap else 0f,
-                                    top = hour * row + inset,
-                                    right = (to - hour * 60) / 60f * size.width - if (to == block.end) gap else 0f,
-                                    bottom = (hour + 1) * row - inset,
-                                    topLeftCornerRadius = first, topRightCornerRadius = last,
-                                    bottomRightCornerRadius = last, bottomLeftCornerRadius = first,
-                                ),
-                            )
-                        }
-                        drawPath(path, color)
-                        from = to
-                    }
-                }
-
-                if (nowMin != null) {
-                    val top = nowMin / 60 * row
-                    val x = nowMin % 60 / 60f * size.width
-                    drawLine(Accent, Offset(x, top), Offset(x, top + row), 2.dp.toPx())
-                }
-            },
-    )
 }

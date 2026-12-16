@@ -78,8 +78,8 @@ import kotlinx.coroutines.launch
 private const val PAGES = 5200
 private const val THIS_PAGE = PAGES / 2 // 이번 주
 private const val MAX_BARS = 3
-private val HourHeight = 34.dp
-private val Gutter = 20.dp
+internal val HourHeight = 34.dp // 3일 보기도 같은 시간표를 씀
+internal val Gutter = 20.dp
 private val SundayFirst = listOf("일", "월", "화", "수", "목", "금", "토")
 
 private fun sundayOf(date: LocalDate): LocalDate = date.minusDays((date.dayOfWeek.value % 7).toLong())
@@ -142,12 +142,7 @@ fun WeekScreen(
             val days = (0L..6L).map { start.plusDays(it) }
             // 오늘은 계획 | 실행 두 칸이라 넓게
             val weights = days.map { if (it == today) 2f else 1f }
-            val bars = remember(data, start, today, hidden) {
-                // 상단 막대: 기간 → 하루종일 → 따라오는 할일 (카드 정렬과 같은 순서). 시간이 정해진 일정은 아래 시간표에 있음
-                val top = data.events(start, start.plusDays(6), today)
-                    .filter { barRank(data, it) != null && data.filterId(it.task.categoryId) !in hidden }
-                layoutWeek(top, start) { barRank(data, it) ?: 0 }
-            }
+            val bars = remember(data, start, today, hidden) { topBars(data, start, 7, today, hidden) }
             val painted = remember(data, rows, start, today, hidden) {
                 days.map { day -> kindsOf(day, today).map { it to data.painted(rows, day, today, it, hidden) } }
             }
@@ -233,8 +228,15 @@ fun WeekScreen(
     }
 }
 
-private fun Modifier.todayTint(today: Boolean) =
+internal fun Modifier.todayTint(today: Boolean) =
     if (today) background(lerp(Surface, Accent, 0.03f)) else this
+
+// 상단 막대 (start 부터 days 일): 기간 → 하루종일 → 따라오는 할일 (카드 정렬과 같은 순서). 시간이 정해진 일정은 아래 시간표에 있음
+internal fun topBars(data: CalendarData, start: LocalDate, days: Int, today: LocalDate, hidden: Set<String>): List<Pair<CalendarEvent, Int>> {
+    val top = data.events(start, start.plusDays(days - 1L), today)
+        .filter { barRank(data, it) != null && data.filterId(it.task.categoryId) !in hidden }
+    return layoutWeek(top, start) { barRank(data, it) ?: 0 }
+}
 
 // 상단 막대에 올릴 일정의 순서. 0 기간, 1 하루종일(시간 없음), 2 따라오는 할일. 시간이 정해진 일정은 null (막대에 안 올림)
 private fun barRank(data: CalendarData, event: CalendarEvent): Int? = when {
@@ -247,9 +249,9 @@ private fun barRank(data: CalendarData, event: CalendarEvent): Int? = when {
 
 // 요일 아래 상단 막대 (월 보기와 같은 모양: 각지게)
 @Composable
-private fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, today: LocalDate, weights: List<Float>, data: CalendarData) {
+internal fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, today: LocalDate, weights: List<Float>, data: CalendarData, days: Int = 7) {
     if (placed.isEmpty()) return
-    val end = start.plusDays(6)
+    val end = start.plusDays(days - 1L)
     val lanes = minOf(placed.maxOf { it.second } + 1, MAX_BARS)
     val more = placed.count { it.second >= MAX_BARS }
 
@@ -293,7 +295,7 @@ private fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, today
 
 // 블록이 세로로 이어지는 타임라인
 @Composable
-private fun DayColumn(sides: List<Pair<BlockKind, List<Painted>>>, nowMin: Int?, modifier: Modifier, onOpen: (PaintTarget) -> Unit) {
+internal fun DayColumn(sides: List<Pair<BlockKind, List<Painted>>>, nowMin: Int?, modifier: Modifier, onOpen: (PaintTarget) -> Unit) {
     val open by rememberUpdatedState(onOpen)
     Box(
         modifier
