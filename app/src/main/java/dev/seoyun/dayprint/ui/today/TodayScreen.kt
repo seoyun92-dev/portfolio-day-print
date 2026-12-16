@@ -131,6 +131,7 @@ fun TodayScreen(
 
         // 날짜마다의 목록 스크롤 상태
         val lists = remember { mutableStateMapOf<LocalDate, LazyListState>() }
+        var addedId by remember { mutableStateOf<String?>(null) } // 방금 추가한 할일, 목록에 나타나면 그 카드로 이동
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { index ->
                 val day = today.plusDays((index - TODAY_INDEX).toLong())
@@ -141,7 +142,7 @@ fun TodayScreen(
                     lists[day] = list
                     onDispose { lists.remove(day) }
                 }
-                state?.let { DayList(it, today, viewModel, onEdit, list) }
+                state?.let { DayList(it, today, viewModel, onEdit, list, addedId.takeIf { day == date }) { addedId = null } }
             }
             // 캘린더의 "오늘"과 같은 자리. 목록을 스크롤해도 그대로 있음
             // 스크롤해서 카드가 밑으로 지나갈 때만 줄 전체에 바탕색
@@ -151,13 +152,22 @@ fun TodayScreen(
             )
         }
 
-        QuickAdd("${addDayText(date, today)} 할일 적기", { viewModel.addTask(it, date) }, { onAddDetail(it, date) })
+        QuickAdd("${addDayText(date, today)} 할일 적기", { viewModel.addTask(it, date) { id -> addedId = id } }, { onAddDetail(it, date) })
         bottomBar()
     }
 }
 
 @Composable
-private fun DayList(state: TodayState, today: LocalDate, viewModel: TodayViewModel, onEdit: (TaskItem) -> Unit, list: LazyListState) {
+private fun DayList(state: TodayState, today: LocalDate, viewModel: TodayViewModel, onEdit: (TaskItem) -> Unit, list: LazyListState, addedId: String?, onFocused: () -> Unit) {
+    // 새로 추가한 카드가 목록에 들어오면 그 위치로 스크롤 (맨 위 "진행 중" 제목이 0번)
+    LaunchedEffect(addedId, state.open) {
+        if (addedId == null) return@LaunchedEffect
+        val index = state.open.indexOfFirst { it.key == addedId }
+        if (index >= 0) {
+            list.animateScrollToItem(index + 1)
+            onFocused()
+        }
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
         state = list,
