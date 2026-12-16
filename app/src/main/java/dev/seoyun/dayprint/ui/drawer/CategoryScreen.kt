@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.DateType
+import dev.seoyun.dayprint.data.Group
 import dev.seoyun.dayprint.data.Occurrence
 import dev.seoyun.dayprint.data.Task
 import dev.seoyun.dayprint.data.TimeBlock
@@ -61,9 +62,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 // ⑩-3 카테고리 모아보기: 날짜와 상관없이 그 카테고리 할일 전부
+// pickedGroup 이 있으면 그룹 모아보기: 그 그룹(하위 그룹 포함)의 카테고리 할일과 그룹만 고른 할일 전부
 @Composable
 fun CategoryScreen(
-    category: Category,
+    category: Category?,
+    pickedGroup: Group?,
     data: CalendarData,
     rows: List<TimeBlock>,
     todayState: TodayState, // 진짜 오늘
@@ -76,11 +79,16 @@ fun CategoryScreen(
     bottomBar: @Composable () -> Unit,
 ) {
     val today = todayState.today
-    var showDone by rememberSaveable(category.id) { mutableStateOf(false) }
+    var showDone by rememberSaveable(category?.id ?: pickedGroup?.id) { mutableStateOf(false) }
 
-    val group = data.groups.firstOrNull { it.id == category.groupId }
-    val topGroup = data.groups.firstOrNull { it.id == group?.parentId }
-    val tasks = data.tasks.filter { it.categoryId == category.id }
+    // 머리글에 보일 소속. 그룹 모아보기면 그 그룹의 윗그룹만
+    val headGroup = pickedGroup ?: data.groups.firstOrNull { it.id == category?.groupId }
+    val headTop = data.groups.firstOrNull { it.id == headGroup?.parentId }
+    val groupIds = pickedGroup?.let { g -> setOf(g.id) + data.groups.filter { it.parentId == g.id }.map { it.id } }.orEmpty()
+    val categoryIds = if (pickedGroup != null) data.categories.filter { it.groupId in groupIds }.map { it.id }.toSet() else setOfNotNull(category?.id)
+    fun Task.inside() =
+        if (pickedGroup != null) categoryId in categoryIds || (categoryId == null && groupId in groupIds) else categoryId == category?.id
+    val tasks = data.tasks.filter { it.inside() }
     val (repeating, single) = tasks.partition { it.repeats }
     val occurrencesByTask = data.occurrences.groupBy { it.taskId }
     val rowIds = rows.map { it.id }.toSet()
@@ -96,7 +104,9 @@ fun CategoryScreen(
                 TimeBlock(kind = BlockKind.PLAN, date = date, startMin = it, endMin = task.repeatEndMin, taskId = task.id)
             }
         }
-        return TaskItem(task, category, group, own, plan, occurrence, topGroup)
+        val cat = data.categories.firstOrNull { it.id == task.categoryId }
+        val grp = data.groups.firstOrNull { it.id == (cat?.groupId ?: task.groupId) }
+        return TaskItem(task, cat, grp, own, plan, occurrence, data.groups.firstOrNull { it.id == grp?.parentId })
     }
 
     fun doneDay(at: Long) = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -109,7 +119,7 @@ fun CategoryScreen(
     // 날짜가 지났는데 안 끝낸 것
     val past = dated.filter { it.last() < today }.sortedByDescending { it.last() }.map { cardOf(it, null, it.startDate) }
     // 반복 할일의 밀렸거나 오늘인 회차는 오늘 화면과 같게
-    val dueRepeats = todayState.all.filter { it.task.categoryId == category.id && it.occurrence != null && !it.done }
+    val dueRepeats = todayState.all.filter { it.task.inside() && it.occurrence != null && !it.done }
     val now = (dated.filter { it.first() <= today && it.last() >= today }.map { cardOf(it, null, today) } + dueRepeats)
         .sortedBy { it.plan?.startMin ?: -1 }
 
@@ -144,10 +154,11 @@ fun CategoryScreen(
     val openCount = (past + now + upcoming + later).map { it.task.id }.distinct().size
 
     // 이번 달에 실행으로 칠한 시간
-    val taskCategory = data.tasks.associate { it.id to it.categoryId }
+    val taskById = data.tasks.associateBy { it.id }
     val minutes = rows.filter {
+        val owner = taskById[it.taskId]
         !it.deleted && it.kind == BlockKind.DONE && it.date.year == today.year && it.date.month == today.month &&
-            (taskCategory[it.taskId] ?: it.categoryId) == category.id
+            if (owner != null && (owner.categoryId != null || owner.groupId != null)) owner.inside() else it.categoryId in categoryIds
     }.sumOf { (it.endMin ?: it.startMin) - it.startMin }
 
     fun label(day: LocalDate) =
@@ -202,11 +213,12 @@ fun CategoryScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Heart(listOf(colorOf(category.color)), size = 24.dp)
+            val colors = if (category != null) listOf(category.color) else data.categories.filter { it.id in categoryIds }.map { it.color }.distinct().take(4)
+            Heart(colors.map(::colorOf).ifEmpty { listOf(colorOf(null)) }, size = 24.dp)
             // 이름 옆에 소속 경로. 글자 아랫선을 맞춤
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(category.name, Modifier.alignByBaseline(), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                val path = listOfNotNull(topGroup?.name, group?.name).joinToString(" › ")
+                Text(category?.name ?: pickedGroup?.name.orEmpty(), Modifier.alignByBaseline(), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                val path = if (pickedGroup != null) headTop?.name.orEmpty() else listOfNotNull(headTop?.name, headGroup?.name).joinToString(" › ")
                 if (path.isNotEmpty()) {
                     Text(path, Modifier.alignByBaseline(), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -236,7 +248,7 @@ fun CategoryScreen(
                 if (showDone) cards("done", finished.map { it.first to dateOf(it.first, it.second) })
             }
             if (openCount == 0 && finished.isEmpty()) {
-                item { Text("이 카테고리의 할일이 없어요", color = Muted, fontSize = 12.sp) }
+                item { Text(if (pickedGroup != null) "이 그룹의 할일이 없어요" else "이 카테고리의 할일이 없어요", color = Muted, fontSize = 12.sp) }
             }
         }
         QuickAdd("오늘 할일 적기", onAdd, onAddDetail)

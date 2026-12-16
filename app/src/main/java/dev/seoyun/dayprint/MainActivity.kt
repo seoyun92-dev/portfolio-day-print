@@ -184,10 +184,17 @@ class MainActivity : ComponentActivity() {
                 ) {
                     ModalNavigationDrawer(
                         drawerContent = {
-                            GroupDrawer(groupViewModel, open = drawer.isOpen) {
-                                categoryId = it.id
-                                scope.launch { drawer.close() }
-                            }
+                            GroupDrawer(
+                                groupViewModel, open = drawer.isOpen,
+                                onCategory = {
+                                    categoryId = it.id
+                                    scope.launch { drawer.close() }
+                                },
+                                onGroup = {
+                                    categoryId = it.id // 카테고리·그룹 id 는 겹치지 않음
+                                    scope.launch { drawer.close() }
+                                },
+                            )
                         },
                         drawerState = drawer,
                         gesturesEnabled = drawer.isOpen,
@@ -197,22 +204,26 @@ class MainActivity : ComponentActivity() {
                             val data by calendarViewModel.data.collectAsState()
                             data.categories.firstOrNull { it.id == id }
                         }
+                        val openedGroup = categoryId?.let { id ->
+                            val data by calendarViewModel.data.collectAsState()
+                            data.groups.firstOrNull { it.id == id }
+                        }
                         if (bucketsOpen) {
                             BackHandler { bucketsOpen = false }
                             val data by calendarViewModel.data.collectAsState()
                             BucketScreen(data, statViewModel) { bucketsOpen = false }
-                        } else if (opened != null) {
+                        } else if (opened != null || openedGroup != null) {
                             BackHandler { categoryId = null }
                             val data by calendarViewModel.data.collectAsState()
                             val rows by dayViewModel.rows.collectAsState()
                             CategoryScreen(
-                                opened, data, rows, today,
+                                opened, openedGroup.takeIf { opened == null }, data, rows, today,
                                 onBack = { categoryId = null },
                                 onToggle = { todayViewModel.toggleTask(it) },
                                 onToggleSubtask = { item, subtask -> todayViewModel.toggleSubtask(item, subtask) },
                                 onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
-                                onAdd = { todayViewModel.addTask(it, today.today, opened.id) },
-                                onAddDetail = { editViewModel.openNew(it, today.today, categoryId = opened.id) },
+                                onAdd = { todayViewModel.addTask(it, today.today, opened?.id, openedGroup?.id) },
+                                onAddDetail = { editViewModel.openNew(it, today.today, categoryId = opened?.id, groupId = openedGroup?.id) },
                                 bottomBar = bottomBar,
                             )
                         } else when (tab) {

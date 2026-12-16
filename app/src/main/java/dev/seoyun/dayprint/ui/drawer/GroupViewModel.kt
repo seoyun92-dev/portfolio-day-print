@@ -17,6 +17,7 @@ data class GroupData(
     val groups: List<Group> = emptyList(),
     val categories: List<Category> = emptyList(),
     val openCounts: Map<String, Int> = emptyMap(), // 카테고리별 안 끝낸 할일
+    val groupCounts: Map<String, Int> = emptyMap(), // 카테고리 없이 그룹만 고른, 안 끝낸 할일
 )
 
 class GroupViewModel(application: Application) : AndroidViewModel(application) {
@@ -24,7 +25,12 @@ class GroupViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = db.categoryDao()
 
     val data = combine(dao.observeGroups(), dao.observeCategories(), db.taskDao().observeTasks()) { groups, categories, tasks ->
-        GroupData(groups, categories, tasks.filter { it.doneAt == null }.mapNotNull { it.categoryId }.groupingBy { it }.eachCount())
+        val open = tasks.filter { it.doneAt == null }
+        GroupData(
+            groups, categories,
+            open.mapNotNull { it.categoryId }.groupingBy { it }.eachCount(),
+            open.filter { it.categoryId == null }.mapNotNull { it.groupId }.groupingBy { it }.eachCount(),
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GroupData())
 
     // original 이 null 이면 새로 만들기. 옮기거나 새로 만든 것은 맨 뒤에 둔다
