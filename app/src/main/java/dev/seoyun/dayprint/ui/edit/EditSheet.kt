@@ -95,7 +95,7 @@ fun EditSheet(viewModel: EditViewModel) {
     val draft = viewModel.draft ?: return
     val categories by viewModel.categories.collectAsState()
     var picker by remember { mutableStateOf<Picker?>(null) }
-    var categoryOpen by remember { mutableStateOf(false) }
+    var categoryOpen by remember { mutableStateOf(draft.openGroupId != null) } // 탭에서 온 그룹이 있으면 목록을 열어 둠
     var focusSubtask by remember { mutableStateOf<String?>(null) } // 방금 추가한 세부할일
     val category = categories.firstOrNull { it.id == draft.categoryId }
     val color = colorOf(category?.color)
@@ -139,7 +139,12 @@ fun EditSheet(viewModel: EditViewModel) {
                 AnimatedVisibility(categoryOpen) {
                     Column(Modifier.fillMaxWidth().underline(Line).padding(vertical = 4.dp)) {
                         // 처음엔 1차 그룹만. 지금 고른 카테고리가 있는 곳은 펼쳐 둠
-                        var opened by remember { mutableStateOf(category?.groups?.map { it.first }?.toSet() ?: emptySet()) }
+                        // 탭에서 온 그룹은 위쪽 그룹까지 펼침
+                        var opened by remember {
+                            val fromTab = categories.firstOrNull { c -> c.groups.any { it.first == draft.openGroupId } }
+                                ?.groups?.map { it.first }?.takeWhile { it != draft.openGroupId }.orEmpty() + listOfNotNull(draft.openGroupId)
+                            mutableStateOf((category?.groups?.map { it.first } ?: emptyList()).toSet() + fromTab)
+                        }
 
                         @Composable
                         fun PickRow(level: Int, selected: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {

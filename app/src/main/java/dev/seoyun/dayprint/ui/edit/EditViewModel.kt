@@ -51,6 +51,7 @@ data class TaskDraft(
     val isDday: Boolean,
     val memo: String,
     val subtasks: List<Subtask>,
+    val openGroupId: String? = null, // 카테고리 목록을 열 때 펼쳐 둘 그룹 (고르지는 않음)
     val done: Boolean = false,
     val removed: List<Subtask> = emptyList(),
     val originalSubtasks: List<Subtask> = emptyList(),
@@ -94,11 +95,13 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         date: LocalDate = today,
         categoryId: String? = null,
         isDday: Boolean = false,
+        openGroupId: String? = null,
     ) {
         draft = TaskDraft(
             original = null, today = today, title = title, categoryId = categoryId,
             dateType = dateType, date = date, endDate = date, allDay = false,
             startMin = null, endMin = null, isDday = isDday, memo = "", subtasks = emptyList(),
+            openGroupId = openGroupId,
         )
     }
 

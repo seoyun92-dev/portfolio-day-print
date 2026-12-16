@@ -122,7 +122,8 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun applyTab(state: TodayState, selected: String?): TodayState {
         fun List<TaskItem>.filtered() =
-            if (selected == null) this else filter { it.group.within(selected) }
+            // 카테고리 없는 할일은 어느 그룹 탭에서나 보임 (그룹 탭에서 추가한 직후 바로 확인)
+            if (selected == null) this else filter { it.category == null || it.group.within(selected) }
         val open = state.open.filtered()
         val finished = state.finished.filtered()
         val all = open + finished

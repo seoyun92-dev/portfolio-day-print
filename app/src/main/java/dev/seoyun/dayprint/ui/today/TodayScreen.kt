@@ -94,7 +94,7 @@ private const val TODAY_INDEX = DAY_PAGES / 2
 fun TodayScreen(
     viewModel: TodayViewModel,
     onEdit: (TaskItem) -> Unit,
-    onAddDetail: (String, LocalDate) -> Unit,
+    onAddDetail: (String, LocalDate, String?) -> Unit,
     onSummary: (LocalDate, List<TaskItem>) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
@@ -157,7 +157,7 @@ fun TodayScreen(
             )
         }
 
-        QuickAdd("${addDayText(date, today)} 할일 적기", { viewModel.addTask(it, date) { id -> addedId = id } }, { onAddDetail(it, date) })
+        QuickAdd("${addDayText(date, today)} 할일 적기", { viewModel.addTask(it, date) { id -> addedId = id } }, { onAddDetail(it, date, header.selectedTab) })
         bottomBar()
     }
 }

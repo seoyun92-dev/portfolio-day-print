@@ -232,7 +232,7 @@ class MainActivity : ComponentActivity() {
                                 TodayScreen(
                                     todayViewModel,
                                     onEdit = { editViewModel.openEdit(it.task, it.subtasks, it.occurrence, today.today) },
-                                    onAddDetail = { title, date -> editViewModel.openNew(title, today.today, date = date) },
+                                    onAddDetail = { title, date, group -> editViewModel.openNew(title, today.today, date = date, openGroupId = group) },
                                     onSummary = { date, items -> summary = SummaryRequest(date, today.selectedTab, items) },
                                     bottomBar = bottomBar,
                                 )
