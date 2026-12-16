@@ -129,10 +129,14 @@ fun TodayScreen(
         val page = pageOf(viewModel.day ?: today)
         if (page != pager.currentPage) pager.scrollToPage(page)
     }
-    val go: (LocalDate) -> Unit = { day -> scope.launch { pager.scrollToPage(pageOf(day)) } }
-
     // 기간 필터 ("시작,끝"). 걸리면 일별 목록 자리에 그 기간의 목록이 나오고, 머리글·탭·퍼센트는 그대로
     var periodRaw by rememberSaveable { mutableStateOf("") }
+    // 날짜를 옮기면(큰 날짜의 캘린더, 주간 보기의 날짜, "오늘") 기간 필터는 풀리고 그날의 일 보기로
+    val go: (LocalDate) -> Unit = { day ->
+        periodRaw = ""
+        scope.launch { pager.scrollToPage(pageOf(day)) }
+    }
+
     var filtering by remember { mutableStateOf(false) }
     val period = remember(periodRaw) {
         periodRaw.split(",").takeIf { it.size == 2 }?.let { LocalDate.parse(it[0]) to LocalDate.parse(it[1]) }
