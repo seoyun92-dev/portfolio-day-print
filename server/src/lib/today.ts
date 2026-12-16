@@ -27,6 +27,8 @@ export interface ViewItem {
   dday: string | null; // D-3 같은 글자
   dateType: Task["dateType"];
   repeating: boolean;
+  // 타임라인 목록의 시간 열: 기간 · 하루종일 · 시간 · 언젠가(따라오는 할일) · 밀린 회차
+  slot: { kind: "range" | "allday" | "timed" | "follow" | "late"; startMin: number | null; endMin: number | null; parts: number; segments: { startMin: number; endMin: number | null }[] };
   // 수정 창에 채울 값
   edit: { startDate: string | null; endDate: string | null; allDay: boolean; startMin: number | null; endMin: number | null; isDday: boolean };
 }
@@ -34,6 +36,25 @@ export interface ViewItem {
 export interface ViewCategory { id: string; label: string; color: string; name: string }
 export interface ViewGroup { id: string; label: string } // 그룹 전체 경로 (고르는 목록용)
 export interface ViewTab { id: string; name: string; children: { id: string; name: string }[] }
+
+// 타임테이블 패널: 그날의 계획·실행 블록과 칠할 것 목록 (폰 일 보기와 같은 구성)
+export interface PanelBlock {
+  id: string;
+  kind: "PLAN" | "DONE";
+  startMin: number;
+  endMin: number | null;
+  taskId: string | null;
+  categoryId: string | null;
+}
+export interface PanelLook { name: string; color: string | null; path: string }
+export interface Panel {
+  plan: PanelBlock[];
+  done: PanelBlock[];
+  looks: Record<string, PanelLook>; // "t:할일id" · "c:카테고리id"
+  today: { taskId: string; done: boolean }[]; // 오늘 칠할 것
+  someday: string[]; // 언젠가 할일 id
+  routines: string[]; // 기타 카테고리 id
+}
 
 export interface TodayView {
   date: string;
@@ -45,6 +66,10 @@ export interface TodayView {
   dday: { days: number; title: string } | null;
   open: ViewItem[];
   finished: ViewItem[];
+  panel: Panel;
+  counts: Record<string, number>; // 그룹 id 별 오늘 할일 수
+  // 사이드바 서랍: 1차 그룹과 그 안의 카테고리(2차 그룹 안의 것도 포함), 숫자는 오늘 할일 수
+  drawer: { id: string; name: string; count: number; colors: string[]; children: { id: string; name: string; color: string; count: number }[] }[];
 }
 
 export function ddayText(days: number): string {
@@ -146,7 +171,7 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
     return all.filter((o) => !seen.has(o.id) && seen.add(o.id) && !o.skipped && (o.movedTo ?? o.date) === date);
   };
 
-  interface Raw { task: Task; category: Category | undefined; group: Group | undefined; top: Group | undefined; subs: Subtask[]; plan: TimeBlock | undefined; planCount: number; planEnd: number | null; occ: Occurrence | null }
+  interface Raw { task: Task; category: Category | undefined; group: Group | undefined; top: Group | undefined; subs: Subtask[]; plan: TimeBlock | undefined; planCount: number; planEnd: number | null; segs: { startMin: number; endMin: number | null }[]; occ: Occurrence | null }
 
   const raw = (task: Task, occ: Occurrence | null): Raw => {
     const category = catById.get(task.categoryId ?? "");
@@ -169,7 +194,8 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
     }
     // 카테고리가 있으면 그 그룹, 없으면 할일에 직접 담은 그룹
     const group = groupById.get(category?.groupId ?? task.groupId ?? "");
-    return { task, category, group, top: groupById.get(group?.parentId ?? ""), subs, plan, planCount, planEnd, occ };
+    const segs = plans.length > 1 ? plans.map((b) => ({ startMin: b.startMin, endMin: b.endMin })) : plan ? [{ startMin: plan.startMin, endMin: plan.endMin }] : [];
+    return { task, category, group, top: groupById.get(group?.parentId ?? ""), subs, plan, planCount, planEnd, segs, occ };
   };
 
   const done = (r: Raw) => (r.occ ? r.occ.doneAt != null : r.task.doneAt != null);
@@ -200,6 +226,12 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
       strong = `${md(task.startDate)} – ${md(task.endDate)}`;
       light = "";
     }
+    const slotOf = (): ViewItem["slot"] => {
+      if (due && due < date && !isDone) return { kind: "late", startMin: null, endMin: null, parts: 1, segments: [] };
+      if (plan) return { kind: "timed", startMin: plan.startMin, endMin: r.planCount > 1 ? r.planEnd : plan.endMin, parts: r.planCount, segments: r.segs };
+      if (task.dateType === "FOLLOW") return { kind: "follow", startMin: null, endMin: null, parts: 1, segments: [] };
+      return { kind: task.dateType === "RANGE" ? "range" : "allday", startMin: null, endMin: null, parts: 1, segments: [] };
+    };
     const target = due ?? task.endDate ?? task.startDate;
     const progress = isDone ? 1 : r.subs.length === 0 ? 0 : r.subs.filter((s) => s.done).length / r.subs.length;
     const names = [r.top?.name, r.group?.name].filter((n): n is string => !!n);
@@ -224,6 +256,7 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
       dday: task.isDday && target ? ddayText(diffDays(date, target)) : null,
       dateType: task.dateType,
       repeating: repeats(task),
+      slot: slotOf(),
       edit: {
         startDate: task.startDate,
         endDate: task.endDate,
@@ -285,9 +318,72 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
     }
   }
 
+  // ---- 타임테이블 패널
+  const toPB = (b: TimeBlock): PanelBlock => ({ id: b.id, kind: b.kind, startMin: b.startMin, endMin: b.endMin, taskId: b.taskId, categoryId: b.categoryId });
+  const dayLive = live.filter((b) => b.date === date);
+  const planBlocks = dayLive.filter((b) => b.kind === "PLAN").map(toPB);
+  // 반복 할일의 규칙 시간은 블록이 아니라 할일에 있어서, 칠하거나 지운 적 없는 회차는 화면용 블록을 만듦 (폰 blocksOf 와 같음)
+  for (const t of repeating) {
+    const start = t.repeatStartMin;
+    const id = repeatBlockId(t.id, date);
+    if (start == null || rowIds.has(id) || occurrencesOn(t, occByTask.get(t.id) ?? []).length === 0) continue;
+    planBlocks.push({ id, kind: "PLAN", startMin: start, endMin: t.repeatEndMin ?? Math.min(start + 60, 24 * 60), taskId: t.id, categoryId: null });
+  }
+  const doneBlocks = dayLive.filter((b) => b.kind === "DONE").map(toPB);
+
+  const taskById = new Map(tasks.map((t) => [t.id, t]));
+  const pathOf = (categoryId: string | null | undefined, withName: boolean) => {
+    const cat = recordedById.get(categoryId ?? "");
+    if (!cat) return "";
+    const g = groupById.get(cat.groupId);
+    if (!g) return cat.name;
+    const names = [groupById.get(g.parentId ?? "")?.name, g.name].filter(Boolean).join(" › ");
+    return withName ? `${names} › ${cat.name}` : names;
+  };
+  const looks: Record<string, PanelLook> = {};
+  const lookTask = (id: string) => {
+    const t = taskById.get(id);
+    looks[`t:${id}`] = { name: t?.title ?? "미지정", color: recordedById.get(t?.categoryId ?? "")?.color ?? null, path: pathOf(t?.categoryId, true) };
+  };
+  const lookCategory = (id: string) => {
+    const c = recordedById.get(id);
+    looks[`c:${id}`] = { name: c?.name ?? "미지정", color: c?.color ?? null, path: pathOf(id, false) };
+  };
+  for (const b of [...planBlocks, ...doneBlocks]) {
+    if (b.taskId) lookTask(b.taskId);
+    else if (b.categoryId) lookCategory(b.categoryId);
+  }
+  const todayPalette = [...new Map([...items.map((x) => x.v)].map((v) => [v.taskId, v.done])).entries()].map(([taskId, done]) => ({ taskId, done }));
+  const todayIds = new Set(todayPalette.map((x) => x.taskId));
+  const somedayIds = tasks.filter((t) => (t.dateType === "KEEP" || t.dateType === "FOLLOW") && t.doneAt == null && !todayIds.has(t.id)).map((t) => t.id);
+  const routineGroupIds = new Set(groups.filter((g) => g.isRoutine).map((g) => g.id));
+  const routineIds = categories.filter((c) => routineGroupIds.has(c.groupId)).map((c) => c.id);
+  for (const x of todayPalette) lookTask(x.taskId);
+  for (const id of somedayIds) lookTask(id);
+  for (const id of routineIds) lookCategory(id);
+
+  // 사이드바 서랍의 숫자: 그룹(1차는 그 아래 2차 포함)별 오늘 할일 수
+  const counts: Record<string, number> = {};
+  for (const x of items) for (const gid of x.v.groupIds) counts[gid] = (counts[gid] ?? 0) + 1;
+
+  const drawer = groups.filter((g) => !g.parentId).map((g) => {
+    const ids = new Set([g.id, ...groups.filter((x) => x.parentId === g.id).map((x) => x.id)]);
+    const cats = categories.filter((c) => ids.has(c.groupId));
+    return {
+      id: g.id,
+      name: g.name,
+      count: counts[g.id] ?? 0,
+      colors: [...new Set(cats.map((c) => c.color))].slice(0, 4),
+      children: cats.map((c) => ({ id: c.id, name: c.name, color: c.color, count: items.filter((x) => x.v.categoryId === c.id).length })),
+    };
+  });
+
   return {
     date,
     realToday,
+    drawer,
+    panel: { plan: planBlocks, done: doneBlocks, looks, today: todayPalette, someday: somedayIds, routines: routineIds },
+    counts,
     tabs: groups.filter((g) => !g.parentId).map((g) => ({
       id: g.id,
       name: g.name,

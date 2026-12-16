@@ -7,6 +7,7 @@ import { loadSnapshot } from "./model";
 import { matches } from "./repeat";
 import { pullRows, pushRows, type SyncRow } from "./sync";
 import { buildToday } from "./today";
+import { buildMonth } from "./month";
 
 function pgliteDb(pg: PGlite): Db {
   return {
@@ -294,5 +295,67 @@ describe("추가·수정·삭제", () => {
     expect((await view()).open).toHaveLength(0);
     const rows = (await pullRows(db, U, 0)).rows;
     expect(rows.filter((r) => r.deleted).map((r) => r.table).sort()).toEqual(["subtasks", "tasks", "time_blocks"]);
+  });
+});
+
+describe("타임테이블 칠하기와 월 보기", () => {
+  const weeklyRule = () => task("운동", { startDate: "2026-12-07", repeatUnit: "WEEKLY", repeatDays: 7, repeatFrom: "2026-12-07", repeatStartMin: 7 * 60, repeatEndMin: 8 * 60 });
+  const blk = (id: string, extra: object = {}) => ({ id, kind: "PLAN" as const, date: TODAY, startMin: 600, endMin: 660, taskId: "A", categoryId: null, deleted: false, ...extra });
+
+  it("패널: 반복 할일의 규칙 시간은 화면용 블록으로 나오고, 칠한 적 있으면 규칙 블록은 빠진다", async () => {
+    await seed(weeklyRule());
+    let v = await view();
+    expect(v.panel.plan).toEqual([expect.objectContaining({ id: `rep:운동:${TODAY}`, startMin: 420, endMin: 480, taskId: "운동" })]);
+    expect(v.panel.looks["t:운동"].name).toBe("운동");
+    await act({ type: "blocks", blocks: [blk(`rep:운동:${TODAY}`, { startMin: 420, endMin: 450, taskId: "운동" })] });
+    v = await view();
+    expect(v.panel.plan).toEqual([expect.objectContaining({ id: `rep:운동:${TODAY}`, endMin: 450 })]);
+  });
+
+  it("blocks 액션: 칠한 블록이 계획에 나오고, deleted 로 지우면 사라진다", async () => {
+    await seed(task("A", { startDate: TODAY }));
+    await act({ type: "blocks", blocks: [blk("b1"), blk("b2", { kind: "DONE", startMin: 540, endMin: 570 })] });
+    let v = await view();
+    expect(v.panel.plan.map((b) => b.id)).toEqual(["b1"]);
+    expect(v.panel.done.map((b) => b.id)).toEqual(["b2"]);
+    expect(v.open[0].strong).toBe("10:00");
+    await act({ type: "blocks", blocks: [blk("b1", { deleted: true })] });
+    v = await view();
+    expect(v.panel.plan).toEqual([]);
+  });
+
+  it("routine 액션: 기타 그룹을 만들고 카테고리를 넣는다. 두 번째는 같은 그룹에", async () => {
+    await act({ type: "routine", id: "c1", name: "식사", color: "#3fb0c9" });
+    await act({ type: "routine", id: "c2", name: "수면", color: "#6d4fd6" });
+    const v = await view();
+    expect(v.panel.routines).toEqual(["c1", "c2"]);
+    expect(v.panel.looks["c:c1"]).toEqual({ name: "식사", color: "#3fb0c9", path: "기타" });
+    const snap = await loadSnapshot(db, U, TODAY, TODAY);
+    expect(snap.groups.filter((g) => g.isRoutine)).toHaveLength(1);
+  });
+
+  it("월 보기: 기간·하루종일·시간·따라오는 할일 막대와 줄 배치, 주가 바뀌면 끊김", async () => {
+    await seed(
+      task("기간", { dateType: "RANGE", startDate: "2026-12-10", endDate: "2026-12-16", allDay: true }),
+      task("종일", { startDate: TODAY, allDay: true }),
+      task("시간", { startDate: TODAY, allDay: false }),
+      task("따라", { dateType: "FOLLOW", followSince: "2026-12-10" }),
+    );
+    await act({ type: "blocks", blocks: [blk("t1", { taskId: "시간", startMin: 540, endMin: 600 })] });
+    const snap = await loadSnapshot(db, U, "2026-11-29", "2027-01-02");
+    const m = buildMonth(snap, TODAY, TODAY, TZ);
+    expect(m.month).toBe("2026-12");
+    expect(m.weeks).toHaveLength(5);
+    expect(m.weeks[0].start).toBe("2026-11-29");
+    const w2 = m.weeks[1]; // 12.6~12.12
+    const w3 = m.weeks[2]; // 12.13~12.19
+    const range1 = w2.bars.find((b) => b.taskId === "기간")!;
+    const range2 = w3.bars.find((b) => b.taskId === "기간")!;
+    expect([range1.col, range1.span, range1.cutR, range1.kind]).toEqual([4, 3, true, "P"]);
+    expect([range2.col, range2.span, range2.cutL]).toEqual([0, 4, true]);
+    const day = w3.bars.filter((b) => b.taskId !== "기간").map((b) => [b.taskId, b.kind, b.col]);
+    expect(day).toEqual([["종일", "A", 2], ["시간", "T", 2], ["따라", "F", 2]]);
+    expect(Math.max(...w3.bars.map((b) => b.lane))).toBe(3);
+    expect(w3.lanes).toBe(4);
   });
 });

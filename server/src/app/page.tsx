@@ -1,5 +1,5 @@
-import App from "./App";
+import TodayScreen from "./TodayScreen";
 
 export default function Home() {
-  return <App />;
+  return <TodayScreen />;
 }

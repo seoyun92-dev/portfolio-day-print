@@ -148,3 +148,5 @@ export const occurrenceData = (o: Occurrence) => ({
 export const blockData = (b: TimeBlock) => ({
   kind: b.kind, date: b.date, startMin: b.startMin, endMin: b.endMin, taskId: b.taskId, categoryId: b.categoryId,
 });
+export const groupData = (g: Group) => ({ name: g.name, parentId: g.parentId, isRoutine: g.isRoutine, position: g.position });
+export const categoryData = (c: Category) => ({ groupId: c.groupId, name: c.name, color: c.color, position: c.position, bucketId: c.bucketId });

@@ -3,8 +3,8 @@ import { z } from "zod";
 import type { Db } from "./db";
 import { isDate } from "./dates";
 import {
-  addRow, blockData, emptySnapshot, occurrenceData, subtaskData, taskData,
-  type Occurrence, type Subtask, type Task, type TimeBlock,
+  addRow, blockData, categoryData, emptySnapshot, groupData, occurrenceData, subtaskData, taskData,
+  type Category, type Group, type Occurrence, type Subtask, type Task, type TimeBlock,
 } from "./model";
 import { repeats } from "./repeat";
 import { checkedIds, newOccurrence, occurrenceId, repeatBlockId } from "./today";
@@ -33,7 +33,22 @@ export const draftSchema = z.object({
   occDate: day.nullable().optional(), // 반복 할일을 고칠 때 눌렀던 회차
 });
 
+// 타임테이블 칠하기: 폰 Paint.kt 의 결과(저장할 블록들)를 그대로 받아 쓴다. deleted 가 true 면 지움
+export const blockSchema = z.object({
+  id,
+  kind: z.enum(["PLAN", "DONE"]),
+  date: day,
+  startMin: z.number().int().min(0).max(1440),
+  endMin: z.number().int().min(0).max(1440).nullable(),
+  taskId: id.nullable(),
+  categoryId: id.nullable(),
+  deleted: z.boolean(),
+});
+
 export const actionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("blocks"), blocks: z.array(blockSchema).min(1).max(60) }),
+  // 칠하기의 '기타'(식사·수면 등)에 항목 추가
+  z.object({ type: z.literal("routine"), id, name: z.string().trim().min(1).max(40), color: z.string().regex(/^#[0-9a-fA-F]{6}$/) }),
   z.object({ type: z.literal("toggle"), taskId: id, occDate: day.nullable() }),
   z.object({ type: z.literal("subtask"), taskId: id, occDate: day.nullable(), subtaskId: id }),
   z.object({ type: z.literal("save"), draft: draftSchema }),
@@ -46,7 +61,7 @@ export type Draft = z.infer<typeof draftSchema>;
 
 export class NotFoundError extends Error {}
 
-type Tbl = "tasks" | "subtasks" | "occurrences" | "time_blocks";
+type Tbl = "tasks" | "subtasks" | "occurrences" | "time_blocks" | "groups" | "categories";
 
 // 한 번의 작업 안에서 읽고 쓰는 도구. 같은 사용자의 쓰기는 advisory lock 으로 한 줄로 세운다
 export class Writer {
@@ -82,6 +97,11 @@ export class Writer {
     return s.blocks;
   }
 
+  async groupsAndCategories(): Promise<{ groups: Group[]; categories: Category[] }> {
+    const s = await this.load(`tbl IN ('groups', 'categories') AND NOT deleted`, []);
+    return { groups: s.groups, categories: s.categories };
+  }
+
   // 삭제한 것까지 (반복 할일 회차에서 시간을 '지운' 표식을 보려고)
   async block(rowId: string): Promise<TimeBlock | null> {
     const s = await this.load(`tbl = 'time_blocks' AND id = $2`, [rowId]);
@@ -106,6 +126,8 @@ export async function applyAction(db: Db, userId: string, action: Action, today:
     await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [userId]);
     const w = new Writer(tx, userId, now);
     switch (action.type) {
+      case "blocks": return paintBlocks(w, action.blocks);
+      case "routine": return addRoutine(w, action.id, action.name, action.color);
       case "toggle": return toggle(w, action.taskId, action.occDate);
       case "subtask": return toggleSubtask(w, action.taskId, action.occDate, action.subtaskId);
       case "save": return save(w, action.draft, today);
@@ -122,6 +144,31 @@ async function mustTask(w: Writer, taskId: string): Promise<Task> {
 }
 
 const withOcc = async (w: Writer, taskId: string, date: string) => (await w.occurrence(taskId, date)) ?? newOccurrence(taskId, date);
+
+async function paintBlocks(w: Writer, blocks: z.infer<typeof blockSchema>[]) {
+  for (const b of blocks) {
+    if (b.endMin != null && b.endMin <= b.startMin && !b.deleted) continue;
+    await w.put("time_blocks", b.id, blockData({
+      id: b.id, updatedAt: 0, deleted: b.deleted, kind: b.kind, date: b.date, startMin: b.startMin, endMin: b.endMin,
+      taskId: b.taskId, categoryId: b.categoryId,
+    }), b.deleted);
+  }
+}
+
+// 폰 DayViewModel.addRoutine 과 같음: '기타' 그룹(없으면 만듦) 아래에 카테고리 추가
+async function addRoutine(w: Writer, categoryId: string, name: string, color: string) {
+  const { groups, categories } = await w.groupsAndCategories();
+  let group = groups.find((g) => g.isRoutine && !g.parentId);
+  if (!group) {
+    group = { id: randomUUID(), updatedAt: 0, deleted: false, name: "기타", parentId: null, isRoutine: true, position: groups.length };
+    await w.put("groups", group.id, groupData(group));
+  }
+  const category: Category = {
+    id: categoryId, updatedAt: 0, deleted: false, groupId: group.id, name: name.trim(), color,
+    position: categories.filter((c) => c.groupId === group!.id).length, bucketId: null,
+  };
+  await w.put("categories", category.id, categoryData(category));
+}
 
 // 카드의 체크 버튼. 세부할일도 모두 따라간다
 async function toggle(w: Writer, taskId: string, occDate: string | null) {
