@@ -77,6 +77,7 @@ data class StatBucket(
 data class Task(
     @PrimaryKey val id: String = newId(),
     val categoryId: String? = null,
+    @ColumnInfo(defaultValue = "NULL") val groupId: String? = null, // 카테고리 없이 그룹까지만 고른 할일. 카테고리가 있으면 쓰지 않음
     val title: String,
     val memo: String = "",
     val dateType: DateType,

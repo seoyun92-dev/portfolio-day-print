@@ -94,8 +94,9 @@ private enum class Picker { DATE, RANGE, UNTIL, MOVE, START_TIME, END_TIME, DELE
 fun EditSheet(viewModel: EditViewModel) {
     val draft = viewModel.draft ?: return
     val categories by viewModel.categories.collectAsState()
+    val pickItems by viewModel.pickItems.collectAsState()
     var picker by remember { mutableStateOf<Picker?>(null) }
-    var categoryOpen by remember { mutableStateOf(draft.openGroupId != null) } // 탭에서 온 그룹이 있으면 목록을 열어 둠
+    var categoryOpen by remember { mutableStateOf(draft.original == null && draft.groupId != null) } // 탭에서 온 그룹이 있으면 목록을 열어 둠
     var focusSubtask by remember { mutableStateOf<String?>(null) } // 방금 추가한 세부할일
     val category = categories.firstOrNull { it.id == draft.categoryId }
     val color = colorOf(category?.color)
@@ -111,6 +112,7 @@ fun EditSheet(viewModel: EditViewModel) {
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
                 IconAction(IconPath.CHECK, if (draft.title.isBlank()) Faint else Accent, "저장", Modifier.offset(x = 13.dp), size = 24.dp) { viewModel.save() }
+                }
             }
 
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -129,21 +131,26 @@ fun EditSheet(viewModel: EditViewModel) {
 
                 // 카테고리: 누르면 아래 줄들을 밀면서 목록이 펼쳐짐
                 Line9("카테고리", open = categoryOpen, onClick = { categoryOpen = !categoryOpen }) {
-                    if (category == null) {
-                        Value("없음", Faint)
-                    } else {
+                    // 카테고리 없이 그룹만 고른 경우 (지워진 그룹이면 없음)
+                    val groupPath = draft.groupId?.let { id ->
+                        pickItems.firstOrNull { it.choice == null && it.path.last().first == id }?.path?.joinToString(" › ") { it.second }
+                    }
+                    if (category != null) {
                         Heart(listOf(color))
                         Value(category.label)
+                    } else if (groupPath != null) {
+                        Value("$groupPath › 카테고리 없음", Ink)
+                    } else {
+                        Value("없음", Faint)
                     }
                 }
                 AnimatedVisibility(categoryOpen) {
                     Column(Modifier.fillMaxWidth().underline(Line).padding(vertical = 4.dp)) {
-                        // 처음엔 1차 그룹만. 지금 고른 카테고리가 있는 곳은 펼쳐 둠
-                        // 탭에서 온 그룹은 위쪽 그룹까지 펼침
+                        // 처음엔 1차 그룹만. 고른 카테고리나 그룹이 있는 곳은 펼쳐 둠
                         var opened by remember {
-                            val fromTab = categories.firstOrNull { c -> c.groups.any { it.first == draft.openGroupId } }
-                                ?.groups?.map { it.first }?.takeWhile { it != draft.openGroupId }.orEmpty() + listOfNotNull(draft.openGroupId)
-                            mutableStateOf((category?.groups?.map { it.first } ?: emptyList()).toSet() + fromTab)
+                            val chosen = category?.groups?.map { it.first }
+                                ?: pickItems.firstOrNull { it.choice == null && it.path.last().first == draft.groupId }?.path?.map { it.first }
+                            mutableStateOf(chosen.orEmpty().toSet())
                         }
 
                         @Composable
@@ -160,32 +167,32 @@ fun EditSheet(viewModel: EditViewModel) {
                             )
                         }
 
-                        fun choose(id: String?) {
-                            viewModel.update { it.copy(categoryId = id) }
+                        fun choose(categoryId: String?, groupId: String? = null) {
+                            viewModel.update { it.copy(categoryId = categoryId, groupId = groupId) }
                             categoryOpen = false
                         }
 
-                        PickRow(0, draft.categoryId == null, { choose(null) }) {
+                        PickRow(0, draft.categoryId == null && draft.groupId == null, { choose(null) }) {
                             Box(Modifier.size(13.dp))
                             Text("없음", color = Muted, fontSize = 13.sp)
                         }
-                        val shown = mutableSetOf<String>() // 이미 그린 그룹 줄
-                        categories.forEach { choice ->
-                            var visible = true
-                            choice.groups.forEachIndexed { level, (id, name) ->
-                                if (visible) {
+                        // 그룹 줄은 누르면 그 그룹만 고르고, 화살표는 접고 펴기. 카테고리 줄은 그 카테고리를 고름
+                        pickItems.forEach { item ->
+                            val choice = item.choice
+                            if (choice == null) {
+                                val id = item.path.last().first
+                                val ancestors = item.path.dropLast(1)
+                                if (ancestors.all { it.first in opened }) {
                                     val open = id in opened
-                                    if (shown.add(id)) {
-                                        PickRow(level, false, { opened = if (open) opened - id else opened + id }) {
+                                    PickRow(item.path.size - 1, draft.categoryId == null && draft.groupId == id, { choose(null, id) }) {
+                                        Box(Modifier.clickable { opened = if (open) opened - id else opened + id }.padding(4.dp)) {
                                             LineIcon(if (open) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
-                                            Text(name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                         }
+                                        Text(item.path.last().second, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
-                                    visible = open
                                 }
-                            }
-                            if (visible) {
-                                PickRow(choice.groups.size, choice.id == draft.categoryId, { choose(choice.id) }) {
+                            } else if (item.path.all { it.first in opened }) {
+                                PickRow(item.path.size, choice.id == draft.categoryId, { choose(choice.id) }) {
                                     Heart(listOf(colorOf(choice.color)))
                                     Text(choice.name, color = Ink, fontSize = 13.sp)
                                 }

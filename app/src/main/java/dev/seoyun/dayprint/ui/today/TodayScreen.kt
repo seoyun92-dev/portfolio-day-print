@@ -157,7 +157,7 @@ fun TodayScreen(
             )
         }
 
-        QuickAdd("${addDayText(date, today)} 할일 적기", { viewModel.addTask(it, date) { id -> addedId = id } }, { onAddDetail(it, date, header.selectedTab) })
+        QuickAdd("${addDayText(date, today)} 할일 적기", { viewModel.addTask(it, date, groupId = header.selectedTab) { id -> addedId = id } }, { onAddDetail(it, date, header.selectedTab) })
         bottomBar()
     }
 }

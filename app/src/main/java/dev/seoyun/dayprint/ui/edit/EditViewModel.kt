@@ -28,6 +28,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+// 고르는 목록의 한 줄. choice 가 없으면 그룹 줄 (path 의 마지막이 그 그룹), 있으면 그 그룹 아래 카테고리
+data class PickItem(val path: List<Pair<String, String>>, val choice: CategoryChoice?)
+
 data class CategoryChoice(
     val id: String,
     val label: String, // 전체 경로
@@ -51,7 +54,7 @@ data class TaskDraft(
     val isDday: Boolean,
     val memo: String,
     val subtasks: List<Subtask>,
-    val openGroupId: String? = null, // 카테고리 목록을 열 때 펼쳐 둘 그룹 (고르지는 않음)
+    val groupId: String? = null, // 카테고리 없이 그룹까지만 고른 값 (카테고리를 고르면 쓰지 않음)
     val done: Boolean = false,
     val removed: List<Subtask> = emptyList(),
     val originalSubtasks: List<Subtask> = emptyList(),
@@ -88,6 +91,23 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    // 그룹 줄까지 포함한 목록 (카테고리가 없는 그룹도 고를 수 있게). 순서는 위와 같음
+    val pickItems = combine(
+        db.categoryDao().observeGroups(),
+        db.categoryDao().observeCategories(),
+    ) { groups, categories ->
+        fun own(path: List<Pair<String, String>>) = categories.filter { it.groupId == path.last().first }
+            .map { PickItem(path, CategoryChoice(it.id, (path.map { group -> group.second } + it.name).joinToString(" › "), it.color, it.name, path)) }
+        groups.filter { it.parentId == null }.flatMap { group ->
+            val top = listOf(group.id to group.name)
+            listOf(PickItem(top, null)) +
+                groups.filter { it.parentId == group.id }.flatMap { sub ->
+                    val path = top + (sub.id to sub.name)
+                    listOf(PickItem(path, null)) + own(path)
+                } + own(top)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     fun openNew(
         title: String,
         today: LocalDate,
@@ -95,13 +115,13 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         date: LocalDate = today,
         categoryId: String? = null,
         isDday: Boolean = false,
-        openGroupId: String? = null,
+        groupId: String? = null,
     ) {
         draft = TaskDraft(
             original = null, today = today, title = title, categoryId = categoryId,
             dateType = dateType, date = date, endDate = date, allDay = false,
             startMin = null, endMin = null, isDday = isDday, memo = "", subtasks = emptyList(),
-            openGroupId = openGroupId,
+            groupId = groupId,
         )
     }
 
@@ -111,7 +131,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         val anchor = if (task.dateType == DateType.DAY) date else today
         val block = if (task.repeats) null else db.timeBlockDao().findPlan(task.id, anchor)
         draft = TaskDraft(
-            original = task, today = today, title = task.title, categoryId = task.categoryId,
+            original = task, today = today, title = task.title, categoryId = task.categoryId, groupId = task.groupId,
             dateType = task.dateType, date = date, endDate = task.endDate ?: date, allDay = task.allDay,
             startMin = if (task.repeats) task.repeatStartMin else block?.startMin,
             endMin = if (task.repeats) task.repeatEndMin else block?.endMin, isDday = task.isDday, memo = task.memo,
@@ -193,6 +213,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                 val task = base.copy(
                     title = d.title.trim(),
                     categoryId = d.categoryId,
+                    groupId = d.groupId.takeIf { d.categoryId == null },
                     memo = d.memo.trim(),
                     dateType = d.dateType,
                     startDate = if (d.someday) null else d.date,
@@ -275,7 +296,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
             db.timeBlockDao().findPlan(source.id, if (source.dateType == DateType.DAY) start ?: date else today)
         }
         draft = TaskDraft(
-            original = null, today = today, title = source.title, categoryId = source.categoryId,
+            original = null, today = today, title = source.title, categoryId = source.categoryId, groupId = source.groupId,
             dateType = if (range) DateType.RANGE else DateType.DAY, date = date,
             // 기간 할일은 길이를 그대로
             endDate = if (range) date.plusDays(ChronoUnit.DAYS.between(start, end)) else date,
