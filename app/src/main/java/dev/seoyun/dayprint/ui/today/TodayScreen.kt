@@ -301,10 +301,15 @@ fun FilterTabs(
 
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Row(
-            Modifier.fillMaxWidth().bottomLine().padding(horizontal = Pad),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            Modifier.fillMaxWidth().bottomLine().padding(start = Pad, end = Pad),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 카테고리가 많아지면 이 줄만 좌우로 밀어서 보고, 퍼센트는 오른쪽에 고정
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
             (listOf(null to "전체") + tabs.map { it.id to it.name }).forEach { (id, name) ->
                 val selected = parent == id
                 TabLabel(name, selected, 13.sp) {
@@ -318,7 +323,7 @@ fun FilterTabs(
                     }
                 }
             }
-            Spacer(Modifier.weight(1f))
+            }
             trailing()
         }
         AnimatedVisibility(visible = children.isNotEmpty() && !folded) {
