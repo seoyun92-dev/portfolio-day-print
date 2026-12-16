@@ -1,12 +1,10 @@
 package dev.seoyun.dayprint.ui.common
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,21 +16,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.ui.calendar.CheckMark
+import dev.seoyun.dayprint.ui.calendar.Mark
 import dev.seoyun.dayprint.ui.edit.PickItem
-import dev.seoyun.dayprint.ui.theme.Accent
-import dev.seoyun.dayprint.ui.theme.Faint
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Muted
-import dev.seoyun.dayprint.ui.theme.Surface
 import dev.seoyun.dayprint.ui.today.colorOf
 
-// 그룹·카테고리 여러 개 고르는 목록. 할일 수정 시트의 카테고리 목록과 같은 모양(그룹 줄 › 화살표로 접고 펴기, 카테고리 줄)에 체크로 토글.
-// picked 는 고른 그룹·카테고리 id (둘의 id 는 겹치지 않음). 그룹을 고르면 그 아래 줄에는 옅은 체크(포함됨)가 붙음
+// 그룹·카테고리 여러 개 고르는 목록. 캘린더 필터 시트(FilterSheet)와 같은 줄 모양: 왼쪽 접기 화살표, 이름, 오른쪽 체크박스.
+// picked 는 고른 그룹·카테고리 id (둘의 id 는 겹치지 않음). 그룹을 고르면 그 아래 줄은 옅은 체크(포함됨), 아래에 고른 게 있으면 체크박스에 −
 @Composable
 fun CategoryPickList(items: List<PickItem>, picked: Set<String>, onToggle: (String) -> Unit) {
     // 처음엔 1차 그룹만. 고른 것이 있는 곳은 펼쳐 둠
@@ -41,24 +37,32 @@ fun CategoryPickList(items: List<PickItem>, picked: Set<String>, onToggle: (Stri
     }
 
     @Composable
-    fun PickRow(level: Int, selected: Boolean, included: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    fun PickLine(level: Int, name: String, bold: Boolean, mark: Mark, included: Boolean, fold: Boolean?, onFold: () -> Unit, heart: String?, onClick: () -> Unit) {
         Row(
-            Modifier
-                .fillMaxWidth()
-                .background(if (selected) lerp(Surface, Accent, 0.08f) else Color.Transparent)
-                .clickable(onClick = onClick)
-                .padding(start = (8 + level * 16).dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
+            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = (level * 16).dp, top = 9.dp, bottom = 9.dp, end = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
-            if (selected) LineIcon(IconPath.CHECK, Accent, size = 14.dp, strokeWidth = 2.2f)
-            else if (included) LineIcon(IconPath.CHECK, Faint, size = 14.dp, strokeWidth = 2.2f)
-            else Box(Modifier.size(14.dp))
+            // 화살표는 접기, 줄의 나머지는 체크
+            Box(Modifier.size(20.dp).then(if (fold != null) Modifier.clickable(onClick = onFold) else Modifier), contentAlignment = Alignment.Center) {
+                if (fold != null) LineIcon(if (fold) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
+            }
+            if (heart != null) Heart(listOf(colorOf(heart)))
+            Text(
+                name, Modifier.weight(1f),
+                color = if (mark == Mark.OFF) Muted else Ink,
+                fontSize = 13.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            )
+            Box(Modifier.alpha(if (included) 0.45f else 1f)) { CheckMark(mark) }
         }
     }
 
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    // 이 그룹 아래(하위 그룹·카테고리)에서 고른 것이 있는가
+    fun hasPickedBelow(groupId: String) = items.any { other ->
+        other.path.any { it.first == groupId } && (other.choice?.id ?: other.path.last().first).let { it != groupId && it in picked }
+    }
+
+    Column(Modifier.fillMaxWidth()) {
         items.forEach { item ->
             val choice = item.choice
             if (choice == null) {
@@ -66,18 +70,18 @@ fun CategoryPickList(items: List<PickItem>, picked: Set<String>, onToggle: (Stri
                 val ancestors = item.path.dropLast(1)
                 if (ancestors.all { it.first in opened }) {
                     val open = id in opened
-                    PickRow(item.path.size - 1, id in picked, ancestors.any { it.first in picked }, { onToggle(id) }) {
-                        Box(Modifier.clickable { opened = if (open) opened - id else opened + id }.padding(4.dp)) {
-                            LineIcon(if (open) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
-                        }
-                        Text(item.path.last().second, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    val included = ancestors.any { it.first in picked }
+                    val mark = when {
+                        id in picked || included -> Mark.ON
+                        hasPickedBelow(id) -> Mark.PARTIAL
+                        else -> Mark.OFF
                     }
+                    PickLine(item.path.size - 1, item.path.last().second, true, mark, included && id !in picked, open, { opened = if (open) opened - id else opened + id }, null) { onToggle(id) }
                 }
             } else if (item.path.all { it.first in opened }) {
-                PickRow(item.path.size, choice.id in picked, item.path.any { it.first in picked }, { onToggle(choice.id) }) {
-                    Heart(listOf(colorOf(choice.color)))
-                    Text(choice.name, color = Ink, fontSize = 13.sp)
-                }
+                val included = item.path.any { it.first in picked }
+                val mark = if (choice.id in picked || included) Mark.ON else Mark.OFF
+                PickLine(item.path.size, choice.name, false, mark, included && choice.id !in picked, null, {}, choice.color) { onToggle(choice.id) }
             }
         }
     }

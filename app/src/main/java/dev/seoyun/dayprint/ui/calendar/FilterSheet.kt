@@ -44,7 +44,7 @@ const val NO_CATEGORY = "" // 카테고리 없는 할일
 fun CalendarData.filterId(categoryId: String?): String =
     categoryId?.takeIf { id -> categories.any { it.id == id } } ?: NO_CATEGORY
 
-private enum class Mark { ON, PARTIAL, OFF }
+internal enum class Mark { ON, PARTIAL, OFF }
 
 // 숨긴 것만 기억한다. 그래야 새로 만든 카테고리는 처음부터 보임
 @OptIn(ExperimentalMaterial3Api::class)
@@ -146,7 +146,7 @@ private fun FilterLine(
 }
 
 @Composable
-private fun CheckMark(mark: Mark) {
+internal fun CheckMark(mark: Mark) {
     val shape = RoundedCornerShape(4.dp)
     Box(
         Modifier

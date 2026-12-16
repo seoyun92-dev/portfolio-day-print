@@ -1,9 +1,14 @@
 package dev.seoyun.dayprint.ui.search
 
+import androidx.compose.animation.core.Animatable
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,12 +19,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -30,21 +37,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.DateType
@@ -67,6 +81,7 @@ import dev.seoyun.dayprint.ui.common.nextRepeat
 import dev.seoyun.dayprint.ui.common.periodRows
 import dev.seoyun.dayprint.ui.edit.PickItem
 import dev.seoyun.dayprint.ui.theme.Accent
+import dev.seoyun.dayprint.ui.theme.Faint
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
@@ -79,7 +94,9 @@ import dev.seoyun.dayprint.ui.today.TaskCard
 import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.TodayState
 import dev.seoyun.dayprint.ui.today.colorOf
+import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlin.math.roundToInt
 import java.time.YearMonth
 
 // 검색: 제목·메모·세부할일에서 찾고, 완료한 것과 지난 것도 포함. 결과는 카테고리 모아보기와 같은 월·주 구분 목록.
@@ -227,28 +244,53 @@ fun SearchScreen(
         }
         }
 
-        // 그룹·카테고리 고르는 목록. 입력창 바로 위에 펼쳐짐
+        // 그룹·카테고리 고르는 목록. 다른 시트(캘린더 필터 시트 등)와 같은 모양(위쪽 둥근 모서리, 손잡이, 제목, 같은 줄 모양)으로
+        // 입력창 바로 위에 펼쳐짐. 아래에서 올라오는 모달 시트로 만들면 입력창을 눌러도 닫기만 하고 키보드는 안 올라와서 인라인으로 둠.
+        // 높이는 화면 높이의 35%로 고정이라 그룹을 펴고 접어도 위쪽 위치가 변하지 않고, 내용은 그 안에서 스크롤됨
         if (pickerOpen) {
+            val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            val sheetHeight = (LocalConfiguration.current.screenHeightDp * 0.35f).dp
+            val sheetPx = with(LocalDensity.current) { sheetHeight.toPx() }
+            val drag = remember { Animatable(0f) } // 손잡이를 잡고 내린 만큼
+            val scope = rememberCoroutineScope()
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 280.dp)
-                    .background(Surface)
-                    .drawBehind { drawRect(Line, size = Size(size.width, 1.dp.toPx())) }
-                    .verticalScroll(rememberScrollState()),
+                    .height(sheetHeight)
+                    .offset { IntOffset(0, drag.value.roundToInt()) }
+                    .background(Surface, sheetShape),
             ) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (picked.isEmpty()) "그룹·카테고리 선택" else "${picked.size}개 선택", Modifier.weight(1f), color = Muted, fontSize = 12.sp)
-                    Text("완료", Modifier.clickable { pickerOpen = false }.padding(horizontal = 12.dp, vertical = 10.dp), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                // 손잡이 줄에서만 드래그: 많이 내리거나 빠르게 던지면 닫고, 아니면 제자리로. 목록 스크롤과는 따로
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(28.dp)
+                        .draggable(
+                            orientation = Orientation.Vertical,
+                            state = rememberDraggableState { delta -> scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) } },
+                            onDragStopped = { velocity ->
+                                if (drag.value > sheetPx * 0.25f || velocity > 1500f) pickerOpen = false
+                                else drag.animateTo(0f)
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.size(width = 32.dp, height = 4.dp).background(Faint.copy(alpha = 0.5f), CircleShape))
                 }
-                CategoryPickList(pickItems, picked) { toggle(it) }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                    Text("그룹·카테고리", Modifier.padding(bottom = 8.dp), color = Ink, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                    CategoryPickList(pickItems, picked) { toggle(it) }
+                }
             }
         }
 
         // 걸려 있는 필터: 이름 칩(누르면 그것만 해제)과 모두 해제
-        if (picked.isNotEmpty()) {
+        // 목록이 열려 있는 동안에는 칩이 없어도 같은 높이(36dp)를 비워 둠: 칩이 생기고 없어져도 위의 목록 위치가 안 변함
+        val slide by animateDpAsState(if (picked.isNotEmpty()) 0.dp else 36.dp, label = "chips") // 칩 줄 배경의 위치: 0 이면 올라온 상태, 36dp 면 칸 아래로 숨음
+        // 칩이 없으면 그 자리는 패널 바탕색으로 이어 보이고, 칩이 생기면 칩 줄 배경이 아래에서 위로 올라오고(없어지면 내려감) 입력창·패널과 다른 회색(Line)을 깜
+        if (picked.isNotEmpty() || pickerOpen) Box(Modifier.fillMaxWidth().height(36.dp).clipToBounds().background(Surface)) {
             Row(
-                Modifier.fillMaxWidth().padding(start = Pad, end = Pad, top = 8.dp),
+                Modifier.fillMaxSize().offset(y = slide).background(Line).padding(start = Pad, end = Pad),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -262,7 +304,7 @@ fun SearchScreen(
                         val name = category?.name ?: groupById[id]?.name ?: return@forEach
                         Row(
                             Modifier
-                                .background(Line.copy(alpha = 0.5f), RoundedCornerShape(50))
+                                .background(Surface, RoundedCornerShape(50))
                                 .clickable { toggle(id) }
                                 .padding(start = 10.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -280,12 +322,18 @@ fun SearchScreen(
 
         SearchInput(
             query, { query = it },
+            // x 로 검색어를 지울 때도 필터 목록이 닫힘
+            onClear = {
+                query = ""
+                pickerOpen = false
+            },
             filterOn = pickerOpen || picked.isNotEmpty(),
             onFilter = {
                 pickerOpen = !pickerOpen
                 if (pickerOpen) focusManager.clearFocus()
             },
-            modifier = Modifier.focusRequester(focus),
+            // 입력창을 누르면(포커스를 받으면) 필터 목록이 닫히고 키보드가 올라옴
+            modifier = Modifier.focusRequester(focus).onFocusChanged { if (it.isFocused) pickerOpen = false },
         )
         bottomBar()
     }
@@ -293,7 +341,7 @@ fun SearchScreen(
 
 // 빠른 할일 입력(QuickAdd)과 같은 모양의 입력줄. 왼쪽 필터 아이콘, 오른쪽은 지우기(적은 게 없으면 돋보기)
 @Composable
-private fun SearchInput(query: String, onQuery: (String) -> Unit, filterOn: Boolean, onFilter: () -> Unit, modifier: Modifier) {
+private fun SearchInput(query: String, onQuery: (String) -> Unit, onClear: () -> Unit, filterOn: Boolean, onFilter: () -> Unit, modifier: Modifier) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -321,7 +369,7 @@ private fun SearchInput(query: String, onQuery: (String) -> Unit, filterOn: Bool
                 }
             },
         )
-        Box(Modifier.size(36.dp).clickable(enabled = query.isNotEmpty()) { onQuery("") }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).clickable(onClick = onClear), contentAlignment = Alignment.Center) {
             LineIcon(if (query.isEmpty()) IconPath.SEARCH else IconPath.CLOSE, Muted, size = 16.dp)
         }
     }
