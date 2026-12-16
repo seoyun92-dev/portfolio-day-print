@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.today
 
+import dev.seoyun.dayprint.ui.common.ScreenFrame
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,7 +28,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,7 +51,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,12 +88,8 @@ import dev.seoyun.dayprint.ui.theme.Surface
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-// 오늘 탭 머리글의 실제 높이(px). D-day 유무에 따라 달라지므로 그릴 때마다 갱신
-object TodayHeaderHeight {
-    var px by mutableStateOf(0)
-}
-
-val Pad = 16.dp // 모든 제목·카드·목록의 시작선
+val Pad = 16.dp
+val ListStart = 20.dp // 카드 목록의 시작선 (제목·탭의 Pad 보다 한 칸 안쪽) // 모든 제목·카드·목록의 시작선
 val DayNames = listOf("월", "화", "수", "목", "금", "토", "일")
 
 private const val DAY_PAGES = 4000
@@ -125,16 +124,19 @@ fun TodayScreen(
     // 디데이는 언제나 진짜 오늘 기준
     val header = viewed.copy(today = date, dday = real.dday, ddays = real.ddays)
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        // 머리글(날짜·요일·D-day) 높이를 재 둠. 모아보기가 탭 줄을 같은 높이에 두는 데 씀
-        Box(Modifier.onSizeChanged { TodayHeaderHeight.px = it.height }) { Header(header, realToday = today, onDay = go) }
-        FilterTabs(header.tabs, header.subTabs, header.selectedTab, viewModel::selectTab) {
-            Text(
-                "${header.percent}%",
-                Modifier.clickable { onSummary(date, header.all) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
-                color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
-            )
-        }
+    ScreenFrame {
+        Header(
+            header, realToday = today, onDay = go,
+            tabs = {
+                FilterTabs(header.tabs, header.subTabs, header.selectedTab, viewModel::selectTab) {
+                    Text(
+                        "${header.percent}%",
+                        Modifier.clickable { onSummary(date, header.all) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                        color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                    )
+                }
+            },
+        )
 
         // 날짜마다의 목록 스크롤 상태
         val lists = remember { mutableStateMapOf<LocalDate, LazyListState>() }
@@ -183,7 +185,7 @@ private fun DayList(state: TodayState, today: LocalDate, viewModel: TodayViewMod
     LazyColumn(
         Modifier.fillMaxSize(),
         state = list,
-        contentPadding = PaddingValues(start = 20.dp, end = Pad, top = 12.dp, bottom = 12.dp),
+        contentPadding = PaddingValues(start = ListStart, end = Pad, top = 12.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { SectionTitle("진행 중", state.open.size) }
@@ -206,6 +208,7 @@ fun Header(
     realToday: LocalDate = state.today, // 일 보기처럼 state.today 가 보고 있는 날일 때 넘김
     onDay: ((LocalDate) -> Unit)? = null, // 있으면 날짜·요일을 눌러도 이 화면에 머묾
     action: @Composable () -> Unit = {},
+    tabs: @Composable () -> Unit = {}, // 머리글 아래에 이어 붙는 탭 줄
 ) {
     val today = state.today
     val actions = LocalHeaderActions.current
@@ -213,6 +216,49 @@ fun Header(
     var picking by remember { mutableStateOf(false) }
     val openDay = onDay ?: actions.openDay
     if (picking) CalendarDialog(false, today, today, { picking = false }) { picked, _ -> openDay(picked) }
+    ScreenHeader(state, action, tabs) {
+        HeaderDate(today, state.week, realToday, { if (onDateClick != null) onDateClick() else picking = true }, openDay)
+    }
+}
+
+// 날짜 자리 줄의 내용(큰 날짜, 연월·요일, 주간 보기). 이 줄의 높이는 이 내용이 정함.
+// 모아보기는 같은 내용을 투명하게 깔아 두어 높이를 똑같이 차지하고, 그 위에 제목을 얹음
+@Composable
+fun RowScope.HeaderDate(
+    today: LocalDate,
+    week: List<Pair<LocalDate, List<String>>>,
+    realToday: LocalDate,
+    onDateClick: () -> Unit,
+    openDay: (LocalDate) -> Unit,
+) {
+    Text(
+        today.dayOfMonth.toString(),
+        Modifier.clickable(onClick = onDateClick),
+        fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace,
+        letterSpacing = (-2).sp,
+    )
+    Column(Modifier.padding(start = 10.dp)) {
+        Text("${today.year}.${today.monthValue}", color = Muted, fontSize = 12.sp)
+        Text(
+            "${DayNames[today.dayOfWeek.value - 1]}요일",
+            color = weekendColor(today, Ink), fontSize = 15.sp, fontWeight = FontWeight.Bold,
+        )
+    }
+    // 날짜 옆에 남는 폭만큼 키움
+    Box(Modifier.weight(1f).padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) {
+        Week(week, today, realToday, openDay)
+    }
+}
+
+// 머리글의 틀: ☰ 줄(+화면별 버튼), 날짜 자리 줄, D-day 줄. 오늘 탭과 모아보기 등이 같이 쓰므로 세로 위치가 구조적으로 같음.
+// dateRow 만 화면마다 갈아끼움
+@Composable
+fun HeaderFrame(
+    state: TodayState,
+    action: @Composable () -> Unit = {},
+    dateRow: @Composable RowScope.() -> Unit,
+) {
+    val actions = LocalHeaderActions.current
     Column(Modifier.padding(start = Pad, end = Pad, top = 10.dp)) {
         // ☰ 오른쪽 끝은 화면별 버튼 자리. 버튼이 있든 없든 높이는 같게
         Row(Modifier.height(22.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -223,25 +269,7 @@ fun Header(
             Spacer(Modifier.weight(1f))
             action()
         }
-        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                today.dayOfMonth.toString(),
-                Modifier.clickable { if (onDateClick != null) onDateClick() else picking = true },
-                fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace,
-                letterSpacing = (-2).sp,
-            )
-            Column(Modifier.padding(start = 10.dp)) {
-                Text("${today.year}.${today.monthValue}", color = Muted, fontSize = 12.sp)
-                Text(
-                    "${DayNames[today.dayOfWeek.value - 1]}요일",
-                    color = weekendColor(today, Ink), fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                )
-            }
-            // 날짜 옆에 남는 폭만큼 키움
-            Box(Modifier.weight(1f).padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) {
-                Week(state.week, today, realToday, openDay)
-            }
-        }
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, content = dateRow)
         val dday = state.dday
         if (dday != null) {
             DdayLine(dday.first, dday.second, actions.openDday)
@@ -278,7 +306,7 @@ private fun weekendColor(day: LocalDate, other: Color) = when (day.dayOfWeek) {
 // 이번 주 월~일: 지난 날은 실행한 카테고리 색 하트, 고른 날은 보라 동그라미.
 // 다른 날을 보고 있으면 오늘은 테두리 동그라미
 @Composable
-private fun Week(week: List<Pair<LocalDate, List<String>>>, selected: LocalDate, today: LocalDate, onDay: (LocalDate) -> Unit) {
+fun Week(week: List<Pair<LocalDate, List<String>>>, selected: LocalDate, today: LocalDate, onDay: (LocalDate) -> Unit) {
     BoxWithConstraints(contentAlignment = Alignment.CenterEnd) {
         // 폰 너비에 맞춰 한 칸 크기를 정함 (접은 폴드처럼 좁으면 작아짐)
         val cell = (maxWidth / 7).coerceAtMost(30.dp)
@@ -312,6 +340,58 @@ private fun Week(week: List<Pair<LocalDate, List<String>>>, selected: LocalDate,
     }
 }
 
+// 탭 줄 영역의 틀: 머리글 아래 6dp. 오늘 탭·모아보기가 같이 씀
+@Composable
+fun TabArea(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp), content = content)
+}
+
+// 글자 탭 한 줄 + 아래 구분선. 탭이 많으면 이 줄만 좌우로 밀어 보고, trailing(퍼센트 등)은 오른쪽에 고정
+@Composable
+fun <T> TabBar(
+    items: List<Pair<T, String>>,
+    selected: (T) -> Boolean,
+    onSelect: (T) -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().bottomLine().padding(start = Pad, end = Pad),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEach { (id, name) -> TabLabel(name, selected(id), 13.sp) { onSelect(id) } }
+        }
+        // 오른쪽 글자가 없는 화면도 같은 높이의 투명 글자를 두어, 탭 줄 높이(=아래 구분선 위치)가 오늘 탭과 같게 함
+        if (trailing != null) {
+            trailing()
+        } else {
+            Text(
+                "0%",
+                Modifier.alpha(0f).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+            )
+        }
+    }
+}
+
+// 상단 공통 레이아웃: 머리글 틀(☰ 줄 + 날짜 자리 + D-day 줄) 아래에 탭 영역. 슬롯: action(☰ 오른쪽), dateRow(날짜·제목·주간 보기), tabs
+@Composable
+fun ScreenHeader(
+    state: TodayState,
+    action: @Composable () -> Unit = {},
+    tabs: @Composable () -> Unit = {},
+    dateRow: @Composable RowScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        HeaderFrame(state, action, dateRow)
+        tabs()
+    }
+}
+
 // 2차 그룹이 있는 탭을 고르면 아래에 하위 탭 줄이 생기고 화면이 밀림
 @Composable
 fun FilterTabs(
@@ -326,33 +406,17 @@ fun FilterTabs(
     val parent = subTabs.firstOrNull { it.id == selectedTab }?.parentId ?: selectedTab
     val children = if (parent == null) emptyList() else subTabs.filter { it.parentId == parent }
 
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        Row(
-            Modifier.fillMaxWidth().bottomLine().padding(start = Pad, end = Pad),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 카테고리가 많아지면 이 줄만 좌우로 밀어서 보고, 퍼센트는 오른쪽에 고정
-            Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-            (listOf(null to "전체") + tabs.map { it.id to it.name }).forEach { (id, name) ->
-                val selected = parent == id
-                TabLabel(name, selected, 13.sp) {
-                    if (selected) {
-                        // 접을 때는 안 보이는 필터가 남지 않게 1차 전체로
-                        folded = !folded
-                        onSelect(id)
-                    } else {
-                        folded = false
-                        onSelect(id)
-                    }
-                }
-            }
-            }
-            trailing()
-        }
+    TabArea {
+        TabBar(
+            items = listOf<Pair<String?, String>>(null to "전체") + tabs.map { it.id to it.name },
+            selected = { parent == it },
+            onSelect = { id ->
+                // 고른 탭을 다시 누르면 하위 탭 줄을 접고(접을 때는 안 보이는 필터가 남지 않게 1차 전체로), 다른 탭이면 펼침
+                folded = if (parent == id) !folded else false
+                onSelect(id)
+            },
+            trailing = trailing,
+        )
         AnimatedVisibility(visible = children.isNotEmpty() && !folded) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Pad),

@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.ui.common.ScreenFrame
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.LaunchedEffect
 import dev.seoyun.dayprint.ui.theme.Sat
@@ -124,11 +125,10 @@ fun WeekScreen(
     val startHour = (now / 60 - 6).coerceAtLeast(0)
     val scroll = rememberScrollState(with(LocalDensity.current) { (HourHeight * startHour).roundToPx() })
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
+    ScreenFrame {
         val period = Period("주", shown, shown.plusDays(6), hidden)
         val percent = remember(data, period, today) { percentOfProgress(data.progressIn(period, today)) }
-        ViewTabs(CalendarView.WEEK, percent, onSelectView) { onSummary(period) }
+        CalendarHeader(header, data, viewModel.day, go, tabs = { ViewTabs(CalendarView.WEEK, percent, onSelectView) { onSummary(period) } }) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
         val last = shown.plusDays(6)
         PeriodRow(
             "${shown.monthValue}월 ${shown.dayOfMonth}일 – ${last.monthValue}월 ${last.dayOfMonth}일",

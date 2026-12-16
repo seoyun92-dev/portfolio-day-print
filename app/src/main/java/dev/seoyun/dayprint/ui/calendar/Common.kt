@@ -143,13 +143,14 @@ fun CalendarHeader(
     data: CalendarData,
     day: LocalDate,
     onPick: (LocalDate) -> Unit,
+    tabs: @Composable () -> Unit = {}, // 머리글 아래 보기 전환 탭
     action: @Composable () -> Unit,
 ) {
     val monday = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val week = remember(data, monday) {
         (0L..6L).map { monday.plusDays(it) to data.doneColors(monday.plusDays(it), emptySet()) }
     }
-    Header(header.copy(today = day, week = week), realToday = header.today, onDay = onPick, action = action)
+    Header(header.copy(today = day, week = week), realToday = header.today, onDay = onPick, action = action, tabs = tabs)
 }
 
 // 날짜 표시 규칙: 고른 날은 채운 동그라미, 고른 날이 아닌 오늘은 테두리만

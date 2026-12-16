@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.ui.common.ScreenFrame
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.DateType
 import androidx.compose.runtime.LaunchedEffect
@@ -110,11 +111,10 @@ fun MonthScreen(
     var filtering by remember { mutableStateOf(false) }
     val hidden = viewModel.hidden(CalendarView.MONTH)
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
+    ScreenFrame {
         val period = Period("월", shown.atDay(1), shown.atEndOfMonth(), hidden)
         val percent = remember(data, period, today) { percentOfProgress(data.progressIn(period, today)) }
-        ViewTabs(CalendarView.MONTH, percent, onSelectView) { onSummary(period) }
+        CalendarHeader(header, data, viewModel.day, go, tabs = { ViewTabs(CalendarView.MONTH, percent, onSelectView) { onSummary(period) } }) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
 
         PeriodRow(
             "${shown.year}년 ${shown.monthValue}월",

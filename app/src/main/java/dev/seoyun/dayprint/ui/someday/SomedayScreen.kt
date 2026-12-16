@@ -1,5 +1,8 @@
 package dev.seoyun.dayprint.ui.someday
 
+import dev.seoyun.dayprint.ui.today.ListStart
+import dev.seoyun.dayprint.ui.today.Pad
+import dev.seoyun.dayprint.ui.common.ScreenFrame
 import dev.seoyun.dayprint.ui.today.percentOfItems
 import dev.seoyun.dayprint.ui.today.within
 import androidx.compose.foundation.background
@@ -71,21 +74,25 @@ fun SomedayScreen(
         )
     }
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
+    ScreenFrame {
         // 머리말은 다른 탭과 같음 (날짜·이번 주·디데이, 탭 줄 오른쪽 진행률)
-        Header(state)
-        FilterTabs(state.tabs, state.subTabs, tab, { tab = it }) {
-            Text(
-                // 이 화면에서 고른 탭 기준의 오늘 진행률
-                "${percentOfItems(state.all.filter { item -> tab.let { it == null || item.group.within(it) } })}%",
-                Modifier.clickable { onSummary(tab) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
-                color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
-            )
-        }
+        Header(
+            state,
+            tabs = {
+                FilterTabs(state.tabs, state.subTabs, tab, { tab = it }) {
+                    Text(
+                        // 이 화면에서 고른 탭 기준의 오늘 진행률
+                        "${percentOfItems(state.all.filter { item -> tab.let { it == null || item.group.within(it) } })}%",
+                        Modifier.clickable { onSummary(tab) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                        color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                    )
+                }
+            },
+        )
 
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+            contentPadding = PaddingValues(start = ListStart, end = Pad, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (following.isNotEmpty()) {

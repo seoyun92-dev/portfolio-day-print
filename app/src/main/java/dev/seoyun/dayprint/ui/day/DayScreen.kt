@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.day
 
+import dev.seoyun.dayprint.ui.common.ScreenFrame
 import dev.seoyun.dayprint.ui.calendar.PeriodRow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.activity.compose.BackHandler
@@ -193,9 +194,11 @@ fun DayScreen(
         scope.launch { pager.scrollToPage(TODAY_PAGE + ChronoUnit.DAYS.between(today, picked).toInt()) }
     }
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Header(header, onDateClick = { jumping = true }, realToday = today, onDay = go)
-        ViewTabs(CalendarView.DAY, percent, onSelectView) { onSummary(date) }
+    ScreenFrame {
+        Header(
+            header, onDateClick = { jumping = true }, realToday = today, onDay = go,
+            tabs = { ViewTabs(CalendarView.DAY, percent, onSelectView) { onSummary(date) } },
+        )
         PeriodRow(
             "${date.monthValue}월 ${date.dayOfMonth}일",
             if (date != today) "오늘" else null,

@@ -18,45 +18,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.theme.Accent
+import dev.seoyun.dayprint.ui.today.TabArea
+import dev.seoyun.dayprint.ui.today.TabBar
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
 
 enum class CalendarView { YEAR, MONTH, WEEK, THREE, DAY }
 
+// 보기 전환 탭. 오늘 탭 필터 탭과 같은 TabArea/TabBar 로 그림
 @Composable
 fun ViewTabs(current: CalendarView, percent: Int, onSelect: (CalendarView) -> Unit, onPercent: (() -> Unit)? = null) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp)
-            .drawBehind { drawRect(Line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        listOf("년", "월", "주", "3일", "일").zip(CalendarView.entries).forEach { (name, view) ->
-            val selected = view == current
-            Text(
-                name,
-                Modifier
-                    .clickable { onSelect(view) }
-                    .drawBehind {
-                        if (selected) drawRect(Ink, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))
-                    }
-                    .padding(vertical = 8.dp),
-                color = if (selected) Ink else Muted,
-                fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            )
-        }
-        Box(Modifier.weight(1f))
-        Text(
-            "$percent%",
-            Modifier
-                .clickable(enabled = onPercent != null) { onPercent?.invoke() }
-                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
-            color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+    TabArea {
+        TabBar(
+            items = listOf("년", "월", "주", "3일", "일").zip(CalendarView.entries).map { (name, view) -> view to name },
+            selected = { it == current },
+            onSelect = onSelect,
+            trailing = {
+                Text(
+                    "$percent%",
+                    Modifier
+                        .clickable(enabled = onPercent != null) { onPercent?.invoke() }
+                        .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                    color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                )
+            },
         )
     }
 }

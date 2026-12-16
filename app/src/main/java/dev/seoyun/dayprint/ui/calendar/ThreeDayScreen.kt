@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.ui.common.ScreenFrame
 import androidx.compose.runtime.LaunchedEffect
 import dev.seoyun.dayprint.ui.theme.Bad
 import dev.seoyun.dayprint.ui.theme.Sat
@@ -107,11 +108,10 @@ fun ThreeDayScreen(
     val startHour = (now / 60 - 6).coerceAtLeast(0)
     val scroll = rememberScrollState(with(LocalDensity.current) { (HourHeight * startHour).roundToPx() })
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
+    ScreenFrame {
         val period = Period("3일", center.minusDays(1), center.plusDays(1), hidden)
         val percent = remember(data, period, today) { percentOfProgress(data.progressIn(period, today)) }
-        ViewTabs(CalendarView.THREE, percent, onSelectView) { onSummary(period) }
+        CalendarHeader(header, data, viewModel.day, go, tabs = { ViewTabs(CalendarView.THREE, percent, onSelectView) { onSummary(period) } }) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
         val first = center.minusDays(1)
         val last = center.plusDays(1)
         PeriodRow(

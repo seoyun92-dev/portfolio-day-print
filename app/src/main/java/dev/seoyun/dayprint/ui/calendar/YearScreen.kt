@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.ui.common.ScreenFrame
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -93,11 +94,10 @@ fun YearScreen(
     // 날짜는 한 번 누르면 고르기만, 고른 날을 다시 누르면 이동
     val tap: (LocalDate) -> Unit = { date -> if (date == viewModel.day) onDay(date) else go(date) }
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        CalendarHeader(header, data, viewModel.day, go) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
+    ScreenFrame {
         val period = Period("년", LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31), hidden)
         val percent = remember(data, period, today) { percentOfProgress(data.progressIn(period, today)) }
-        ViewTabs(CalendarView.YEAR, percent, onSelectView) { onSummary(period) }
+        CalendarHeader(header, data, viewModel.day, go, tabs = { ViewTabs(CalendarView.YEAR, percent, onSelectView) { onSummary(period) } }) { FilterButton(active = hidden.isNotEmpty()) { filtering = true } }
         PeriodRow(
             "${year}년",
             if (year != today.year || viewModel.day != today) "올해" else null,

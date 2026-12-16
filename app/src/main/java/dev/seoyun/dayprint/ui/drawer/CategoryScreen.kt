@@ -1,10 +1,10 @@
 package dev.seoyun.dayprint.ui.drawer
 
+import dev.seoyun.dayprint.ui.common.ScreenFrame
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,8 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -30,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -49,10 +49,6 @@ import dev.seoyun.dayprint.data.matches
 import dev.seoyun.dayprint.data.repeats
 import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.common.Heart
-import dev.seoyun.dayprint.ui.common.LineIcon
-import dev.seoyun.dayprint.ui.common.IconPath
-import dev.seoyun.dayprint.ui.common.LocalHeaderActions
-import dev.seoyun.dayprint.ui.common.LocalOpenMenu
 import dev.seoyun.dayprint.ui.day.duration
 import dev.seoyun.dayprint.ui.day.repeatBlockId
 import dev.seoyun.dayprint.ui.today.QuickAdd
@@ -62,11 +58,12 @@ import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.today.SectionTitle
-import dev.seoyun.dayprint.ui.today.DdayLine
+import dev.seoyun.dayprint.ui.today.ScreenHeader
+import dev.seoyun.dayprint.ui.today.TabArea
+import dev.seoyun.dayprint.ui.today.TabBar
+import dev.seoyun.dayprint.ui.today.HeaderDate
+import dev.seoyun.dayprint.ui.today.ListStart
 import dev.seoyun.dayprint.ui.today.Pad
-import dev.seoyun.dayprint.ui.today.TodayHeaderHeight
-import dev.seoyun.dayprint.ui.today.TabLabel
-import dev.seoyun.dayprint.ui.today.bottomLine
 import dev.seoyun.dayprint.ui.today.TaskCard
 import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.TodayState
@@ -250,79 +247,67 @@ fun CategoryScreen(
         listState.scrollToItem(if (start >= 0) start else maxOf(0, listRows.lastIndex))
     }
 
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        // 머리줄·제목은 오늘 탭 머리글과 같은 자리 (위 10dp, ☰ 높이 22dp, 제목까지 12dp, 좌우 Pad)
-        // 높이는 오늘 탭 머리글과 같게 맞춰, 탭 줄이 화면을 오가도 같은 높이에 있게 함. 제목은 그 아래쪽에
-        val headerMin = with(LocalDensity.current) { TodayHeaderHeight.px.toDp() }
-        Column(
-            Modifier.fillMaxWidth().heightIn(min = headerMin).padding(start = Pad, end = Pad, top = 10.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
-                // 뒤로가기 대신 서랍 버튼. 바로 다른 항목을 고를 수 있게 (시스템 뒤로가기는 MainActivity 에서 처리)
-                Box(Modifier.size(width = 40.dp, height = 22.dp).clickable(onClick = LocalOpenMenu.current), contentAlignment = Alignment.CenterStart) {
-                    LineIcon(IconPath.MENU, Ink, size = 22.dp)
+    ScreenFrame {
+        // 머리글은 오늘 탭과 같은 틀(HeaderFrame)을 씀: ☰ 줄, 날짜 자리 줄, D-day 줄의 높이·위치가 구조적으로 같음.
+        // 갈아끼우는 것: 날짜 자리 → 제목, 주간 보기 → 없음(같은 높이만 차지), ☰ 줄 오른쪽 → 요약
+        val bold = SpanStyle(color = Ink, fontWeight = FontWeight.Bold)
+        ScreenHeader(
+            todayState,
+            action = {
+                Text(
+                    buildAnnotatedString {
+                        append("남은 할일 ")
+                        withStyle(bold) { append("$openCount") }
+                        append(" · 이번 달 실행 ")
+                        withStyle(bold) { append(duration(minutes)) }
+                    },
+                    color = Muted, fontSize = 11.5.sp,
+                )
+            },
+            // 상태 필터도 오늘 탭 필터 탭과 같은 부품(TabBar)
+            tabs = {
+                TabArea {
+                    TabBar(
+                        items = StatusFilter.values().map { it to it.label },
+                        selected = { it == filter },
+                        onSelect = { filter = it },
+                    )
                 }
-            }
-            Column {
-            // ☰ 줄과 제목 사이의 요약 줄. 오른쪽 끝은 오늘 탭 오른쪽 여백(Pad)에 맞춤
-            val bold = SpanStyle(color = Ink, fontWeight = FontWeight.Bold)
-            Text(
-                buildAnnotatedString {
-                    append("남은 할일 ")
-                    withStyle(bold) { append("$openCount") }
-                    append(" · 이번 달 실행 ")
-                    withStyle(bold) { append(duration(minutes)) }
-                },
-                Modifier.fillMaxWidth().padding(top = 12.dp),
-                color = Muted, fontSize = 11.5.sp, textAlign = TextAlign.End,
-            )
-            Row(
-                Modifier.padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                val colors = if (category != null) listOf(category.color) else data.categories.filter { it.id in categoryIds }.map { it.color }.distinct().take(4)
-                Heart(colors.map(::colorOf).ifEmpty { listOf(colorOf(null)) }, size = 24.dp)
-                // 이름 옆에 소속 경로. 글자 아랫선을 맞춤
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(category?.name ?: pickedGroup?.name.orEmpty(), Modifier.alignByBaseline(), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            },
+        ) {
+            Box(Modifier.weight(1f)) {
+                // 오늘 탭 날짜 줄(큰 날짜·연월·요일·주간 보기)을 투명하게 깔아 높이를 똑같이 차지함.
+                // 제목은 그 위에 얹기만 해서(matchParentSize) 글꼴·줄 높이가 달라도 줄 높이를 늘리지 못함
+                Row(Modifier.fillMaxWidth().alpha(0f), verticalAlignment = Alignment.CenterVertically) {
+                    HeaderDate(todayState.today, todayState.week, todayState.today, {}, {})
+                }
+                Row(
+                    Modifier.matchParentSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val colors = if (category != null) listOf(category.color) else data.categories.filter { it.id in categoryIds }.map { it.color }.distinct().take(4)
+                    Heart(colors.map(::colorOf).ifEmpty { listOf(colorOf(null)) }, size = 34.dp)
+                    // 날짜 숫자 자리: 같은 44sp ExtraBold. 길면 한 줄에서 말줄임
+                    Text(
+                        category?.name ?: pickedGroup?.name.orEmpty(),
+                        Modifier.weight(1f, fill = false),
+                        color = Ink, fontSize = 44.sp, lineHeight = 44.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    // 연월·요일 자리: 소속 경로를 작게
                     val path = if (pickedGroup != null) headTop?.name.orEmpty() else listOfNotNull(headTop?.name, headGroup?.name).joinToString(" › ")
                     if (path.isNotEmpty()) {
-                        Text(path, Modifier.alignByBaseline(), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(path, Modifier.widthIn(max = 96.dp), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
-            // 오늘 탭 머리글과 같은 규칙: 앱 전체에서 핀한 D-day. 없으면 D-day 개수, 그것도 없으면 같은 높이의 빈 자리
-            // (어느 모아보기든 제목 위치가 같게)
-            val actions = LocalHeaderActions.current
-            val dday = todayState.dday
-            if (dday != null) {
-                DdayLine(dday.first, dday.second, actions.openDday)
-            } else if (todayState.ddays.isNotEmpty()) {
-                Text(
-                    "D-DAY ${todayState.ddays.size}",
-                    Modifier.padding(top = 10.dp).clickable(onClick = actions.openDday),
-                    color = Muted, fontSize = 12.sp,
-                )
-            } else {
-                Spacer(Modifier.height(32.dp))
-            }
-            }
-        }
-
-        // 상태 필터. 오늘 탭의 필터 탭과 같은 글자 탭 + 밑줄
-        Row(
-            Modifier.fillMaxWidth().padding(top = 6.dp).bottomLine().padding(start = Pad, end = Pad),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            StatusFilter.values().forEach { option -> TabLabel(option.label, option == filter, 13.sp) { filter = option } }
         }
 
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
             state = listState,
-            contentPadding = PaddingValues(start = Pad, end = Pad, top = 12.dp, bottom = 12.dp),
+            contentPadding = PaddingValues(start = ListStart, end = Pad, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(listRows, key = { it.key }) { row ->
