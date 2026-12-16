@@ -1,27 +1,32 @@
 package dev.seoyun.dayprint.ui.drawer
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
@@ -43,23 +48,29 @@ import dev.seoyun.dayprint.data.matches
 import dev.seoyun.dayprint.data.repeats
 import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.common.Heart
-import dev.seoyun.dayprint.ui.common.IconAction
+import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LocalOpenMenu
-import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.day.duration
 import dev.seoyun.dayprint.ui.day.repeatBlockId
 import dev.seoyun.dayprint.ui.today.QuickAdd
 import dev.seoyun.dayprint.ui.theme.Bg
+import dev.seoyun.dayprint.ui.theme.Faint
+import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.today.SectionTitle
+import dev.seoyun.dayprint.ui.today.Pad
+import dev.seoyun.dayprint.ui.today.TodayHeaderHeight
+import dev.seoyun.dayprint.ui.today.TabLabel
+import dev.seoyun.dayprint.ui.today.bottomLine
 import dev.seoyun.dayprint.ui.today.TaskCard
 import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.TodayState
 import dev.seoyun.dayprint.ui.today.colorOf
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 
 // ⑩-3 카테고리 모아보기: 날짜와 상관없이 그 카테고리 할일 전부
@@ -79,7 +90,6 @@ fun CategoryScreen(
     bottomBar: @Composable () -> Unit,
 ) {
     val today = todayState.today
-    var showDone by rememberSaveable(category?.id ?: pickedGroup?.id) { mutableStateOf(false) }
 
     // 머리글에 보일 소속. 그룹 모아보기면 그 그룹의 윗그룹만
     val headGroup = pickedGroup ?: data.groups.firstOrNull { it.id == category?.groupId }
@@ -178,81 +188,172 @@ fun CategoryScreen(
         }
     }
 
-    fun LazyListScope.cards(prefix: String, list: List<Pair<TaskItem, String?>>) =
-        items(list, key = { "$prefix:${it.first.key}" }) { (item, date) ->
-            TaskCard(
-                item, today,
-                { onToggle(item) }, { onToggleSubtask(item, it) }, { onEdit(item) },
-                dateLabel = date,
-            )
+    // 정렬·구분에 쓰는 날짜. 카드 오른쪽 위 날짜와 같은 기준
+    fun keyOf(item: TaskItem, done: Long?): LocalDate? = when (item.task.dateType) {
+        DateType.DAY, DateType.RANGE -> item.dueDate ?: item.task.startDate
+        else -> done?.let(::doneDay)
+    }
+
+    // 상태 필터. 이 화면 안에서만 기억
+    var filter by remember(category?.id ?: pickedGroup?.id) { mutableStateOf(StatusFilter.ALL) }
+    val overdueKeys = past.map { it.key }.toSet()
+    // 날짜 없는 할일은 아직 안 끝난 것이라 진행중·전체에서만
+    val shownLater = if (filter == StatusFilter.ALL || filter == StatusFilter.OPEN) later else emptyList()
+
+    // 지난·오늘·앞으로·완료를 나누지 않고 한 줄로. 오래된 날짜가 위, 완료는 카드 체크로만 구분
+    val timeline = (
+        past.map { Triple(it, dateOf(it, null), keyOf(it, null)) } +
+            now.map { Triple(it, null, today) } + // 오늘 걸친 기간 할일은 오늘 자리에
+            upcoming.map { Triple(it, dateOf(it, null), keyOf(it, null)) } +
+            finished.map { (item, at) -> Triple(item, dateOf(item, at), keyOf(item, at)) }
+        ).sortedWith(compareBy<Triple<TaskItem, String?, LocalDate?>>({ it.third ?: today }, { it.first.plan?.startMin ?: -1 }))
+        .filter { (card, _, _) ->
+            when (filter) {
+                StatusFilter.ALL -> true
+                StatusFilter.OPEN -> !card.done
+                StatusFilter.DONE -> card.done
+                StatusFilter.OVERDUE -> card.key in overdueKeys
+            }
         }
 
-    fun LazyListScope.section(prefix: String, title: String, list: List<Pair<TaskItem, String?>>) {
-        if (list.isEmpty()) return
-        item { SectionTitle(title, list.size) }
-        cards(prefix, list)
+    // 월 머리글 › 주(일요일 시작) 머리글 › 카드. 접기는 없음
+    val listRows = buildList<ListRow> {
+        var month: YearMonth? = null
+        var week: LocalDate? = null
+        timeline.forEachIndexed { index, (card, date, key) ->
+            val day = key ?: today
+            val m = YearMonth.from(day)
+            val w = day.minusDays((day.dayOfWeek.value % 7).toLong())
+            if (m != month) {
+                month = m
+                week = null
+                add(ListRow.Header("m:$index", if (m.year == today.year) "${m.monthValue}월" else "${m.year}년 ${m.monthValue}월", true, m))
+            }
+            if (w != week) {
+                week = w
+                // 달이 걸치는 주는 그 달 안의 날짜만
+                val from = maxOf(w, m.atDay(1))
+                val to = minOf(w.plusDays(6), m.atEndOfMonth())
+                add(ListRow.Header("w:$index", "${label(from).takeLast(5)} – ${label(to).takeLast(5)}", false, m))
+            }
+            add(ListRow.Card("c:$index:${card.key}", card, date))
+        }
+    }
+
+    // 열면 이번 달 머리글부터 보이게. 이번 달 이후가 없으면 맨 끝
+    val listState = rememberLazyListState()
+    LaunchedEffect(category?.id ?: pickedGroup?.id, filter) {
+        val start = listRows.indexOfFirst { it is ListRow.Header && it.month && it.yearMonth >= YearMonth.from(today) }
+        listState.scrollToItem(if (start >= 0) start else maxOf(0, listRows.lastIndex))
     }
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            // 뒤로가기 대신 서랍 버튼. 바로 다른 항목을 고를 수 있게 (시스템 뒤로가기는 MainActivity 에서 처리)
-            IconAction(IconPath.MENU, Ink, "서랍", size = 22.dp, touch = 40.dp, onClick = LocalOpenMenu.current)
-            val bold = SpanStyle(color = Ink, fontWeight = FontWeight.Bold)
-            Text(
-                buildAnnotatedString {
-                    append("남은 할일 ")
-                    withStyle(bold) { append("$openCount") }
-                    append(" · 이번 달 실행 ")
-                    withStyle(bold) { append(duration(minutes)) }
-                },
-                Modifier.weight(1f).padding(start = 8.dp),
-                color = Muted, fontSize = 11.5.sp, textAlign = TextAlign.End,
-            )
-        }
-        Row(
-            Modifier.padding(start = 20.dp, end = 16.dp, top = 6.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        // 머리줄·제목은 오늘 탭 머리글과 같은 자리 (위 10dp, ☰ 높이 22dp, 제목까지 12dp, 좌우 Pad)
+        // 높이는 오늘 탭 머리글과 같게 맞춰, 탭 줄이 화면을 오가도 같은 높이에 있게 함. 제목은 그 아래쪽에
+        val headerMin = with(LocalDensity.current) { TodayHeaderHeight.px.toDp() }
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = headerMin).padding(start = Pad, end = Pad, top = 10.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            val colors = if (category != null) listOf(category.color) else data.categories.filter { it.id in categoryIds }.map { it.color }.distinct().take(4)
-            Heart(colors.map(::colorOf).ifEmpty { listOf(colorOf(null)) }, size = 24.dp)
-            // 이름 옆에 소속 경로. 글자 아랫선을 맞춤
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(category?.name ?: pickedGroup?.name.orEmpty(), Modifier.alignByBaseline(), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                val path = if (pickedGroup != null) headTop?.name.orEmpty() else listOfNotNull(headTop?.name, headGroup?.name).joinToString(" › ")
-                if (path.isNotEmpty()) {
-                    Text(path, Modifier.alignByBaseline(), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                // 뒤로가기 대신 서랍 버튼. 바로 다른 항목을 고를 수 있게 (시스템 뒤로가기는 MainActivity 에서 처리)
+                Box(Modifier.size(width = 40.dp, height = 22.dp).clickable(onClick = LocalOpenMenu.current), contentAlignment = Alignment.CenterStart) {
+                    LineIcon(IconPath.MENU, Ink, size = 22.dp)
+                }
+                val bold = SpanStyle(color = Ink, fontWeight = FontWeight.Bold)
+                Text(
+                    buildAnnotatedString {
+                        append("남은 할일 ")
+                        withStyle(bold) { append("$openCount") }
+                        append(" · 이번 달 실행 ")
+                        withStyle(bold) { append(duration(minutes)) }
+                    },
+                    Modifier.weight(1f).padding(start = 8.dp),
+                    color = Muted, fontSize = 11.5.sp, textAlign = TextAlign.End,
+                )
+            }
+            Row(
+                Modifier.padding(top = 12.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val colors = if (category != null) listOf(category.color) else data.categories.filter { it.id in categoryIds }.map { it.color }.distinct().take(4)
+                Heart(colors.map(::colorOf).ifEmpty { listOf(colorOf(null)) }, size = 24.dp)
+                // 이름 옆에 소속 경로. 글자 아랫선을 맞춤
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(category?.name ?: pickedGroup?.name.orEmpty(), Modifier.alignByBaseline(), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    val path = if (pickedGroup != null) headTop?.name.orEmpty() else listOfNotNull(headTop?.name, headGroup?.name).joinToString(" › ")
+                    if (path.isNotEmpty()) {
+                        Text(path, Modifier.alignByBaseline(), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
+        }
+
+        // 상태 필터. 오늘 탭의 필터 탭과 같은 글자 탭 + 밑줄
+        Row(
+            Modifier.fillMaxWidth().padding(top = 6.dp).bottomLine().padding(start = Pad, end = Pad),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            StatusFilter.values().forEach { option -> TabLabel(option.label, option == filter, 13.sp) { filter = option } }
         }
 
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+            state = listState,
+            contentPadding = PaddingValues(start = Pad, end = Pad, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            section("past", "지난", past.map { it to dateOf(it, null) })
-            section("now", "오늘", now.map { it to null })
-            section("next", "앞으로", upcoming.map { it to dateOf(it, null) })
-            section("later", "언젠가", later.map { it to null })
-            if (finished.isNotEmpty()) {
-                item {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { showDone = !showDone },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        SectionTitle("완료", finished.size)
-                        LineIcon(if (showDone) IconPath.DOWN else IconPath.RIGHT, Muted, size = 12.dp, modifier = Modifier.offset(x = (-4).dp))
-                    }
+            items(listRows, key = { it.key }) { row ->
+                when (row) {
+                    is ListRow.Header -> PeriodHeader(row.text, row.month)
+                    is ListRow.Card -> TaskCard(
+                        row.item, today,
+                        { onToggle(row.item) }, { onToggleSubtask(row.item, it) }, { onEdit(row.item) },
+                        dateLabel = row.date,
+                    )
                 }
-                if (showDone) cards("done", finished.map { it.first to dateOf(it.first, it.second) })
             }
-            if (openCount == 0 && finished.isEmpty()) {
-                item { Text(if (pickedGroup != null) "이 그룹의 할일이 없어요" else "이 카테고리의 할일이 없어요", color = Muted, fontSize = 12.sp) }
+            // 날짜 없는 할일은 월 구분 없이 맨 끝
+            if (shownLater.isNotEmpty()) {
+                item { SectionTitle("언젠가", shownLater.size) }
+                items(shownLater, key = { "later:${it.key}" }) { item ->
+                    TaskCard(item, today, { onToggle(item) }, { onToggleSubtask(item, it) }, { onEdit(item) }, dateLabel = null)
+                }
+            }
+            if (listRows.isEmpty() && shownLater.isEmpty()) {
+                val none = if (pickedGroup != null) "이 그룹의 할일이 없어요" else "이 카테고리의 할일이 없어요"
+                item { Text(if (filter == StatusFilter.ALL) none else "'${filter.label}' 할일이 없어요", color = Muted, fontSize = 12.sp) }
             }
         }
         QuickAdd("오늘 할일 적기", onAdd, onAddDetail)
         bottomBar()
     }
+}
+
+// 월·주 경계. 가는 선과 작은 글씨로 눈에 덜 띄게
+@Composable
+private fun PeriodHeader(text: String, month: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = if (month) 8.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text,
+            color = if (month) Ink else Faint,
+            fontSize = if (month) 12.sp else 10.5.sp,
+            fontWeight = if (month) FontWeight.Bold else FontWeight.Normal,
+        )
+        Box(Modifier.weight(1f).height(1.dp).background(if (month) Line else Line.copy(alpha = 0.5f)))
+    }
+}
+
+private sealed class ListRow(val key: String) {
+    class Header(key: String, val text: String, val month: Boolean, val yearMonth: YearMonth) : ListRow(key)
+    class Card(key: String, val item: TaskItem, val date: String?) : ListRow(key)
+}
+
+private enum class StatusFilter(val label: String) {
+    ALL("전체"), OPEN("진행중"), DONE("완료"), OVERDUE("기한 지남")
 }

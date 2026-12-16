@@ -48,6 +48,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +85,12 @@ import dev.seoyun.dayprint.ui.theme.Surface
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-private val Pad = 16.dp // 모든 제목·카드·목록의 시작선
+// 오늘 탭 머리글의 실제 높이(px). D-day 유무에 따라 달라지므로 그릴 때마다 갱신
+object TodayHeaderHeight {
+    var px by mutableStateOf(0)
+}
+
+val Pad = 16.dp // 모든 제목·카드·목록의 시작선
 val DayNames = listOf("월", "화", "수", "목", "금", "토", "일")
 
 private const val DAY_PAGES = 4000
@@ -120,7 +126,8 @@ fun TodayScreen(
     val header = viewed.copy(today = date, dday = real.dday, ddays = real.ddays)
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Header(header, realToday = today, onDay = go)
+        // 머리글(날짜·요일·D-day) 높이를 재 둠. 모아보기가 탭 줄을 같은 높이에 두는 데 씀
+        Box(Modifier.onSizeChanged { TodayHeaderHeight.px = it.height }) { Header(header, realToday = today, onDay = go) }
         FilterTabs(header.tabs, header.subTabs, header.selectedTab, viewModel::selectTab) {
             Text(
                 "${header.percent}%",
@@ -354,11 +361,11 @@ fun FilterTabs(
     }
 }
 
-private fun Modifier.bottomLine() =
+fun Modifier.bottomLine() =
     drawBehind { drawRect(Line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
 
 @Composable
-private fun TabLabel(name: String, selected: Boolean, fontSize: TextUnit, onClick: () -> Unit) {
+fun TabLabel(name: String, selected: Boolean, fontSize: TextUnit, onClick: () -> Unit) {
     Text(
         name,
         Modifier
