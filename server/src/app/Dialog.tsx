@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import type { TodayView, ViewItem } from "@/lib/today";
+import { toLunar } from "@/lib/dates";
+import type { RepeatUnit } from "@/lib/model";
+import { LAST_DAY_BIT, monthDayBit, weekdayBit } from "@/lib/repeat";
 import { Check, fromClock, Heart, I, Svg, toClock } from "./ui";
 
 // 할일 추가·수정 창 (오늘·캘린더 화면에서 함께 씀)
@@ -26,6 +29,12 @@ export interface Draft {
   subtasks: SubDraft[];
   occDate: string | null;
   repeat: string | null;
+  // 반복 설정 (폰 수정 시트와 같음). moveTo 는 '이번 회차 날짜'
+  repeatUnit: RepeatUnit;
+  repeatDays: number;
+  lunar: boolean;
+  repeatUntil: string | null;
+  moveTo: string | null;
 }
 
 let counter = 0;
@@ -34,6 +43,7 @@ const key = () => `k${++counter}`;
 export const blankDraft = (title: string, date: string, groupId: string | null = null): Draft => ({
   title, categoryId: null, groupId, dateType: "DAY", date, endDate: date, allDay: true, startMin: null, endMin: null,
   isDday: false, memo: "", subtasks: [], occDate: null, repeat: null,
+  repeatUnit: "NONE", repeatDays: 0, lunar: false, repeatUntil: null, moveTo: null,
 });
 
 export const draftOf = (i: ViewItem, viewDate: string): Draft => {
@@ -43,12 +53,120 @@ export const draftOf = (i: ViewItem, viewDate: string): Draft => {
     allDay: i.edit.allDay || i.edit.startMin == null, startMin: i.edit.startMin, endMin: i.edit.endMin,
     isDday: i.edit.isDday, memo: i.memo, subtasks: i.subtasks.map((s) => ({ k: key(), id: s.id, title: s.title, done: s.done })),
     occDate: i.occDate, repeat: i.repeat,
+    repeatUnit: i.edit.repeatUnit, repeatDays: i.edit.repeatDays, lunar: i.edit.lunar, repeatUntil: i.edit.repeatUntil, moveTo: i.edit.occDate,
   };
 };
 
 function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} className={`sw${on ? " on" : ""}`} onClick={() => onChange(!on)}><i /></button>
+  );
+}
+
+const DOW = ["일", "월", "화", "수", "목", "금", "토"];
+// 폰 dateText 와 같음: 올해가 아니면 연도도 보여 줌
+const fmtDate = (v: string) => {
+  const dt = new Date(`${v}T00:00:00`);
+  const y = Number(v.slice(0, 4));
+  return `${y === new Date().getFullYear() ? "" : `${y}.`}${Number(v.slice(5, 7))}.${Number(v.slice(8, 10))} ${DOW[dt.getDay()]}요일`;
+};
+const openPicker = (el: HTMLInputElement) => { try { el.showPicker(); } catch { /* 지원 안 하면 직접 입력 */ } };
+
+// 폰처럼 글자로 보이고, 누르면 브라우저 날짜 선택창이 뜸
+function DatePick({ value, min, text, cls, onChange }: { value: string; min?: string; text?: string; cls?: string; onChange: (v: string) => void }) {
+  return (
+    <span className={`pk${cls ? ` ${cls}` : ""}`}>
+      {text ?? fmtDate(value)}
+      <input type="date" value={value} min={min} onClick={(e) => openPicker(e.currentTarget)} onChange={(e) => e.target.value && onChange(e.target.value)} />
+    </span>
+  );
+}
+function TimePick({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+  return (
+    <span className="pk">
+      {value != null ? toClock(value) : "--:--"}
+      <input type="time" value={value != null && value < 1440 ? toClock(value) : ""} onClick={(e) => openPicker(e.currentTarget)} onChange={(e) => onChange(fromClock(e.target.value))} />
+    </span>
+  );
+}
+
+const UNITS: [RepeatUnit, string][] = [["NONE", "안 함"], ["DAILY", "매일"], ["WEEKLY", "매주"], ["MONTHLY", "매월"], ["YEARLY", "매년"]];
+const WEEK = ["월", "화", "수", "목", "금", "토", "일"];
+
+// 반복 (하루 할일에서만): 폰 RepeatLines 와 같은 줄 구성
+function RepeatLines({ d, set }: { d: Draft; set: (p: Partial<Draft>) => void }) {
+  const setUnit = (unit: RepeatUnit) => {
+    if (d.repeatUnit === unit) return;
+    const days = unit === "WEEKLY" ? weekdayBit(d.date) : unit === "MONTHLY" ? monthDayBit(Number(d.date.slice(8, 10))) : 0;
+    set({ repeatUnit: unit, repeatDays: days });
+  };
+  // 요일·날짜는 최소 하나는 남김
+  const toggle = (bit: number) => { if (d.repeatDays !== bit) set({ repeatDays: d.repeatDays ^ bit }); };
+  return (
+    <>
+      <div className="rw">
+        <label>반복</label>
+        <div className="dseg">
+          {UNITS.map(([u, name]) => (
+            <button type="button" key={u} className={`sg${d.repeatUnit === u ? " on" : ""}`} onClick={() => setUnit(u)}><span>{name}</span></button>
+          ))}
+        </div>
+      </div>
+      {d.repeatUnit !== "NONE" && (
+        <>
+          {d.repeatUnit === "WEEKLY" && (
+            <div className="wk">
+              {WEEK.map((n, i) => (
+                <button type="button" key={n} className={`wd${(d.repeatDays & (1 << i)) !== 0 ? " on" : ""}${i === 5 ? " sa" : i === 6 ? " su" : ""}`} onClick={() => toggle(1 << i)}>{n}</button>
+              ))}
+            </div>
+          )}
+          {d.repeatUnit === "MONTHLY" && (
+            <div className="md">
+              {Array.from({ length: 31 }, (_, k) => k + 1).map((day) => (
+                <button type="button" key={day} className={`mdc${(d.repeatDays & monthDayBit(day)) !== 0 ? " on" : ""}`} onClick={() => toggle(monthDayBit(day))}><span>{day}</span></button>
+              ))}
+              <button type="button" className={`mdl${(d.repeatDays & LAST_DAY_BIT) !== 0 ? " on" : ""}`} onClick={() => toggle(LAST_DAY_BIT)}>마지막 날</button>
+            </div>
+          )}
+          {d.repeatUnit === "YEARLY" && (
+            <div className="rw">
+              <label>음력</label>
+              <div className="v r">
+                {d.lunar && (() => { const l = toLunar(d.date); return <span className="mu">음력 {l.leap ? "윤" : ""}{l.month}월 {l.day}일</span>; })()}
+                <Toggle on={d.lunar} onChange={(on) => set({ lunar: on })} />
+              </div>
+            </div>
+          )}
+          <div className="rw">
+            <label>끝나는 날</label>
+            <div className="v r">
+              <DatePick
+                cls={d.repeatUntil ? "" : "fa"}
+                text={d.repeatUntil ? fmtDate(d.repeatUntil) : "계속"}
+                value={d.repeatUntil ?? d.date}
+                min={d.date}
+                onChange={(v) => set({ repeatUntil: v < d.date ? d.date : v })}
+              />
+              {d.repeatUntil ? (
+                <button type="button" className="xx2" onClick={() => set({ repeatUntil: null })} aria-label="끝나는 날 지우기"><Svg d={I.close} /></button>
+              ) : (
+                <span className="ch2"><Svg d={I.right} /></span>
+              )}
+            </div>
+          </div>
+          {d.occDate && (
+            <div className="rw">
+              <label>이번 회차 날짜</label>
+              <div className="v r">
+                <DatePick cls="ac" value={d.moveTo ?? d.date} onChange={(v) => set({ moveTo: v })} />
+                <span className="ch2"><Svg d={I.right} /></span>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </>
   );
 }
 
@@ -124,7 +242,7 @@ export function Dialog({ initial, categories, groups, onClose, onSave, onDelete,
 
         <div className="rw click" onClick={() => setPickCat(!pickCat)}>
           <label>카테고리</label>
-          <div className="v">
+          <div className="v r">
             {cat ? (
               <>
                 <Heart colors={[cat.color]} />
@@ -158,60 +276,81 @@ export function Dialog({ initial, categories, groups, onClose, onSave, onDelete,
           </div>
         )}
 
-        {d.repeat ? (
-          <div className="note">{d.repeat} 반복 할일이에요. 날짜·시간·반복은 폰에서 고쳐 주세요.</div>
-        ) : (
           <>
+            {/* 날짜 및 시간: 폰과 같은 행 구조 (라벨 왼쪽, 값 오른쪽, 행마다 가는 줄) */}
             <div className="rw">
-              <label>날짜</label>
-              <div className="v seg">
-                <button type="button" className={someday ? "on" : ""} onClick={() => !someday && set({ dateType: "FOLLOW" })}>언젠가</button>
-                <button type="button" className={d.dateType === "DAY" ? "on" : ""} onClick={() => set({ dateType: "DAY" })}>하루</button>
-                <button type="button" className={d.dateType === "RANGE" ? "on" : ""} onClick={() => set({ dateType: "RANGE", endDate: d.endDate < d.date ? d.date : d.endDate })}>기간</button>
+              <label>날짜 및 시간</label>
+              <div className="dseg">
+                <button type="button" className={`sg${d.dateType === "DAY" ? " on" : ""}`} onClick={() => set({ dateType: "DAY", allDay: d.allDay || d.startMin == null })}><span>하루</span></button>
                 {d.dateType === "DAY" && (
-                  <span className="dtx"><input type="date" value={d.date} onChange={(e) => e.target.value && set({ date: e.target.value, endDate: e.target.value })} /></span>
+                  <Toggle
+                    on={d.allDay}
+                    onChange={(on) => {
+                      if (on) return set({ allDay: true, startMin: null, endMin: null });
+                      // 끄면 지금 시각부터 1시간 (폰과 같음)
+                      const now = new Date();
+                      const from = d.startMin ?? Math.min(now.getHours() * 60 + now.getMinutes(), 24 * 60 - 10);
+                      set({ allDay: false, startMin: from, endMin: d.endMin ?? Math.min(from + 60, 24 * 60) });
+                    }}
+                  />
                 )}
-                {d.dateType === "RANGE" && (
-                  <span className="dtx">
-                    <input type="date" value={d.date} onChange={(e) => e.target.value && set({ date: e.target.value, endDate: d.endDate < e.target.value ? e.target.value : d.endDate })} />
-                    ~
-                    <input type="date" min={d.date} value={d.endDate} onChange={(e) => e.target.value && set({ endDate: e.target.value })} />
-                  </span>
-                )}
+                <button type="button" className={`sg${d.dateType === "RANGE" ? " on" : ""}`} onClick={() => d.dateType !== "RANGE" && set({ dateType: "RANGE", endDate: d.endDate < d.date ? d.date : d.endDate, allDay: true, startMin: null, endMin: null })}><span>기간</span></button>
+                <button type="button" className={`sg${someday ? " on" : ""}`} onClick={() => !someday && set({ dateType: "KEEP" })}><span>언젠가</span></button>
               </div>
             </div>
-            {someday && (
-              <div className="rw">
-                <label />
-                <div className="v seg">
-                  <button type="button" className={d.dateType === "FOLLOW" ? "on" : ""} onClick={() => set({ dateType: "FOLLOW" })}>따라오는 할일</button>
-                  <button type="button" className={d.dateType === "KEEP" ? "on" : ""} onClick={() => set({ dateType: "KEEP" })}>모아둔 할일</button>
+            {d.dateType === "DAY" && (
+              <div className={`rw${d.allDay ? "" : " nob"}`}>
+                <label>{d.repeatUnit === "NONE" ? "" : d.repeatUnit === "YEARLY" ? "기준일" : "시작일"}</label>
+                <div className="v r">
+                  <DatePick value={d.date} onChange={(v) => set({ date: v, endDate: v })} />
+                  {d.allDay ? (
+                    <span className="ch2"><Svg d={I.right} /></span>
+                  ) : (
+                    <span className="dtm">
+                      <TimePick value={d.startMin} onChange={(v) => set({ startMin: v })} />
+                      <span className="mu">–</span>
+                      <TimePick value={d.endMin} onChange={(v) => set({ endMin: v })} />
+                    </span>
+                  )}
                 </div>
               </div>
             )}
-            {!someday && (
-              <>
-                <div className="rw">
-                  <label>하루종일</label>
-                  <div className="v" />
-                  <Toggle on={d.allDay} onChange={(on) => set(on ? { allDay: true, startMin: null, endMin: null } : { allDay: false, startMin: d.startMin ?? 540 })} />
+            {d.dateType === "DAY" && !d.allDay && d.startMin != null && (
+              <div className="chips">
+                {[-30, -10, 10, 30].map((step) => (
+                  <button
+                    type="button"
+                    key={step}
+                    className="chip"
+                    onClick={() => {
+                      const from = d.startMin ?? 0;
+                      const end = (d.endMin ?? from + 60) + step;
+                      set({ endMin: Math.min(Math.max(end, Math.min(from + 10, 24 * 60)), 24 * 60) });
+                    }}
+                  >{step > 0 ? `+${step}` : `−${-step}`}</button>
+                ))}
+              </div>
+            )}
+            {d.dateType === "RANGE" && (
+              <div className="rw">
+                <div className="v r">
+                  <DatePick value={d.date} onChange={(v) => set({ date: v, endDate: d.endDate < v ? v : d.endDate })} />
+                  <span className="mu">–</span>
+                  <DatePick value={d.endDate} min={d.date} onChange={(v) => set({ endDate: v })} />
+                  <span className="ch2"><Svg d={I.right} /></span>
                 </div>
-                {!d.allDay && (
-                  <div className="rw">
-                    <label>시간</label>
-                    <div className="v">
-                      <span className="dtx" style={{ marginLeft: 0 }}>
-                        <input type="time" value={d.startMin != null ? toClock(d.startMin) : ""} onChange={(e) => set({ startMin: fromClock(e.target.value) })} />
-                        ~
-                        <input type="time" value={d.endMin != null ? toClock(d.endMin) : ""} onChange={(e) => set({ endMin: fromClock(e.target.value) })} />
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </>
+              </div>
+            )}
+            {d.dateType === "DAY" && <RepeatLines d={d} set={set} />}
+            {someday && (
+              <div className="rw">
+                <div className="dseg">
+                  <button type="button" className={`sg${d.dateType === "FOLLOW" ? " on" : ""}`} onClick={() => set({ dateType: "FOLLOW" })}><span>따라오는 할일</span></button>
+                  <button type="button" className={`sg${d.dateType === "KEEP" ? " on" : ""}`} onClick={() => set({ dateType: "KEEP" })}><span>모아둔 할일</span></button>
+                </div>
+              </div>
             )}
           </>
-        )}
         {!someday && (
           <div className="rw">
             <label>D-DAY로 표시</label>

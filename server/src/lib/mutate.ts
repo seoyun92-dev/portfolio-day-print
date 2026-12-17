@@ -31,6 +31,12 @@ export const draftSchema = z.object({
   memo: z.string().max(5000),
   subtasks: z.array(z.object({ id: id.optional(), title: z.string().max(200), done: z.boolean() })).max(100),
   occDate: day.nullable().optional(), // 반복 할일을 고칠 때 눌렀던 회차
+  // 반복 설정 (폰 수정 시트와 같음). 안 보내면 할일에 있던 규칙을 그대로 둠
+  repeatUnit: z.enum(["NONE", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"]).optional(),
+  repeatDays: z.number().int().optional(), // 요일(월=1번 비트)·날짜 비트. 매월 '마지막 날'은 부호 비트라 음수
+  lunar: z.boolean().optional(),
+  repeatUntil: day.nullable().optional(), // 끝나는 날, null 이면 계속
+  occMoveTo: day.nullable().optional(), // 이번 회차 날짜 (이번만 다른 날로 옮김)
 });
 
 // 타임테이블 칠하기: 폰 Paint.kt 의 결과(저장할 블록들)를 그대로 받아 쓴다. deleted 가 true 면 지움
@@ -42,6 +48,7 @@ export const blockSchema = z.object({
   endMin: z.number().int().min(0).max(1440).nullable(),
   taskId: id.nullable(),
   categoryId: id.nullable(),
+  title: z.string().max(200).optional(), // 카테고리만으로 칠한 블록의 제목
   deleted: z.boolean(),
 });
 
@@ -88,6 +95,11 @@ export class Writer {
   async occurrence(taskId: string, date: string): Promise<Occurrence | null> {
     const s = await this.load(`tbl = 'occurrences' AND id = $2 AND NOT deleted`, [occurrenceId(taskId, date)]);
     return s.occurrences[0] ?? null;
+  }
+
+  async occurrencesOf(taskId: string): Promise<Occurrence[]> {
+    const s = await this.load(`tbl = 'occurrences' AND data->>'taskId' = $2 AND NOT deleted`, [taskId]);
+    return s.occurrences;
   }
 
   async plans(taskId: string): Promise<TimeBlock[]> {
@@ -143,11 +155,17 @@ async function mustTask(w: Writer, taskId: string): Promise<Task> {
 const withOcc = async (w: Writer, taskId: string, date: string) => (await w.occurrence(taskId, date)) ?? newOccurrence(taskId, date);
 
 async function paintBlocks(w: Writer, blocks: z.infer<typeof blockSchema>[]) {
+  // 하루종일 할일에 계획 시간을 칠했으면 더는 하루종일이 아님 (폰 DayViewModel 과 같음, 반복 할일은 회차에 보이는 시간으로 정함)
+  const planned = new Set(blocks.filter((b) => !b.deleted && b.kind === "PLAN" && b.taskId).map((b) => b.taskId as string));
+  for (const taskId of planned) {
+    const task = await w.task(taskId);
+    if (task && task.allDay && !repeats(task)) await w.put("tasks", task.id, taskData({ ...task, allDay: false }));
+  }
   for (const b of blocks) {
     if (b.endMin != null && b.endMin <= b.startMin && !b.deleted) continue;
     await w.put("time_blocks", b.id, blockData({
       id: b.id, updatedAt: 0, deleted: b.deleted, kind: b.kind, date: b.date, startMin: b.startMin, endMin: b.endMin,
-      taskId: b.taskId, categoryId: b.categoryId,
+      taskId: b.taskId, categoryId: b.categoryId, title: b.title ?? "",
     }), b.deleted);
   }
 }
@@ -218,15 +236,25 @@ const newTask = (title: string, dateType: Task["dateType"]): Task => ({
   repeatStartMin: null, repeatEndMin: null,
 });
 
-// 폰 EditViewModel.save 와 같은 저장. 반복 규칙은 웹에서 바꾸지 않고 그대로 둔다 (폰에서 수정)
+// 폰 EditViewModel.save 와 같은 저장 (반복 규칙 포함)
 async function save(w: Writer, d: Draft, today: string) {
   const base = d.id ? await mustTask(w, d.id) : newTask(d.title, d.dateType);
-  const isRepeating = repeats(base);
+  const baseRepeats = repeats(base);
   const someday = d.dateType === "FOLLOW" || d.dateType === "KEEP";
+  // 화면이 반복 값을 안 보내면(옛 화면) 있던 규칙을 그대로 씀
+  const unit = d.repeatUnit ?? base.repeatUnit;
+  const repeatDays = d.repeatDays ?? base.repeatDays;
+  const lunar = unit === "YEARLY" && (d.lunar ?? base.lunar);
+  const until = d.repeatUntil !== undefined ? d.repeatUntil : base.repeatUntil;
+  const repeating = d.dateType === "DAY" && unit !== "NONE";
+  // 규칙이 그대로면 챙기기 시작한 날을 유지, 바뀌면 오늘(또는 앞으로의 기준일)부터
+  const sameRule = base.repeatUnit === unit && base.repeatDays === repeatDays && base.lunar === lunar && base.startDate === d.date;
+  // 반복 규칙(주기·요일·음력·기준일)을 만들거나 고치는 저장인지. 규칙 시간은 이때만 바뀜
+  const ruleChanged = !d.id || !baseRepeats || !sameRule;
   const oldSubs = d.id ? await w.subtasks(base.id) : [];
   const kept = d.subtasks.filter((s) => s.title.trim() !== "");
 
-  const occDate = isRepeating ? (d.occDate ?? null) : null;
+  const occDate = baseRepeats ? (d.occDate ?? null) : null;
   const occ = occDate ? await withOcc(w, base.id, occDate) : null;
   const wasDone = occ ? occ.doneAt != null : base.doneAt != null;
   // 세부할일이 있으면 모두 체크 = 완료, 없으면 그대로
@@ -236,38 +264,45 @@ async function save(w: Writer, d: Draft, today: string) {
   // 계획 시간: 하루 할일은 그날, 기간·따라오는 할일은 오늘 것. 반복 할일은 그 회차 날. 칠하다 쪼개진 계획(블록 여러 개)도 있음
   const plans = d.id ? await w.plans(base.id) : [];
   const oldAnchor = base.dateType === "DAY" ? (base.startDate ?? today) : today;
-  const planDate = isRepeating ? (occ ? (occ.movedTo ?? occ.date) : null) : oldAnchor;
+  const planDate = baseRepeats ? (occ ? (occ.movedTo ?? occ.date) : null) : oldAnchor;
   const dayPlans = planDate ? plans.filter((b) => b.date === planDate).sort((a, b) => a.startMin - b.startMin) : [];
   const block = dayPlans[0];
   // 반복 할일: 그 회차에 칠한 블록이 있으면 그것, 지웠으면 시간 없음, 아니면 반복 규칙의 시간 (폰·카드와 같은 우선순위)
-  const erased = isRepeating && planDate != null && !block && (await w.block(repeatBlockId(base.id, planDate)))?.deleted === true;
-  const shownStart = block ? block.startMin : isRepeating && !erased ? base.repeatStartMin : null;
-  const shownEnd = block ? block.endMin : isRepeating && !erased ? base.repeatEndMin : null;
+  const erased = baseRepeats && planDate != null && !block && (await w.block(repeatBlockId(base.id, planDate)))?.deleted === true;
+  const shownStart = block ? block.startMin : baseRepeats && !erased ? base.repeatStartMin : null;
+  const shownEnd = block ? block.endMin : baseRepeats && !erased ? base.repeatEndMin : null;
   // 시간(시작·끝·하루종일)을 직접 바꿨을 때만 allDay 와 계획 블록을 건드림 (폰 EditViewModel.save 와 같음)
   // 웹 화면은 시간이 없으면 allDay 를 켠 채로 보내므로 '시간이 없는 상태'끼리 비교
   // 반복 회차는 규칙의 allDay 가 아니라 그 회차에 보이는 시간으로 '시간 없음'을 판단 (today.ts 의 edit.allDay 와 같음)
-  const wasUntimed = isRepeating && occ ? shownStart == null : base.allDay || shownStart == null;
-  const timeTouched = !d.id || d.startMin !== (shownStart ?? null) || d.endMin !== (shownEnd ?? null) ||
+  const wasUntimed = baseRepeats && occ ? shownStart == null : base.allDay || shownStart == null;
+  const timeTouched = !d.id || baseRepeats !== repeating || d.startMin !== (shownStart ?? null) || d.endMin !== (shownEnd ?? null) ||
     (d.allDay || d.startMin == null) !== wasUntimed;
 
-  const task: Task = isRepeating
-    ? { ...base, title: d.title.trim(), categoryId: d.categoryId, groupId: d.categoryId ? null : (d.groupId ?? null), memo: d.memo.trim(), isDday: d.isDday, isPinned: d.isDday && base.isPinned }
-    : {
-        ...base,
-        title: d.title.trim(),
-        categoryId: d.categoryId,
-        groupId: d.categoryId ? null : (d.groupId ?? null),
-        memo: d.memo.trim(),
-        dateType: d.dateType,
-        startDate: someday ? null : d.date,
-        endDate: d.dateType === "RANGE" ? d.endDate : null,
-        followSince: d.dateType === "FOLLOW" ? (base.followSince ?? today) : null,
-        allDay: someday ? false : timeTouched ? d.allDay || d.startMin == null : base.allDay,
-        isDday: !someday && d.isDday,
-        isPinned: !someday && d.isDday && base.isPinned,
-        doneAt,
-        canceled: doneAt != null && base.canceled,
-      };
+  const task: Task = {
+    ...base,
+    title: d.title.trim(),
+    categoryId: d.categoryId,
+    groupId: d.categoryId ? null : (d.groupId ?? null),
+    memo: d.memo.trim(),
+    dateType: d.dateType,
+    startDate: someday ? null : d.date,
+    endDate: d.dateType === "RANGE" ? d.endDate : null,
+    followSince: d.dateType === "FOLLOW" ? (base.followSince ?? today) : null,
+    // 이미 있는 반복 설정에서 시간만 바꾸는 건 그 회차의 시간이라 할일(규칙)의 allDay 는 그대로
+    allDay: someday ? false : repeating && baseRepeats && !ruleChanged ? base.allDay : timeTouched ? d.allDay || d.startMin == null : base.allDay,
+    isDday: !someday && d.isDday,
+    isPinned: !someday && d.isDday && base.isPinned,
+    doneAt: repeating ? null : doneAt, // 반복은 회차에 저장
+    canceled: !repeating && doneAt != null && base.canceled,
+    repeatUnit: repeating ? unit : "NONE",
+    repeatDays: repeating ? repeatDays : 0,
+    lunar: repeating && lunar,
+    repeatFrom: !repeating ? null : sameRule && base.repeatFrom != null ? base.repeatFrom : d.date > today ? d.date : today,
+    repeatUntil: repeating ? until : null,
+    // 시간을 안 바꿨으면 반복 규칙의 시간도 그대로 (그 회차에 칠한 시간이 규칙에 덮어쓰이지 않게)
+    repeatStartMin: !repeating ? null : ruleChanged && timeTouched ? (d.allDay ? null : d.startMin) : base.repeatStartMin,
+    repeatEndMin: !repeating ? null : ruleChanged && timeTouched ? (d.allDay ? null : d.endMin) : base.repeatEndMin,
+  };
   await w.put("tasks", task.id, taskData(task));
 
   const finalSubs = kept.map((s, position) => ({
@@ -278,35 +313,45 @@ async function save(w: Writer, d: Draft, today: string) {
   }));
   for (const f of finalSubs) {
     await w.put("subtasks", f.sid, subtaskData({
-      id: f.sid, updatedAt: 0, deleted: false, taskId: task.id, title: f.title, done: !isRepeating && f.done, position: f.position,
+      id: f.sid, updatedAt: 0, deleted: false, taskId: task.id, title: f.title, done: !repeating && f.done, position: f.position,
     }));
   }
   // 지운 것 + 제목을 비운 기존 세부할일
   const used = new Set(finalSubs.map((f) => f.sid));
   for (const o of oldSubs) if (!used.has(o.id)) await w.put("subtasks", o.id, subtaskData(o), true);
 
-  if (occ) {
+  if (repeating && !sameRule && d.id) {
+    // 옛 규칙의 안 끝낸 회차 기록은 버림
+    for (const o of await w.occurrencesOf(task.id)) if (o.doneAt == null) await w.put("occurrences", o.id, occurrenceData(o), true);
+  }
+  if (occ && repeating && sameRule) {
     const ids = finalSubs.filter((f) => f.done).map((f) => f.sid);
-    await w.put("occurrences", occ.id, occurrenceData({ ...occ, doneAt, canceled: doneAt != null && occ.canceled, doneSubtasks: ids.join(",") }));
+    // 이번 회차 날짜: 원래 날짜와 같으면 옮기지 않은 것. 화면이 안 보내면 있던 값 유지
+    const movedTo = d.occMoveTo === undefined ? occ.movedTo : d.occMoveTo && d.occMoveTo !== occ.date ? d.occMoveTo : null;
+    await w.put("occurrences", occ.id, occurrenceData({ ...occ, movedTo, doneAt, canceled: doneAt != null && occ.canceled, doneSubtasks: ids.join(",") }));
   }
 
-  if (isRepeating) {
-    // 반복 규칙의 시간은 반복 설정을 만들거나 고칠 때(폰)만 바뀜. 웹에서 바꾼 시간은 그 회차의 계획 블록에 저장
-    if (planDate && timeTouched) {
+  if (repeating) {
+    // 반복 규칙의 시간은 반복 설정을 만들거나 고칠 때만 바뀜. 이미 있는 반복 설정에서 바꾼 시간은 그 회차의 계획 블록에 저장
+    const occD = occ ? (d.occMoveTo ?? planDate) : null;
+    if (occD && !ruleChanged && timeTouched) {
       if (d.startMin != null && !d.allDay) {
-        const next: TimeBlock = block ?? { id: repeatBlockId(base.id, planDate), updatedAt: 0, deleted: false, kind: "PLAN", date: planDate, startMin: d.startMin, endMin: null, taskId: task.id, categoryId: null };
-        await w.put("time_blocks", next.id, blockData({ ...next, date: planDate, startMin: d.startMin, endMin: d.endMin }));
+        const next: TimeBlock = block ?? { id: repeatBlockId(base.id, occD), updatedAt: 0, deleted: false, kind: "PLAN", date: occD, startMin: d.startMin, endMin: null, taskId: task.id, categoryId: null };
+        await w.put("time_blocks", next.id, blockData({ ...next, date: occD, startMin: d.startMin, endMin: d.endMin }));
       } else {
         // 그 회차만 시간 없음. 규칙에 시간이 있으면 '지움' 표식을 남겨야 규칙 시간이 다시 안 나옴
         for (const b of dayPlans) await w.put("time_blocks", b.id, blockData(b), true);
         if (base.repeatStartMin != null) {
-          const markerId = repeatBlockId(base.id, planDate);
+          const markerId = repeatBlockId(base.id, occD);
           await w.put("time_blocks", markerId, blockData({
-            id: markerId, updatedAt: 0, deleted: true, kind: "PLAN", date: planDate,
+            id: markerId, updatedAt: 0, deleted: true, kind: "PLAN", date: occD,
             startMin: base.repeatStartMin, endMin: base.repeatEndMin, taskId: base.id, categoryId: null,
           }), true);
         }
       }
+    } else if (occD) {
+      // 시간은 그대로. 회차를 다른 날로 옮겼으면 칠한 블록도 같이 옮김
+      for (const b of dayPlans.filter((x) => x.date !== occD)) await w.put("time_blocks", b.id, blockData({ ...b, date: occD }));
     }
   } else {
     const anchor = d.dateType === "DAY" || !d.id ? d.date : today;

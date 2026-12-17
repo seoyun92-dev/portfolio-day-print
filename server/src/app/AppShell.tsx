@@ -202,6 +202,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         isDday: d.isDday, memo: d.memo,
         subtasks: d.subtasks.map((s) => ({ id: s.id, title: s.title, done: s.done })),
         occDate: d.occDate,
+        repeatUnit: d.repeatUnit, repeatDays: d.repeatDays, lunar: d.lunar, repeatUntil: d.repeatUntil, occMoveTo: d.moveTo,
       },
     });
   }, [act]);

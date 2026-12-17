@@ -19,6 +19,7 @@ export interface ViewItem {
   tags: string[]; // #그룹 #그룹
   groupIds: string[]; // 탭 필터용: 카테고리의 그룹과 그 위 그룹
   done: boolean;
+  canceled: boolean; // 하지 않기로 한 것 (끝낸 것처럼 따라오지 않고 '취소' 구역에 모임)
   progress: number; // 0~1
   subtasks: ViewSubtask[];
   strong: string; // 오른쪽 위 글자: 시간 / 기간 / n일째
@@ -30,7 +31,7 @@ export interface ViewItem {
   // 타임라인 목록의 시간 열: 기간 · 하루종일 · 시간 · 언젠가(따라오는 할일) · 밀린 회차
   slot: { kind: "range" | "allday" | "timed" | "follow" | "late"; startMin: number | null; endMin: number | null; parts: number; segments: { startMin: number; endMin: number | null }[] };
   // 수정 창에 채울 값
-  edit: { startDate: string | null; endDate: string | null; allDay: boolean; startMin: number | null; endMin: number | null; isDday: boolean };
+  edit: { startDate: string | null; endDate: string | null; allDay: boolean; startMin: number | null; endMin: number | null; isDday: boolean; repeatUnit: Task["repeatUnit"]; repeatDays: number; lunar: boolean; repeatUntil: string | null; occDate: string | null };
 }
 
 export interface ViewCategory { id: string; label: string; color: string; name: string }
@@ -45,14 +46,30 @@ export interface PanelBlock {
   endMin: number | null;
   taskId: string | null;
   categoryId: string | null;
+  title?: string; // 카테고리만으로 칠한 블록의 제목
 }
-export interface PanelLook { name: string; color: string | null; path: string }
+export interface PanelLook { name: string; color: string | null; path: string; icon?: string }
+
+// 할일 없이 카테고리만으로 칠한 블록 (식사·수면 등). 타임라인에 점선 카드로 보임 (폰 CatBlock)
+export interface CatBlockView {
+  id: string;
+  kind: "PLAN" | "DONE";
+  date: string;
+  startMin: number;
+  endMin: number;
+  categoryId: string;
+  categoryName: string | null;
+  color: string | null;
+  icon: string;
+  title: string;
+}
 export interface Panel {
   plan: PanelBlock[];
   done: PanelBlock[];
   looks: Record<string, PanelLook>; // "t:할일id" · "c:카테고리id"
   today: { taskId: string; done: boolean }[]; // 오늘 칠할 것
   someday: string[]; // 언젠가 할일 id
+  paintables: string[]; // 할일 없이 칠할 수 있는 카테고리 id ('칠하기'를 체크한 것)
 }
 
 export interface TodayView {
@@ -65,6 +82,8 @@ export interface TodayView {
   dday: { days: number; title: string } | null;
   open: ViewItem[];
   finished: ViewItem[];
+  canceled: ViewItem[];
+  catBlocks: CatBlockView[];
   panel: Panel;
   counts: Record<string, number>; // 그룹 id 별 오늘 할일 수
   // 사이드바 서랍: 1차 그룹과 그 안의 카테고리(2차 그룹 안의 것도 포함), 숫자는 오늘 할일 수
@@ -248,6 +267,7 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
       tags: names.map((n) => "#" + n.replace(/ /g, "")),
       groupIds: [r.group?.id, r.top?.id, r.group?.parentId ?? undefined].filter((x): x is string => !!x),
       done: isDone,
+      canceled: isDone && (occ ? occ.canceled : task.canceled),
       progress,
       subtasks: r.subs.map((s) => ({ id: s.id, title: s.title, done: s.done })),
       strong,
@@ -266,6 +286,12 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
         startMin: plan?.startMin ?? null,
         endMin: plan?.endMin ?? null,
         isDday: task.isDday,
+        // 반복 설정 (수정 창의 반복 줄). occDate 는 이번 회차를 하기로 한 날 (옮겼으면 옮긴 날)
+        repeatUnit: task.repeatUnit,
+        repeatDays: task.repeatDays,
+        lunar: task.lunar,
+        repeatUntil: task.repeatUntil,
+        occDate: occ ? (occ.movedTo ?? occ.date) : null,
       },
     };
   };
@@ -319,7 +345,7 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
   }
 
   // ---- 타임테이블 패널
-  const toPB = (b: TimeBlock): PanelBlock => ({ id: b.id, kind: b.kind, startMin: b.startMin, endMin: b.endMin, taskId: b.taskId, categoryId: b.categoryId });
+  const toPB = (b: TimeBlock): PanelBlock => ({ id: b.id, kind: b.kind, startMin: b.startMin, endMin: b.endMin, taskId: b.taskId, categoryId: b.categoryId, title: b.title ?? "" });
   const dayLive = live.filter((b) => b.date === date);
   const planBlocks = dayLive.filter((b) => b.kind === "PLAN").map(toPB);
   // 반복 할일의 규칙 시간은 블록이 아니라 할일에 있어서, 칠하거나 지운 적 없는 회차는 화면용 블록을 만듦 (폰 blocksOf 와 같음)
@@ -347,7 +373,7 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
   };
   const lookCategory = (id: string) => {
     const c = recordedById.get(id);
-    looks[`c:${id}`] = { name: c?.name ?? "미지정", color: c?.color ?? null, path: pathOf(id, false) };
+    looks[`c:${id}`] = { name: c?.name ?? "미지정", color: c?.color ?? null, path: pathOf(id, false), icon: c?.icon ?? "" };
   };
   for (const b of [...planBlocks, ...doneBlocks]) {
     if (b.taskId) lookTask(b.taskId);
@@ -356,8 +382,20 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
   const todayPalette = [...new Map([...items.map((x) => x.v)].map((v) => [v.taskId, v.done])).entries()].map(([taskId, done]) => ({ taskId, done }));
   const todayIds = new Set(todayPalette.map((x) => x.taskId));
   const somedayIds = tasks.filter((t) => (t.dateType === "KEEP" || t.dateType === "FOLLOW") && t.doneAt == null && !todayIds.has(t.id)).map((t) => t.id);
+  const paintableIds = categories.filter((c) => c.paintable === true).map((c) => c.id);
   for (const x of todayPalette) lookTask(x.taskId);
   for (const id of somedayIds) lookTask(id);
+  for (const id of paintableIds) lookCategory(id);
+
+  // 카테고리만으로 칠한 블록. 같은 카테고리의 실행 블록과 겹치는 계획 블록은 실행 쪽만 보임 (폰 TodayViewModel 과 같음)
+  const catLive = dayLive.filter((b) => b.taskId == null && b.categoryId != null && b.endMin != null);
+  const catBlocks: CatBlockView[] = catLive
+    .filter((b) => b.kind === "DONE" || !catLive.some((o) => o.kind === "DONE" && o.categoryId === b.categoryId && o.startMin < (b.endMin ?? 0) && (o.endMin ?? 0) > b.startMin))
+    .sort((a, b) => a.startMin - b.startMin)
+    .map((b) => {
+      const c = recordedById.get(b.categoryId ?? "");
+      return { id: b.id, kind: b.kind, date: b.date, startMin: b.startMin, endMin: b.endMin ?? b.startMin, categoryId: b.categoryId ?? "", categoryName: c?.name ?? null, color: c?.color ?? null, icon: c?.icon ?? "", title: b.title ?? "" };
+    });
 
   // 사이드바 서랍의 숫자: 그룹(1차는 그 아래 2차 포함)별 오늘 할일 수
   const counts: Record<string, number> = {};
@@ -379,7 +417,7 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
     date,
     realToday,
     drawer,
-    panel: { plan: planBlocks, done: doneBlocks, looks, today: todayPalette, someday: somedayIds },
+    panel: { plan: planBlocks, done: doneBlocks, looks, today: todayPalette, someday: somedayIds, paintables: paintableIds },
     counts,
     tabs: groups.filter((g) => !g.parentId).map((g) => ({
       id: g.id,
@@ -391,6 +429,8 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
     week,
     dday,
     open: items.filter((x) => !done(x.r)).map((x) => x.v),
-    finished: items.filter((x) => done(x.r)).map((x) => x.v),
+    finished: items.filter((x) => done(x.r) && !x.v.canceled).map((x) => x.v),
+    canceled: items.filter((x) => x.v.canceled).map((x) => x.v),
+    catBlocks,
   };
 }

@@ -4,7 +4,7 @@ import { type Db, ensureSchema } from "./db";
 import { addDays, mondayOf, toLunar, weekday } from "./dates";
 import { applyAction, type Draft } from "./mutate";
 import { loadSnapshot } from "./model";
-import { matches } from "./repeat";
+import { LAST_DAY_BIT, matches } from "./repeat";
 import { pullRows, pushRows, type SyncRow } from "./sync";
 import { buildToday } from "./today";
 import { buildMonth } from "./month";
@@ -281,11 +281,62 @@ describe("추가·수정·삭제", () => {
     expect((await view("2026-12-17", "2026-12-17")).open[0].strong).toBe("3일째");
   });
 
-  it("반복 할일 수정은 규칙을 건드리지 않음", async () => {
+  it("반복 할일 수정: 규칙 값을 안 보내거나 그대로면 규칙 유지", async () => {
     await seed(task("운동", { startDate: "2026-12-07", repeatUnit: "WEEKLY", repeatDays: 7, repeatFrom: "2026-12-07" }));
-    await act({ type: "save", draft: draft({ id: "운동", title: "운동 2", date: "2030-01-01", occDate: TODAY, subtasks: [] }) });
+    await act({ type: "save", draft: draft({ id: "운동", title: "운동 2", date: "2026-12-07", occDate: TODAY, subtasks: [] }) });
     const t = (await loadSnapshot(db, U, TODAY, TODAY)).tasks[0];
-    expect(t).toMatchObject({ title: "운동 2", repeatUnit: "WEEKLY", repeatDays: 7, startDate: "2026-12-07" });
+    expect(t).toMatchObject({ title: "운동 2", repeatUnit: "WEEKLY", repeatDays: 7, startDate: "2026-12-07", repeatFrom: "2026-12-07" });
+  });
+
+  it("반복 규칙을 바꾸면 기준일부터 새로 시작하고, 안 끝낸 옛 회차 기록은 버림", async () => {
+    const occ = (date: string, doneAt: number | null) =>
+      row("occurrences", `운동:${date}`, { taskId: "운동", date, movedTo: null, doneAt, doneSubtasks: "", skipped: false, canceled: false });
+    await seed(
+      task("운동", { startDate: "2026-12-07", repeatUnit: "WEEKLY", repeatDays: 7, repeatFrom: "2026-12-07" }),
+      occ("2026-12-14", null),
+      occ("2026-12-08", 5000),
+    );
+    await act({
+      type: "save",
+      draft: draft({ id: "운동", title: "운동", date: "2026-12-07", repeatUnit: "MONTHLY", repeatDays: 1 << 16, occDate: TODAY }),
+    });
+    const t = (await loadSnapshot(db, U, TODAY, TODAY)).tasks[0];
+    expect(t).toMatchObject({ repeatUnit: "MONTHLY", repeatDays: 1 << 16, repeatFrom: TODAY, lunar: false });
+    const rows = (await pullRows(db, U, 0)).rows.filter((r) => r.table === "occurrences");
+    expect(rows.find((r) => r.id === "운동:2026-12-14")!.deleted).toBe(true);
+    expect(rows.find((r) => r.id === "운동:2026-12-08")!.deleted).toBe(false);
+  });
+
+  it("이번 회차 날짜: 그 회차만 다른 날로 옮기고, 원래 날짜로 돌리면 옮김 해제", async () => {
+    await seed(task("운동", { startDate: "2026-12-07", repeatUnit: "WEEKLY", repeatDays: 7, repeatFrom: "2026-12-07" }));
+    const same = { id: "운동", title: "운동", date: "2026-12-07", repeatUnit: "WEEKLY" as const, repeatDays: 7, occDate: TODAY };
+    await act({ type: "save", draft: draft({ ...same, occMoveTo: "2026-12-17" }) });
+    const find = async () => (await pullRows(db, U, 0)).rows.find((r) => r.table === "occurrences" && r.id === `운동:${TODAY}`)!;
+    expect((await find()).data).toMatchObject({ movedTo: "2026-12-17" });
+    await act({ type: "save", draft: draft({ ...same, occMoveTo: TODAY }) });
+    expect((await find()).data).toMatchObject({ movedTo: null });
+  });
+
+  it("새 반복 할일: 매월 마지막 날, 끝나는 날, 규칙 시간", async () => {
+    await act({
+      type: "save",
+      draft: draft({
+        title: "월말 정리", repeatUnit: "MONTHLY", repeatDays: LAST_DAY_BIT, repeatUntil: "2027-12-31",
+        allDay: false, startMin: 600, endMin: 660,
+      }),
+    });
+    const t = (await loadSnapshot(db, U, TODAY, TODAY)).tasks.find((x) => x.title === "월말 정리")!;
+    expect(t).toMatchObject({ repeatUnit: "MONTHLY", repeatDays: LAST_DAY_BIT, repeatUntil: "2027-12-31", repeatFrom: TODAY, repeatStartMin: 600, repeatEndMin: 660, doneAt: null });
+    expect(matches(t, "2026-12-31")).toBe(true);
+    expect(matches(t, "2026-12-30")).toBe(false);
+    expect(matches(t, "2028-01-31")).toBe(false);
+  });
+
+  it("반복을 '안 함'으로 바꾸면 일반 하루 할일", async () => {
+    await seed(task("운동", { startDate: "2026-12-07", repeatUnit: "WEEKLY", repeatDays: 7, repeatFrom: "2026-12-07", repeatStartMin: 420, repeatEndMin: 480 }));
+    await act({ type: "save", draft: draft({ id: "운동", title: "운동", date: TODAY, repeatUnit: "NONE", occDate: TODAY }) });
+    const t = (await loadSnapshot(db, U, TODAY, TODAY)).tasks[0];
+    expect(t).toMatchObject({ repeatUnit: "NONE", repeatDays: 0, repeatFrom: null, repeatUntil: null, repeatStartMin: null, repeatEndMin: null, startDate: TODAY });
   });
 
   it("삭제하면 세부할일과 계획 시간도 삭제 표시", async () => {

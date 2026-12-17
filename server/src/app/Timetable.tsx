@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Panel, PanelBlock, PanelLook, TodayView } from "@/lib/today";
 import type { Action } from "./AppShell";
-import { addDay, DAYS, Heart, I, NO_CATEGORY, Svg, weekdayIndex } from "./ui";
+import { addDay, DAYS, I, Mark, NO_CATEGORY, Svg, weekdayIndex } from "./ui";
 
 // 오늘 화면 오른쪽 타임테이블 패널: 계획/실행 한 쪽씩, 한 시간이 한 줄(10분 칸 6개).
 // 칠하기는 폰 Paint.kt · DayViewModel 과 같은 규칙: 칠할 것을 고르고 시작 칸 → 끝 칸을 누르면 그 사이를 칠함
@@ -52,7 +52,7 @@ export function paintBlocks(blocks: PanelBlock[], date: string, kind: Kind, star
 const applyChanges = (panel: Panel, changes: Change[]): Panel => {
   const ids = new Set(changes.map((c) => c.id));
   const strip = (list: PanelBlock[]) => list.filter((b) => !ids.has(b.id));
-  const live = changes.filter((c) => !c.deleted).map((c): PanelBlock => ({ id: c.id, kind: c.kind, startMin: c.startMin, endMin: c.endMin, taskId: c.taskId, categoryId: c.categoryId }));
+  const live = changes.filter((c) => !c.deleted).map((c): PanelBlock => ({ id: c.id, kind: c.kind, startMin: c.startMin, endMin: c.endMin, taskId: c.taskId, categoryId: c.categoryId, title: c.title }));
   return {
     ...panel,
     plan: [...strip(panel.plan), ...live.filter((b) => b.kind === "PLAN")].sort((a, b) => a.startMin - b.startMin),
@@ -61,7 +61,7 @@ const applyChanges = (panel: Panel, changes: Change[]): Panel => {
 };
 
 // ---- 칠하기 상태 (카드의 칠하기 아이콘도 이걸 씀)
-export function usePaint(view: TodayView, act: (a: Action, o?: (v: TodayView) => TodayView) => Promise<void>) {
+export function usePaint(view: TodayView, act: (a: Action, o?: (v: TodayView) => TodayView) => Promise<void>, notify: (msg: string) => void) {
   const [side, setSide] = useState<Kind>("PLAN");
   const [target, setTarget] = useState<Target | null>(null);
   const [erasing, setErasing] = useState(false);
@@ -83,8 +83,8 @@ export function usePaint(view: TodayView, act: (a: Action, o?: (v: TodayView) =>
     setTarget(target && target.taskId === t.taskId && target.categoryId === t.categoryId && !erasing ? null : t);
     setAnchor(null); setErasing(false);
   };
-  const from = (kind: Kind, taskId: string) => {
-    setSide(kind); setTarget({ taskId, categoryId: null }); setErasing(false); setAnchor(null); setOpen(false);
+  const from = (kind: Kind, t: Target) => {
+    setSide(kind); setTarget(t); setErasing(false); setAnchor(null); setOpen(false);
   };
   const close = () => { setTarget(null); setErasing(false); setAnchor(null); setOpen(false); };
 
@@ -96,7 +96,14 @@ export function usePaint(view: TodayView, act: (a: Action, o?: (v: TodayView) =>
   // 첫 번째 누르면 시작 칸, 두 번째 누르면 거기까지 칠함
   const paintRange = (a: number, b: number) => {
     const blocks = side === "PLAN" ? view.panel.plan : view.panel.done;
-    const changes = paintBlocks(blocks, view.date, side, Math.min(a, b), Math.max(a, b) + 10, erasing ? null : target);
+    const start = Math.min(a, b);
+    const end = Math.max(a, b) + 10;
+    // 다른 할일이 칠해진 칸은 덮어쓰지 않음. 지우개로 지운 뒤에 칠함 (같은 것끼리는 합침, 폰과 같음)
+    if (!erasing && target && blocks.some((x) => !isTarget(x, target) && x.startMin < end && blockEnd(x) > start)) {
+      notify("다른 할일이 칠해진 칸이에요");
+      return;
+    }
+    const changes = paintBlocks(blocks, view.date, side, start, end, erasing ? null : target);
     if (changes.length === 0) return;
     const existing = new Map([...view.panel.plan, ...view.panel.done].map((x) => [x.id, x]));
     // 되돌릴 모습: 원래 있던 블록은 그대로, 새로 생긴 블록은 지움 표시
@@ -121,6 +128,7 @@ export function usePaint(view: TodayView, act: (a: Action, o?: (v: TodayView) =>
   };
   const toggleEraser = () => { setErasing(!erasing); setAnchor(null); };
 
+  // 다른 날로 가거나 오늘 화면을 떠나면 골라 둔 칠할 것은 해제 (아래 effect)
   return { side, show, target, erasing, anchor, setAnchor, open, setOpen, painting, pick, from, close, tap, paintRange, undo, canUndo: history.length > 0, toggleEraser };
 }
 export type Paint = ReturnType<typeof usePaint>;
@@ -129,19 +137,33 @@ export type Paint = ReturnType<typeof usePaint>;
 const colorOf = (l: PanelLook | undefined) => l?.color ?? NO_CATEGORY;
 
 function Palette({ paint, panel }: { paint: Paint; panel: Panel }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // 팔레트 바깥을 누르면 닫음 (붓 버튼은 직접 여닫으니 제외)
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      const el = e.target as HTMLElement;
+      if (ref.current?.contains(el) || el.closest(".ptoggle")) return;
+      paint.setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const item = (t: Target, done = false) => {
     const look = panel.looks[lookKey(t)];
     const sel = paint.target != null && paint.target.taskId === t.taskId && paint.target.categoryId === t.categoryId && !paint.erasing;
     return (
       <button type="button" key={lookKey(t)} className={`pi${sel ? " sel" : ""}${done ? " dn" : ""}`} onClick={() => { paint.pick(t); paint.setOpen(false); }} title={look?.name}>
-        <Heart colors={[colorOf(look)]} /><span className="n">{look?.name ?? "미지정"}</span>
+        <Mark icon={look?.icon} color={colorOf(look)} /><span className="n">{look?.name ?? "미지정"}</span>
       </button>
     );
   };
   return (
-    <div className="pal">
+    <div className="pal" ref={ref}>
       <h6>오늘</h6>
       {panel.today.map((x) => item({ taskId: x.taskId, categoryId: null }, x.done))}
+      {panel.paintables.length > 0 && <h6>카테고리</h6>}
+      {panel.paintables.map((id) => item({ taskId: null, categoryId: id }))}
       {panel.someday.length > 0 && <h6>언젠가</h6>}
       {panel.someday.map((id) => item({ taskId: id, categoryId: null }))}
     </div>
@@ -282,7 +304,7 @@ export function Timetable({ view, paint, setDate, act, nowMin }: {
           <span className="tn1">지울 칸을 눌러 주세요</span>
         ) : paint.target ? (
           <>
-            <Heart colors={[colorOf(targetLook)]} />
+            <Mark icon={targetLook?.icon} color={colorOf(targetLook)} />
             <span className="tn1" title={targetLook?.path}>{targetLook?.name ?? "미지정"}</span>
           </>
         ) : (

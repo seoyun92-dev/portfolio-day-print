@@ -47,6 +47,8 @@ export const I = {
   someday: "M22 12h-6l-2 3h-4l-2-3H2 M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
   search: "M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16z m10 18-4.3-4.3",
   stats: "M3 3v18h18 M18 17V9M13 17V5M8 17v-3",
+  clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2",
+  checkCircle: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M8 12.5l3 3 5-6",
 };
 
 const HEART = "M2 9.5a5.5 5.5 0 0 1 9.591-3.676 .56 .56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5";
@@ -94,6 +96,11 @@ export function QuadHeart({ colors, size = 13 }: { colors: string[]; size?: numb
       </g>
     </svg>
   );
+}
+
+// 카테고리 표시: 사용자가 입력한 아이콘, 없으면 색 하트
+export function Mark({ icon, color }: { icon?: string; color: string }) {
+  return icon ? <span className="hrt mk">{icon}</span> : <Heart colors={[color]} />;
 }
 
 export function Check({ done, color, size = 15, onClick }: { done: boolean; color: string; size?: 15 | 13; onClick: () => void }) {
