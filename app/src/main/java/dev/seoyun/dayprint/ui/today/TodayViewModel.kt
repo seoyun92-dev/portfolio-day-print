@@ -465,6 +465,18 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // 뽑아 온 하루 할일을 다시 모아둔 할일로 (그날 칠한 계획 블록은 지움)
+    fun sendBack(item: TaskItem) = viewModelScope.launch {
+        db.withTransaction {
+            val task = db.taskDao().taskById(item.task.id) ?: return@withTransaction
+            val start = task.startDate
+            if (task.dateType == DateType.DAY && start != null) {
+                db.timeBlockDao().plansOn(task.id, start).forEach { db.timeBlockDao().save(it.copy(deleted = true, updatedAt = now())) }
+            }
+            db.taskDao().saveTask(task.copy(dateType = DateType.KEEP, startDate = null, endDate = null, followSince = null, updatedAt = now()))
+        }
+    }
+
     // 언젠가 화면에서 바로 적은 것은 모아둔 할일
     fun addSomeday(title: String) = viewModelScope.launch {
         if (title.isBlank()) return@launch

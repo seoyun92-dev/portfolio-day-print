@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -79,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.Group
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconPath
@@ -136,6 +138,7 @@ fun TodayScreen(
     }
 
     var filtering by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) } // 언젠가에서 뽑기 시트
     // 타임라인 보기 모드 (앱을 다시 열면 일반 목록). 월 보기에서 날짜를 눌러 오면 켜진 채로 열림
     val timeline = viewModel.timeline
     val periodList = rememberLazyListState()
@@ -230,7 +233,11 @@ fun TodayScreen(
             )
         }
 
-        QuickAdd("${addDayText(date, today)} 할일 적기", { viewModel.addTask(it, date, groupId = header.selectedTab) { id -> addedId = id } }, { onAddDetail(it, date, header.selectedTab) })
+        QuickAdd(
+            "${addDayText(date, today)} 할일 적기", { viewModel.addTask(it, date, groupId = header.selectedTab) { id -> addedId = id } }, { onAddDetail(it, date, header.selectedTab) },
+            onPick = { picking = true },
+        )
+        if (picking) SomedayPickSheet(real, date, viewModel) { picking = false }
         bottomBar()
     }
 }
@@ -543,17 +550,18 @@ fun addDayText(date: LocalDate, today: LocalDate): String = when (date) {
 }
 
 @Composable
-fun QuickAdd(hint: String, onAdd: (String) -> Unit, onDetail: (String) -> Unit) {
+fun QuickAdd(hint: String, onAdd: (String) -> Unit, onDetail: (String) -> Unit, onPick: (() -> Unit)? = null) {
     var text by rememberSaveable { mutableStateOf("") }
     val submit = {
         onAdd(text)
         text = ""
     }
+    Row(Modifier.fillMaxWidth().padding(start = Pad, end = Pad, bottom = 12.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+    // 밑줄은 입력 영역(엔터까지)에만. 보관함 버튼은 줄 밖
     Row(
         Modifier
-            .fillMaxWidth()
-            .padding(start = Pad, end = Pad, bottom = 12.dp)
-            .height(44.dp)
+            .weight(1f)
+            .fillMaxHeight()
             .drawBehind { drawRect(Accent, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx())) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -586,6 +594,17 @@ fun QuickAdd(hint: String, onAdd: (String) -> Unit, onDetail: (String) -> Unit) 
         Box(Modifier.size(36.dp).clickable { submit() }, contentAlignment = Alignment.Center) {
             LineIcon(IconPath.ENTER, Muted, size = 16.dp)
         }
+    }
+    // 모아둔 할일에서 뽑기 (아이콘만)
+    if (onPick != null) {
+        // 대표색 버튼: 입력줄은 그대로 두고 버튼만 아래로 내려 위·아래 카드/바 사이 가운데에 둠
+        Box(
+            Modifier.padding(start = 8.dp).offset(y = 4.dp).size(36.dp).background(Accent, RoundedCornerShape(10.dp)).clickable(onClick = onPick),
+            contentAlignment = Alignment.Center,
+        ) {
+            LineIcon(IconPath.STACK, Color.White, size = 20.dp, strokeWidth = 1.8f)
+        }
+    }
     }
 }
 

@@ -144,6 +144,8 @@ fun TaskCard(
     timeline: Boolean = false, // 타임라인 보기: 메모·복사는 빼고 진행 바와 세부할일만 (세부할일은 접어 두고 화살표로 폄)
     segment: Pair<Int, Int>? = null, // 여러 구간인 할일의 n번째 구간 (n, 전체)
     glow: Boolean = false, // 지금 시간에 해당하는 카드
+    plain: Boolean = false, // 보기 전용: 체크·펼침·칠하기·복사·수정 버튼을 숨김 (언젠가에서 뽑기 시트)
+    trailing: (@Composable () -> Unit)? = null, // plain 일 때 제목줄 끝에 둘 버튼
 ) {
     // 사용자가 직접 접고 편 적이 없으면 검색어가 세부할일에 있을 때만 펼쳐 둠. 직접 누른 뒤에는 그 상태를 따름
     var picked by rememberSaveable(item.key) { mutableStateOf<Boolean?>(null) }
@@ -265,7 +267,7 @@ fun TaskCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // 취소한 카드는 끝낸 게 아니라 하지 않기로 한 것: 체크·취소선 없이 완료 전 모양으로 희미하게만 보임
                     val finished = item.done && !item.canceled
-                    Check(finished, color, 15, onToggle)
+                    if (!plain) Check(finished, color, 15, onToggle)
                     HighlightText(
                         item.task.title, highlight,
                         Modifier.weight(1f),
@@ -273,7 +275,9 @@ fun TaskCard(
                         textDecoration = if (finished) TextDecoration.LineThrough else null,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    if (item.subtasks.isNotEmpty()) {
+                    if (plain) {
+                        trailing?.let { Box(Modifier.offset(x = 6.5.dp).size(28.dp), contentAlignment = Alignment.Center) { it() } }
+                    } else if (item.subtasks.isNotEmpty()) {
                         Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable {
                             val next = !expanded
                             picked = next
@@ -283,7 +287,8 @@ fun TaskCard(
                         }
                     }
                     // 칠하기는 타임라인 보기에도 있음. 붓을 누르면 그 자리에 계획·실행 아이콘이 나와 고른 쪽 일 보기로 감
-                    if (painting) {
+                    if (plain) {
+                    } else if (painting) {
                         Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable {
                             painting = false
                             paintTask(item, BlockKind.PLAN)
@@ -301,18 +306,18 @@ fun TaskCard(
                             LineIcon(IconPath.BRUSH, Muted, size = 15.dp)
                         }
                     }
-                    if (!timeline) {
+                    if (!timeline && !plain) {
                         Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { copying = true }, contentAlignment = Alignment.Center) {
                             LineIcon(IconPath.COPY, Muted, size = 15.dp)
                         }
                     }
-                    Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable(onClick = onEdit), contentAlignment = Alignment.Center) {
+                    if (!plain) Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable(onClick = onEdit), contentAlignment = Alignment.Center) {
                         LineIcon(IconPath.PENCIL, Muted, size = 15.dp)
                     }
                 }
 
                 if (item.task.memo.isNotEmpty() && !timeline) {
-                    HighlightText(item.task.memo, highlight, Modifier.padding(start = 25.dp), color = Muted, fontSize = FontSizes.Caption)
+                    HighlightText(item.task.memo, highlight, Modifier.padding(start = if (plain) 0.dp else 25.dp), color = Muted, fontSize = FontSizes.Caption)
                 }
 
                 if (item.subtasks.isNotEmpty() || timeline) {
@@ -329,7 +334,7 @@ fun TaskCard(
                     }
                 }
 
-                if (expanded && item.subtasks.isNotEmpty()) {
+                if (expanded && !plain && item.subtasks.isNotEmpty()) {
                     Column(
                         Modifier
                             .fillMaxWidth()

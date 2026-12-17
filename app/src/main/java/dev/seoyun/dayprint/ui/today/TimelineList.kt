@@ -82,7 +82,7 @@ fun TimelineList(
     val top = remember(all) { all.filter { !it.timed && it.task.dateType != DateType.FOLLOW }.sortedBy { if (it.task.dateType == DateType.RANGE) 0 else 1 } }
     val bottom = remember(state.someday, state.selectedTab, all) {
         val shown = all.filter { it.timed || it in top }.map { it.key }.toSet()
-        state.someday.filter { it.key !in shown && (state.selectedTab == null || it.group.within(state.selectedTab)) }
+        state.someday.filter { it.task.dateType == DateType.FOLLOW && it.key !in shown && (state.selectedTab == null || it.group.within(state.selectedTab)) }
     }
 
     // 지금 시간 (보고 있는 날이 오늘일 때만)
