@@ -13,7 +13,7 @@ export interface Meta {
   deleted: boolean;
 }
 
-export interface Group extends Meta { name: string; parentId: string | null; isRoutine: boolean; position: number }
+export interface Group extends Meta { name: string; parentId: string | null; isRoutine: boolean; position: number; color: string | null }
 export interface Category extends Meta { groupId: string; name: string; color: string; position: number; bucketId: string | null }
 export interface Task extends Meta {
   categoryId: string | null;
@@ -77,7 +77,7 @@ const int = (v: unknown, fallback = 0): number => (typeof v === "number" ? v : f
 export function addRow(s: Snapshot, tbl: string, m: Meta, d: Record<string, unknown>): void {
   switch (tbl) {
     case "groups":
-      s.groups.push({ ...m, name: str(d.name) ?? "", parentId: str(d.parentId), isRoutine: bool(d.isRoutine), position: int(d.position) });
+      s.groups.push({ ...m, name: str(d.name) ?? "", parentId: str(d.parentId), isRoutine: bool(d.isRoutine), position: int(d.position), color: str(d.color) });
       break;
     case "categories":
       s.categories.push({ ...m, groupId: str(d.groupId) ?? "", name: str(d.name) ?? "", color: str(d.color) ?? "#8c93a1", position: int(d.position), bucketId: str(d.bucketId) });
@@ -149,5 +149,5 @@ export const occurrenceData = (o: Occurrence) => ({
 export const blockData = (b: TimeBlock) => ({
   kind: b.kind, date: b.date, startMin: b.startMin, endMin: b.endMin, taskId: b.taskId, categoryId: b.categoryId,
 });
-export const groupData = (g: Group) => ({ name: g.name, parentId: g.parentId, isRoutine: g.isRoutine, position: g.position });
+export const groupData = (g: Group) => ({ name: g.name, parentId: g.parentId, isRoutine: g.isRoutine, position: g.position, color: g.color });
 export const categoryData = (c: Category) => ({ groupId: c.groupId, name: c.name, color: c.color, position: c.position, bucketId: c.bucketId });

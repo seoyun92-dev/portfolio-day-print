@@ -233,7 +233,8 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
     };
     const target = due ?? task.endDate ?? task.startDate;
     const progress = isDone ? 1 : r.subs.length === 0 ? 0 : r.subs.filter((s) => s.done).length / r.subs.length;
-    const names = [r.top?.name, r.group?.name].filter((n): n is string => !!n);
+    // 카테고리가 없으면 그룹이 리본에 올라가므로 #그룹에서는 뺌 (폰 카드와 같음)
+    const names = [r.top?.name, r.category ? r.group?.name : undefined].filter((n): n is string => !!n);
     return {
       key: occ ? occ.id : task.id,
       taskId: task.id,
@@ -242,8 +243,8 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
       memo: task.memo,
       categoryId: task.categoryId,
       groupId: task.categoryId ? null : (r.group?.id ?? null),
-      categoryName: r.category?.name ?? null,
-      color: r.category?.color ?? null,
+      categoryName: r.category?.name ?? (task.categoryId ? null : (r.group?.name ?? null)),
+      color: r.category?.color ?? r.group?.color ?? r.top?.color ?? null,
       tags: names.map((n) => "#" + n.replace(/ /g, "")),
       groupIds: [r.group?.id, r.top?.id, r.group?.parentId ?? undefined].filter((x): x is string => !!x),
       done: isDone,

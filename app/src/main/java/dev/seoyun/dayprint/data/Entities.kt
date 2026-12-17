@@ -43,6 +43,7 @@ data class Group(
     val name: String,
     val parentId: String? = null,   // 2차 그룹이면 상위 그룹
     val isRoutine: Boolean = false, // 더 이상 쓰지 않음 (예전 '기타' 그룹 표시). 동기화 때문에 열만 남김
+    @ColumnInfo(defaultValue = "NULL") val color: String? = null, // "#RRGGBB". 카테고리 없이 그룹만 고른 할일의 리본·강조색. null 이면 중립색
     val position: Int = 0,
     val updatedAt: Long = now(),
     val deleted: Boolean = false,

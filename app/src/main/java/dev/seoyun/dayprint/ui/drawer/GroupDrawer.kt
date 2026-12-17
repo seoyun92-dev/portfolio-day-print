@@ -138,7 +138,8 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
                         level = level,
                         fold = open,
                         onFold = toggle,
-                        heart = { Heart(all.map { it.color }.distinct().take(4).map(::colorOf).ifEmpty { listOf(colorOf(null)) }) },
+                        // 그룹에 색이 있으면 그 색, 없으면 안에 있는 카테고리 색을 섞어서
+                        heart = { Heart(group.color?.let { listOf(colorOf(it)) } ?: all.map { it.color }.distinct().take(4).map(::colorOf).ifEmpty { listOf(colorOf(null)) }) },
                         name = group.name,
                         bold = true,
                         selected = editing && selected == group.id,

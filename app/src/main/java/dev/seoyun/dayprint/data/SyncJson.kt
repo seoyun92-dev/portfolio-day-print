@@ -29,7 +29,7 @@ object SyncJson {
     fun of(g: Group) = item(
         "groups", g.id, g.updatedAt, g.deleted,
         JSONObject().put("name", g.name).put("parentId", nul(g.parentId))
-            .put("isRoutine", g.isRoutine).put("position", g.position),
+            .put("isRoutine", g.isRoutine).put("position", g.position).put("color", nul(g.color)),
     )
 
     fun of(c: Category) = item(
@@ -80,7 +80,7 @@ object SyncJson {
     // ---- 서버 → 폰
     fun group(id: String, at: Long, deleted: Boolean, d: JSONObject) = Group(
         id = id, name = d.getString("name"), parentId = d.str("parentId"),
-        isRoutine = d.optBoolean("isRoutine", false), position = d.optInt("position", 0),
+        isRoutine = d.optBoolean("isRoutine", false), position = d.optInt("position", 0), color = d.str("color"),
         updatedAt = at, deleted = deleted,
     )
 

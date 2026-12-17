@@ -166,7 +166,8 @@ fun TaskCard(
             reveal = false
         }
     }
-    val color = colorOf(item.category?.color)
+    // 카테고리가 없으면 그룹 색(2차 그룹에 색이 없으면 위의 1차 그룹), 그것도 없으면 중립색
+    val color = colorOf(item.category?.color ?: item.group?.color ?: item.topGroup?.color)
     val hasRibbon = item.category != null || item.group != null // 카테고리 없이 그룹만 고른 할일도 리본(중립색)
     val radius = with(LocalDensity.current) { 12.dp.toPx() }
 
@@ -207,7 +208,7 @@ fun TaskCard(
                 Modifier.fillMaxWidth().height(24.dp).padding(start = if (hasRibbon) 0.dp else 12.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (hasRibbon) RibbonTag(item.category?.name ?: "카테고리 없음", color, Modifier.offset(x = (-8).dp))
+                if (hasRibbon) RibbonTag(item.category?.name ?: item.group?.name ?: "카테고리 없음", color, Modifier.offset(x = (-8).dp))
                 // #그룹 뒤에 #태그(보조 카테고리)를 이어 붙임. 누르면 그 그룹·카테고리 모아보기로.
                 // 태그 글자색은 그 카테고리 색(리본 글씨와 같은 농도)
                 val tagLine = buildAnnotatedString {
@@ -217,9 +218,10 @@ fun TaskCard(
                         val styles = TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.None))
                         withLink(LinkAnnotation.Clickable(id, styles) { openCategory(id) }) { append("#" + name.replace(" ", "")) }
                     }
-                    // 카테고리 없이 그룹만 고른 할일도 #그룹
+                    // 카테고리 없이 그룹만 고른 할일도 #그룹(1차 그룹)
                     item.topGroup?.let { hashtag(it.name, it.id, Faint) }
-                    item.group?.let { hashtag(it.name, it.id, Faint) }
+                    // 카테고리가 없으면 그룹이 리본에 표시되므로 #그룹은 생략
+                    if (item.category != null) item.group?.let { hashtag(it.name, it.id, Faint) }
                     item.extras.forEach { hashtag(it.name, it.id, lerp(Ink, colorOf(it.color), 0.55f)) }
                 }
                 Text(

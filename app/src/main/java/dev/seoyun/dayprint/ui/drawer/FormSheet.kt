@@ -65,7 +65,7 @@ internal data class Form(
     val canChooseKind: Boolean = false,
 )
 
-private const val DefaultColor = "#E04848" // 새 카테고리의 처음 색
+private const val DefaultColor = "#E04848" // 새 카테고리·그룹의 처음 색
 
 private val LabelWidth = 72.dp // 값·리본이 시작하는 세로선
 
@@ -85,7 +85,7 @@ internal fun FormSheet(
     var parentsOpen by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf(setOf<String>()) } // 펼친 1차 그룹
 
-    var color by remember { mutableStateOf(form.category?.color ?: DefaultColor) }
+    var color by remember { mutableStateOf(form.category?.color ?: form.group?.color ?: DefaultColor) }
 
     // 그룹으로 고를 수 있는 것
     val top = data.groups.filter { it.parentId == null }
@@ -115,7 +115,7 @@ internal fun FormSheet(
                 IconAction(IconPath.CHECK, if (canSave) Accent else Faint, "저장", Modifier.offset(x = 13.dp), enabled = canSave, size = 24.dp) {
                     val parent = parentId
                     if (!isCategory) {
-                        viewModel.saveGroup(form.group, name, parent)
+                        viewModel.saveGroup(form.group, name, parent, color)
                     } else if (parent != null) {
                         viewModel.saveCategory(form.category, name, color, parent)
                     }
@@ -128,9 +128,7 @@ internal fun FormSheet(
                     Modifier.fillMaxWidth().underline(Accent, 1.5f).padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (isCategory) {
-                        Box(Modifier.padding(end = 10.dp)) { Heart(listOf(colorOf(color)), size = 20.dp) }
-                    }
+                    Box(Modifier.padding(end = 10.dp)) { Heart(listOf(colorOf(color)), size = 20.dp) }
                     BasicTextField(
                         value = name,
                         onValueChange = { name = it },
@@ -198,13 +196,13 @@ internal fun FormSheet(
                     }
                 }
 
-                if (isCategory) {
+                run {
                     FieldLine("색", divider = false) {
-                        // 카드에 달리는 리본과 #그룹 미리 보기
+                        // 카드에 달리는 리본과 #그룹 미리 보기. 그룹은 카테고리 없이 쓸 때 리본이 되고, 위의 1차 그룹이 #그룹으로 남음
                         val group = data.groups.firstOrNull { it.id == parentId }
                         RibbonTag(name.ifBlank { "이름" }, colorOf(color))
                         Text(
-                            groupTags(data.groups.firstOrNull { it.id == group?.parentId }?.name, group?.name),
+                            if (isCategory) groupTags(data.groups.firstOrNull { it.id == group?.parentId }?.name, group?.name) else groupTags(group?.name),
                             Modifier.weight(1f).padding(start = 8.dp),
                             color = Faint, fontSize = FontSizes.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )

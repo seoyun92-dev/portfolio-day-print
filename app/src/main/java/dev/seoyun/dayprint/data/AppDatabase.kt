@@ -9,13 +9,14 @@ import androidx.room.TypeConverters
 
 @Database(
     entities = [Group::class, Category::class, Task::class, Subtask::class, TimeBlock::class, Occurrence::class, StatBucket::class, SyncMeta::class],
-    version = 6,
+    version = 7,
     // 2: 반복 (tasks 에 열 추가, occurrences 테이블)
     // 3: 통계 분류 (stat_buckets 테이블, categories 에 bucketId)
     // 4: 서버 동기화 (sync_meta 테이블)
     // 5: 카테고리 없이 그룹만 고른 할일 (tasks 에 groupId)
     // 6: 보조 카테고리(태그) (tasks 에 extraCategoryIds)
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)],
+    // 7: 그룹 색 (groups 에 color)
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
