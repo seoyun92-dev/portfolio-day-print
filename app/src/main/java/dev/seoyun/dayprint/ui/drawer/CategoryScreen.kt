@@ -147,7 +147,7 @@ fun CategoryScreen(
     // 상태 필터. 이 화면 안에서만 기억
     var filter by remember(category?.id ?: pickedGroup?.id) { mutableStateOf(StatusFilter.ALL) }
     val overdueKeys = past.map { it.key }.toSet()
-    // 날짜 없는 할일은 아직 안 끝난 것이라 진행중·전체에서만
+    // 날짜 없는 할일은 아직 안 끝난 것이라 할 일·전체에서만
     val shownLater = if (filter == StatusFilter.ALL || filter == StatusFilter.OPEN) later else emptyList()
 
     // 지난·오늘·앞으로·완료를 나누지 않고 한 줄로. 오래된 날짜가 위, 완료는 카드 체크로만 구분
@@ -260,5 +260,5 @@ fun CategoryScreen(
 }
 
 private enum class StatusFilter(val label: String) {
-    ALL("전체"), OPEN("진행중"), DONE("완료"), OVERDUE("기한 지남")
+    ALL("전체"), OPEN("할 일"), DONE("완료"), OVERDUE("기한 지남")
 }

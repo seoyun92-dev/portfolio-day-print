@@ -441,12 +441,14 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    // 선택 모드: 위(취소·N개 선택·전체 선택)와 아래(그룹·카테고리 / 날짜 / 완료 / 삭제) 줄을 화면 위에 덮음
+                    // 선택 모드: 위(취소·N개 선택·전체 선택)와 아래(분류 / 날짜 / 내일로 / 완료 / 취소 / 삭제) 줄을 화면 위에 덮음
                     BulkBars(
                         bulk, pickItems, today.today,
                         onCategory = { category, group -> todayViewModel.bulkCategory(bulk.items, category, group) },
                         onDate = { todayViewModel.bulkMove(bulk.items, it) },
                         onDone = { todayViewModel.bulkDone(bulk.items, it) },
+                        onCancel = { todayViewModel.bulkCancel(bulk.items, it) },
+                        onTomorrow = { todayViewModel.bulkPostpone(bulk.items) },
                         onDelete = { todayViewModel.bulkDelete(bulk.items, it) },
                     )
                     }

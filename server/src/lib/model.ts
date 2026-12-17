@@ -30,6 +30,7 @@ export interface Task extends Meta {
   isDday: boolean;
   isPinned: boolean;
   doneAt: number | null;
+  canceled: boolean;
   repeatUnit: RepeatUnit;
   repeatDays: number;
   lunar: boolean;
@@ -46,6 +47,7 @@ export interface Occurrence extends Meta {
   doneAt: number | null;
   doneSubtasks: string;
   skipped: boolean;
+  canceled: boolean;
 }
 export interface TimeBlock extends Meta {
   kind: BlockKind;
@@ -89,7 +91,7 @@ export function addRow(s: Snapshot, tbl: string, m: Meta, d: Record<string, unkn
         dateType: (str(d.dateType) as DateType) ?? "DAY",
         startDate: date(d.startDate), endDate: date(d.endDate), followSince: date(d.followSince),
         allDay: bool(d.allDay), remindAt: num(d.remindAt), isDday: bool(d.isDday), isPinned: bool(d.isPinned),
-        doneAt: num(d.doneAt), repeatUnit: (str(d.repeatUnit) as RepeatUnit) ?? "NONE", repeatDays: int(d.repeatDays),
+        doneAt: num(d.doneAt), canceled: bool(d.canceled), repeatUnit: (str(d.repeatUnit) as RepeatUnit) ?? "NONE", repeatDays: int(d.repeatDays),
         lunar: bool(d.lunar), repeatFrom: date(d.repeatFrom), repeatUntil: date(d.repeatUntil),
         repeatStartMin: num(d.repeatStartMin), repeatEndMin: num(d.repeatEndMin),
       });
@@ -100,7 +102,7 @@ export function addRow(s: Snapshot, tbl: string, m: Meta, d: Record<string, unkn
     case "occurrences":
       s.occurrences.push({
         ...m, taskId: str(d.taskId) ?? "", date: date(d.date) ?? "", movedTo: date(d.movedTo),
-        doneAt: num(d.doneAt), doneSubtasks: str(d.doneSubtasks) ?? "", skipped: bool(d.skipped),
+        doneAt: num(d.doneAt), doneSubtasks: str(d.doneSubtasks) ?? "", skipped: bool(d.skipped), canceled: bool(d.canceled),
       });
       break;
     case "time_blocks":
@@ -139,12 +141,12 @@ export async function loadSnapshot(db: Db, userId: string, blocksFrom: string, b
 export const taskData = (t: Task) => ({
   categoryId: t.categoryId, groupId: t.groupId, extraCategoryIds: t.extraCategoryIds, title: t.title, memo: t.memo, dateType: t.dateType,
   startDate: t.startDate, endDate: t.endDate, followSince: t.followSince, allDay: t.allDay, remindAt: t.remindAt,
-  isDday: t.isDday, isPinned: t.isPinned, doneAt: t.doneAt, repeatUnit: t.repeatUnit, repeatDays: t.repeatDays,
+  isDday: t.isDday, isPinned: t.isPinned, doneAt: t.doneAt, canceled: t.canceled, repeatUnit: t.repeatUnit, repeatDays: t.repeatDays,
   lunar: t.lunar, repeatFrom: t.repeatFrom, repeatUntil: t.repeatUntil, repeatStartMin: t.repeatStartMin, repeatEndMin: t.repeatEndMin,
 });
 export const subtaskData = (s: Subtask) => ({ taskId: s.taskId, title: s.title, done: s.done, position: s.position });
 export const occurrenceData = (o: Occurrence) => ({
-  taskId: o.taskId, date: o.date, movedTo: o.movedTo, doneAt: o.doneAt, doneSubtasks: o.doneSubtasks, skipped: o.skipped,
+  taskId: o.taskId, date: o.date, movedTo: o.movedTo, doneAt: o.doneAt, doneSubtasks: o.doneSubtasks, skipped: o.skipped, canceled: o.canceled,
 });
 export const blockData = (b: TimeBlock) => ({
   kind: b.kind, date: b.date, startMin: b.startMin, endMin: b.endMin, taskId: b.taskId, categoryId: b.categoryId,

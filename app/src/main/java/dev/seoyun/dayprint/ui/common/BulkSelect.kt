@@ -99,7 +99,7 @@ private fun centered(size: TextUnit, weight: FontWeight) = TextStyle(
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
 )
 
-// 선택 모드의 위쪽 줄(취소 · N개 선택 · 전체 선택)과 아래쪽 작업 줄(그룹·카테고리 / 날짜 / 완료 / 삭제). 화면 위에 덮음
+// 선택 모드의 위쪽 줄(취소 · N개 선택 · 전체 선택)과 아래쪽 작업 줄(분류 / 날짜 / 내일로 / 완료 / 취소 / 삭제). 화면 위에 덮음
 @Composable
 fun BoxScope.BulkBars(
     bulk: BulkSelection,
@@ -108,6 +108,8 @@ fun BoxScope.BulkBars(
     onCategory: (categoryId: String?, groupId: String?) -> Unit,
     onDate: (LocalDate) -> Unit,
     onDone: (Boolean) -> Unit,
+    onCancel: (Boolean) -> Unit,
+    onTomorrow: () -> Unit,
     onDelete: (whole: Boolean) -> Unit,
 ) {
     if (!bulk.active) return
@@ -137,6 +139,7 @@ fun BoxScope.BulkBars(
     }
 
     val allDone = items.isNotEmpty() && items.all { it.done }
+    val allCanceled = items.isNotEmpty() && items.all { it.canceled }
     Row(
         Modifier
             .align(Alignment.BottomCenter)
@@ -147,10 +150,18 @@ fun BoxScope.BulkBars(
             .height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BulkButton(IconPath.FOLDER, "그룹·카테고리", Ink) { sheet = BulkSheet.CATEGORY }
-        BulkButton(IconPath.CALENDAR, "날짜 이동", Ink) { sheet = BulkSheet.DATE }
-        BulkButton(IconPath.CHECK, if (allDone) "완료 취소" else "완료", Ink) {
+        BulkButton(IconPath.FOLDER, "분류", Ink) { sheet = BulkSheet.CATEGORY }
+        BulkButton(IconPath.CALENDAR, "날짜", Ink) { sheet = BulkSheet.DATE }
+        BulkButton(IconPath.RIGHT, "내일로", Ink) {
+            onTomorrow()
+            bulk.clear()
+        }
+        BulkButton(IconPath.CHECK, if (allDone) "완료 해제" else "완료", Ink) {
             onDone(!allDone)
+            bulk.clear()
+        }
+        BulkButton(IconPath.CLOSE, if (allCanceled) "취소 해제" else "취소", Ink) {
+            onCancel(!allCanceled)
             bulk.clear()
         }
         BulkButton(IconPath.TRASH, "삭제", Bad) { sheet = BulkSheet.DELETE }

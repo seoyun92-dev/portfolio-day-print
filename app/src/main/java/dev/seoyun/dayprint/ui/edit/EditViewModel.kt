@@ -274,6 +274,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                     isDday = !d.someday && d.isDday,
                     isPinned = !d.someday && d.isDday && base.isPinned,
                     doneAt = if (repeating) null else doneAt, // 반복은 회차에 저장
+                    canceled = !repeating && doneAt != null && base.canceled,
                     repeatUnit = if (repeating) d.repeatUnit else RepeatUnit.NONE,
                     repeatDays = if (repeating) d.repeatDays else 0,
                     lunar = repeating && d.repeatUnit == RepeatUnit.YEARLY && d.lunar,
@@ -324,6 +325,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                         occurrence.copy(
                             movedTo = d.occurrenceDate?.takeIf { it != occurrence.date },
                             doneAt = doneAt,
+                            canceled = doneAt != null && occurrence.canceled,
                             doneSubtasks = kept.filter { it.done }.joinToString(",") { it.id },
                             updatedAt = now(),
                         ),

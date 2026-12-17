@@ -52,7 +52,7 @@ object SyncJson {
             .put("startDate", nul(t.startDate?.toString())).put("endDate", nul(t.endDate?.toString()))
             .put("followSince", nul(t.followSince?.toString()))
             .put("allDay", t.allDay).put("remindAt", nul(t.remindAt))
-            .put("isDday", t.isDday).put("isPinned", t.isPinned).put("doneAt", nul(t.doneAt))
+            .put("isDday", t.isDday).put("isPinned", t.isPinned).put("doneAt", nul(t.doneAt)).put("canceled", t.canceled)
             .put("repeatUnit", t.repeatUnit.name).put("repeatDays", t.repeatDays).put("lunar", t.lunar)
             .put("repeatFrom", nul(t.repeatFrom?.toString())).put("repeatUntil", nul(t.repeatUntil?.toString()))
             .put("repeatStartMin", nul(t.repeatStartMin)).put("repeatEndMin", nul(t.repeatEndMin)),
@@ -67,7 +67,7 @@ object SyncJson {
         "occurrences", o.id, o.updatedAt, o.deleted,
         JSONObject().put("taskId", o.taskId).put("date", o.date.toString())
             .put("movedTo", nul(o.movedTo?.toString())).put("doneAt", nul(o.doneAt))
-            .put("doneSubtasks", o.doneSubtasks).put("skipped", o.skipped),
+            .put("doneSubtasks", o.doneSubtasks).put("skipped", o.skipped).put("canceled", o.canceled),
     )
 
     fun of(b: TimeBlock) = item(
@@ -101,7 +101,7 @@ object SyncJson {
         dateType = DateType.valueOf(d.getString("dateType")),
         startDate = d.date("startDate"), endDate = d.date("endDate"), followSince = d.date("followSince"),
         allDay = d.optBoolean("allDay", false), remindAt = d.long("remindAt"),
-        isDday = d.optBoolean("isDday", false), isPinned = d.optBoolean("isPinned", false), doneAt = d.long("doneAt"),
+        isDday = d.optBoolean("isDday", false), isPinned = d.optBoolean("isPinned", false), doneAt = d.long("doneAt"), canceled = d.optBoolean("canceled", false),
         repeatUnit = RepeatUnit.valueOf(d.optString("repeatUnit", RepeatUnit.NONE.name)),
         repeatDays = d.optInt("repeatDays", 0), lunar = d.optBoolean("lunar", false),
         repeatFrom = d.date("repeatFrom"), repeatUntil = d.date("repeatUntil"),
@@ -118,7 +118,7 @@ object SyncJson {
     fun occurrence(id: String, at: Long, deleted: Boolean, d: JSONObject) = Occurrence(
         id = id, taskId = d.getString("taskId"), date = LocalDate.parse(d.getString("date")),
         movedTo = d.date("movedTo"), doneAt = d.long("doneAt"),
-        doneSubtasks = d.optString("doneSubtasks", ""), skipped = d.optBoolean("skipped", false),
+        doneSubtasks = d.optString("doneSubtasks", ""), skipped = d.optBoolean("skipped", false), canceled = d.optBoolean("canceled", false),
         updatedAt = at, deleted = deleted,
     )
 

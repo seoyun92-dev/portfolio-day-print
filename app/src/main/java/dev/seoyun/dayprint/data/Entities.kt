@@ -92,6 +92,7 @@ data class Task(
     val isDday: Boolean = false,
     val isPinned: Boolean = false,
     val doneAt: Long? = null,           // null 이면 안 끝남 (반복 할일은 Occurrence 에)
+    @ColumnInfo(defaultValue = "0") val canceled: Boolean = false, // 하지 않기로 함. doneAt 도 함께 채워 끝낸 것으로 다루고, 카드에만 취소로 보임
     // 반복 (dateType 이 DAY 일 때만). startDate 가 기준일
     @ColumnInfo(defaultValue = "NONE") val repeatUnit: RepeatUnit = RepeatUnit.NONE,
     @ColumnInfo(defaultValue = "0") val repeatDays: Int = 0,  // 매주: 요일 비트, 매월: 날짜 비트 (Repeat.kt)
@@ -117,6 +118,7 @@ data class Occurrence(
     val doneAt: Long? = null,
     val doneSubtasks: String = "",     // 이 회차에서 체크한 세부할일 ID (쉼표로 구분)
     val skipped: Boolean = false,      // 이번만 삭제
+    @ColumnInfo(defaultValue = "0") val canceled: Boolean = false, // 이번 회차를 하지 않기로 함 (doneAt 도 함께 채움)
     val updatedAt: Long = now(),
     val deleted: Boolean = false,
 ) {

@@ -219,7 +219,7 @@ fun TodayScreen(
                     if (timeline) TimelineList(loaded, today, viewModel, onEdit, list)
                     else DayList(loaded, today, viewModel, onEdit, list, addedId.takeIf { day == date }) { addedId = null }
                     // 일괄 편집의 '전체 선택'은 지금 보는 날의 카드들
-                    if (day == date) BulkVisible(loaded.open + loaded.finished)
+                    if (day == date) BulkVisible(loaded.open + loaded.finished + loaded.canceled)
                 }
             }
             // 캘린더의 "오늘"과 같은 자리. 목록을 스크롤해도 그대로 있음
@@ -237,7 +237,7 @@ fun TodayScreen(
 
 @Composable
 private fun DayList(state: TodayState, today: LocalDate, viewModel: TodayViewModel, onEdit: (TaskItem) -> Unit, list: LazyListState, addedId: String?, onFocused: () -> Unit) {
-    // 새로 추가한 카드가 목록에 들어오면 그 위치로 스크롤 (맨 위 "진행 중" 제목이 0번)
+    // 새로 추가한 카드가 목록에 들어오면 그 위치로 스크롤 (맨 위 "할 일" 제목이 0번)
     LaunchedEffect(addedId, state.open) {
         if (addedId == null) return@LaunchedEffect
         val index = state.open.indexOfFirst { it.key == addedId }
@@ -252,13 +252,19 @@ private fun DayList(state: TodayState, today: LocalDate, viewModel: TodayViewMod
         contentPadding = PaddingValues(start = ListStart, end = Pad, top = 12.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { SectionTitle("진행 중", state.open.size) }
+        item { SectionTitle("할 일", state.open.size) }
         items(state.open, key = { it.key }) { item ->
             TaskCard(item, today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) })
         }
         if (state.finished.isNotEmpty()) {
             item { SectionTitle("완료", state.finished.size) }
             items(state.finished, key = { it.key }) { item ->
+                TaskCard(item, today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) })
+            }
+        }
+        if (state.canceled.isNotEmpty()) {
+            item { SectionTitle("취소", state.canceled.size) }
+            items(state.canceled, key = { it.key }) { item ->
                 TaskCard(item, today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) })
             }
         }

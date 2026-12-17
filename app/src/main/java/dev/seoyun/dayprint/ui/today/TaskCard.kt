@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -57,6 +58,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -74,6 +77,7 @@ import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.common.LocalOpenCategory
 import dev.seoyun.dayprint.ui.common.LocalPaintTask
 import dev.seoyun.dayprint.ui.theme.Accent
+import dev.seoyun.dayprint.ui.theme.Bg
 import dev.seoyun.dayprint.ui.theme.Faint
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
@@ -199,7 +203,7 @@ fun TaskCard(
             )
             .drawBehind {
                 val picked = bulk?.has(item.key) == true
-                drawRoundRect(if (picked) lerp(Surface, Accent, 0.07f) else Surface, cornerRadius = CornerRadius(radius))
+                drawRoundRect(if (picked) lerp(Surface, Accent, 0.07f) else if (item.canceled) lerp(Surface, Bg, 0.3f) else Surface, cornerRadius = CornerRadius(radius))
                 // 외곽선도 여기서(리본보다 먼저) 그려야 리본 위로 겹치지 않음
                 val line = (if (picked) 2.dp else 1.dp).toPx()
                 drawRoundRect(
@@ -211,7 +215,15 @@ fun TaskCard(
                 )
             },
     ) {
-        Column(Modifier.padding(top = 10.dp, bottom = 10.dp)) {
+        // 취소한 카드는 희미하게. 투명도는 따로 그리지 않고 각 그림에 곱해야 왼쪽으로 걸친 리본이 안 잘림
+        Column(
+            Modifier
+                .graphicsLayer {
+                    alpha = if (item.canceled) 0.55f else 1f
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                }
+                .padding(top = 10.dp, bottom = 10.dp),
+        ) {
             // 머리줄: 카테고리 리본(왼쪽으로 8dp 걸침) · #그룹 · 날짜
             Row(
                 Modifier.fillMaxWidth().height(24.dp).padding(start = if (hasRibbon) 0.dp else 12.dp, end = 12.dp),
@@ -251,12 +263,14 @@ fun TaskCard(
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Check(item.done, color, 15, onToggle)
+                    // 취소한 카드는 끝낸 게 아니라 하지 않기로 한 것: 체크·취소선 없이 완료 전 모양으로 희미하게만 보임
+                    val finished = item.done && !item.canceled
+                    Check(finished, color, 15, onToggle)
                     HighlightText(
                         item.task.title, highlight,
                         Modifier.weight(1f),
-                        color = if (item.done) Muted else Ink,
-                        textDecoration = if (item.done) TextDecoration.LineThrough else null,
+                        color = if (finished) Muted else Ink,
+                        textDecoration = if (finished) TextDecoration.LineThrough else null,
                         fontWeight = FontWeight.SemiBold,
                     )
                     if (item.subtasks.isNotEmpty()) {

@@ -72,7 +72,7 @@ fun TimelineList(
     onEdit: (TaskItem) -> Unit,
     list: LazyListState,
 ) {
-    val all = remember(state.open, state.finished) { state.open + state.finished }
+    val all = remember(state.open, state.finished, state.canceled) { state.open + state.finished + state.canceled }
     val slots = remember(all) {
         all.filter { it.timed }
             .flatMap { item -> item.segments.mapIndexed { i, block -> Slot(item, block, i + 1, item.segments.size) } }

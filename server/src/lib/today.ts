@@ -81,7 +81,7 @@ export const repeatBlockId = (taskId: string, date: string) => `rep:${taskId}:${
 export const checkedIds = (o: Occurrence | null) => new Set((o?.doneSubtasks ?? "").split(",").filter(Boolean));
 
 export function newOccurrence(taskId: string, date: string): Occurrence {
-  return { id: occurrenceId(taskId, date), updatedAt: 0, deleted: false, taskId, date, movedTo: null, doneAt: null, doneSubtasks: "", skipped: false };
+  return { id: occurrenceId(taskId, date), updatedAt: 0, deleted: false, taskId, date, movedTo: null, doneAt: null, doneSubtasks: "", skipped: false, canceled: false };
 }
 
 // 탭으로 고른 그룹(1차면 그 아래 2차까지)에 속하는지

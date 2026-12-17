@@ -68,6 +68,8 @@ data class TaskItem(
     val untimed: Boolean get() = plan == null || (task.allDay && occurrence == null)
 
     val done: Boolean get() = if (occurrence != null) occurrence.doneAt != null else task.doneAt != null
+    // 하지 않기로 한 것 (끝낸 것처럼 목록에서 빠지되 카드에는 취소로 남음)
+    val canceled: Boolean get() = done && (occurrence?.canceled ?: task.canceled)
     val key: String get() = occurrence?.id ?: task.id
     // 이 회차를 하기로 한 날
     val dueDate: LocalDate? get() = occurrence?.let { it.movedTo ?: it.date }
@@ -83,8 +85,11 @@ data class TaskItem(
 fun Group?.within(tab: String) = this != null && (id == tab || parentId == tab)
 
 // 진행률: 세부할일을 체크한 만큼도 침
-fun percentOfItems(items: List<TaskItem>) =
-    if (items.isEmpty()) 0 else (items.sumOf { it.progress.toDouble() } / items.size * 100).roundToInt()
+// 취소한 것은 진행률에서 뺌
+fun percentOfItems(all: List<TaskItem>): Int {
+    val items = all.filter { !it.canceled }
+    return if (items.isEmpty()) 0 else (items.sumOf { it.progress.toDouble() } / items.size * 100).roundToInt()
+}
 
 // 구간이 둘 이상일 때 마지막 구간의 끝. 끝이 없는(실행 중) 구간이 있으면 null
 fun lastEndOf(plans: List<TimeBlock>): Int? =
@@ -111,6 +116,7 @@ data class TodayState(
     val percent: Int = 0,
     val open: List<TaskItem> = emptyList(),
     val finished: List<TaskItem> = emptyList(),
+    val canceled: List<TaskItem> = emptyList(), // 하지 않기로 한 것 (끝낸 게 아니라 따로 모음)
     val all: List<TaskItem> = emptyList(), // 필터와 상관없이 전부 (하루 요약)
     val someday: List<TaskItem> = emptyList(), // 날짜 없는 할일 (언젠가 화면)
 )
@@ -151,11 +157,13 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             if (selected == null) this else filter { it.group.within(selected) }
         val open = state.open.filtered()
         val finished = state.finished.filtered()
+        val canceled = state.canceled.filtered()
         val all = open + finished
         return state.copy(
             selectedTab = selected,
             open = open,
             finished = finished,
+            canceled = canceled,
             percent = percentOfItems(all),
         )
     }
@@ -270,7 +278,8 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             dday = pinned?.let { it.days to it.task.title },
             ddays = ddays,
             open = items.filter { !it.done },
-            finished = items.filter { it.done },
+            finished = items.filter { it.done && !it.canceled },
+            canceled = items.filter { it.canceled },
             all = items,
             someday = single.filter { it.dateType == DateType.FOLLOW || it.dateType == DateType.KEEP }.map { item(it, null) },
         )
@@ -333,16 +342,39 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleTask(item: TaskItem) = viewModelScope.launch { setDone(item, !item.done) }
 
+    // 하지 않기로 함(cancel = true) / 해제. doneAt 도 채워 끝낸 것처럼 따라오지 않게 하고, canceled 로 취소 표시를 남김
+    fun bulkCancel(items: List<TaskItem>, cancel: Boolean) = viewModelScope.launch {
+        db.withTransaction {
+            items.filter { it.canceled != cancel }.forEach { item ->
+                val doneAt = if (cancel) now() else null
+                val occurrence = item.occurrence
+                if (occurrence != null) {
+                    db.occurrenceDao().save(occurrence.copy(doneAt = doneAt, canceled = cancel, updatedAt = now()))
+                } else {
+                    db.taskDao().saveTask(item.task.copy(doneAt = doneAt, canceled = cancel, updatedAt = now()))
+                }
+            }
+        }
+    }
+
+    // 내일로 미루기. 끝낸 것은 빼고, 이미 밀린 것은 오늘 기준 내일, 앞으로의 날짜는 그 다음 날
+    fun bulkPostpone(items: List<TaskItem>) {
+        val real = LocalDate.now()
+        items.filter { !it.done }
+            .groupBy { maxOf(it.dueDate ?: it.task.startDate ?: real, real).plusDays(1) }
+            .forEach { (date, list) -> bulkMove(list, date) }
+    }
+
     // 반복 할일은 그 회차에, 아니면 할일(과 세부할일)에 완료를 저장
     private suspend fun setDone(item: TaskItem, finish: Boolean) {
         item.occurrence?.let { occurrence ->
             val checked = if (finish) item.subtasks.joinToString(",") { it.id } else ""
             db.occurrenceDao().save(
-                occurrence.copy(doneAt = if (finish) now() else null, doneSubtasks = checked, updatedAt = now()),
+                occurrence.copy(doneAt = if (finish) now() else null, canceled = false, doneSubtasks = checked, updatedAt = now()),
             )
             return
         }
-        db.taskDao().saveTask(item.task.copy(doneAt = if (finish) now() else null, updatedAt = now()))
+        db.taskDao().saveTask(item.task.copy(doneAt = if (finish) now() else null, canceled = false, updatedAt = now()))
         item.subtasks.forEach { db.taskDao().saveSubtask(it.copy(done = finish, updatedAt = now())) }
     }
 
@@ -420,6 +452,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             db.occurrenceDao().save(
                 occurrence.copy(
                     doneAt = if (allDone) occurrence.doneAt ?: now() else null,
+                    canceled = allDone && occurrence.canceled,
                     doneSubtasks = checked.joinToString(",") { it.id },
                     updatedAt = now(),
                 ),
@@ -428,7 +461,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         }
         db.taskDao().saveSubtask(changed)
         if (allDone != item.done) {
-            db.taskDao().saveTask(item.task.copy(doneAt = if (allDone) now() else null, updatedAt = now()))
+            db.taskDao().saveTask(item.task.copy(doneAt = if (allDone) now() else null, canceled = false, updatedAt = now()))
         }
     }
 

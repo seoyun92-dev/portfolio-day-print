@@ -160,12 +160,12 @@ async function toggle(w: Writer, taskId: string, occDate: string | null) {
     const occ = await withOcc(w, taskId, occDate);
     const finish = occ.doneAt == null;
     await w.put("occurrences", occ.id, occurrenceData({
-      ...occ, doneAt: finish ? w.now : null, doneSubtasks: finish ? subs.map((s) => s.id).join(",") : "",
+      ...occ, doneAt: finish ? w.now : null, canceled: false, doneSubtasks: finish ? subs.map((s) => s.id).join(",") : "",
     }));
     return;
   }
   const finish = task.doneAt == null;
-  await w.put("tasks", task.id, taskData({ ...task, doneAt: finish ? w.now : null }));
+  await w.put("tasks", task.id, taskData({ ...task, doneAt: finish ? w.now : null, canceled: false }));
   for (const s of subs) await w.put("subtasks", s.id, subtaskData({ ...s, done: finish }));
 }
 
@@ -214,7 +214,7 @@ async function remove(w: Writer, taskId: string) {
 const newTask = (title: string, dateType: Task["dateType"]): Task => ({
   id: randomUUID(), updatedAt: 0, deleted: false, categoryId: null, groupId: null, extraCategoryIds: "", title, memo: "", dateType,
   startDate: null, endDate: null, followSince: null, allDay: false, remindAt: null, isDday: false, isPinned: false,
-  doneAt: null, repeatUnit: "NONE", repeatDays: 0, lunar: false, repeatFrom: null, repeatUntil: null,
+  doneAt: null, canceled: false, repeatUnit: "NONE", repeatDays: 0, lunar: false, repeatFrom: null, repeatUntil: null,
   repeatStartMin: null, repeatEndMin: null,
 });
 
@@ -266,6 +266,7 @@ async function save(w: Writer, d: Draft, today: string) {
         isDday: !someday && d.isDday,
         isPinned: !someday && d.isDday && base.isPinned,
         doneAt,
+        canceled: doneAt != null && base.canceled,
       };
   await w.put("tasks", task.id, taskData(task));
 
@@ -286,7 +287,7 @@ async function save(w: Writer, d: Draft, today: string) {
 
   if (occ) {
     const ids = finalSubs.filter((f) => f.done).map((f) => f.sid);
-    await w.put("occurrences", occ.id, occurrenceData({ ...occ, doneAt, doneSubtasks: ids.join(",") }));
+    await w.put("occurrences", occ.id, occurrenceData({ ...occ, doneAt, canceled: doneAt != null && occ.canceled, doneSubtasks: ids.join(",") }));
   }
 
   if (isRepeating) {
