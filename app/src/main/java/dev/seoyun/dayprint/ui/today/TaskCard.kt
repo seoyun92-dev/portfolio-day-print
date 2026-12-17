@@ -360,7 +360,7 @@ private val Marker = Color(0xFFFFE14D) // 형광펜 노랑: 어두운 글자(Ink
 
 // 일치한 글자 뒤에 형광펜: D-day 고르기와 같은 모양(위쪽이 오른쪽으로 기울어진 평행사변형, 글자 아래쪽, 양옆으로 살짝 나감). 줄바꿈되면 줄마다 그림
 @Composable
-private fun HighlightText(
+internal fun HighlightText(
     text: String,
     terms: List<String>,
     modifier: Modifier = Modifier,

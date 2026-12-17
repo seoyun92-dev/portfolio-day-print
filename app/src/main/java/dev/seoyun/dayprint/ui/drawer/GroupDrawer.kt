@@ -1,6 +1,7 @@
 package dev.seoyun.dayprint.ui.drawer
 
 import dev.seoyun.dayprint.ui.theme.FontSizes
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,11 +11,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Text
@@ -26,9 +31,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +56,7 @@ import dev.seoyun.dayprint.ui.theme.Faint
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Muted
 import dev.seoyun.dayprint.ui.theme.Surface
+import dev.seoyun.dayprint.ui.today.HighlightText
 import dev.seoyun.dayprint.ui.today.colorOf
 
 // ☰ 서랍: 그룹 › (2차 그룹) › 카테고리. 연필을 누르면 편집 모드.
@@ -62,6 +71,8 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
     var selected by rememberSaveable { mutableStateOf<String?>(null) } // 순서를 옮길 항목의 id
     var before by remember { mutableStateOf<GroupData?>(null) } // 편집을 시작할 때의 모습
     var asking by remember { mutableStateOf(false) } // 저장할지 묻는 중
+    var query by remember { mutableStateOf("") } // 아래 검색창. 편집 중에는 쓰지 않음
+    LaunchedEffect(open) { if (!open) query = "" }
     val finish = {
         editing = false
         selected = null
@@ -75,8 +86,31 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
         }
     }
 
+    // 검색: 전체 목록은 그대로 두고, 이름에 검색어가 들어간 줄의 그 글자만 형광펜. 맞는 줄이 접힌 그룹 안에 있으면 펼쳐서 보이게 함
+    val q = query.trim().lowercase().takeIf { it.isNotEmpty() && !editing }
+    val matched: Set<String> = if (q == null) emptySet() else buildSet {
+        data.groups.forEach { if (q in it.name.lowercase()) add(it.id) }
+        data.categories.forEach { if (q in it.name.lowercase()) add(it.id) }
+    }
+    // 맞는 줄의 윗그룹들 (이 그룹들은 검색 중에 펼침)
+    val expandIds: Set<String> = buildSet {
+        val groupById = data.groups.associateBy { it.id }
+        data.groups.filter { it.id in matched }.forEach { g -> g.parentId?.let(::add) }
+        data.categories.filter { it.id in matched }.forEach { c ->
+            add(c.groupId)
+            groupById[c.groupId]?.parentId?.let(::add)
+        }
+    }
+    // 화면에 그려지는 순서대로 본 첫 번째 맞는 줄 (그리로 스크롤)
+    val firstMatch: String? = if (matched.isEmpty()) null else data.groups.filter { it.parentId == null }.flatMap { top ->
+        val subs = data.groups.filter { it.parentId == top.id }
+        listOf(top.id) + subs.flatMap { sub -> listOf(sub.id) + data.categories.filter { it.groupId == sub.id }.map { it.id } } +
+            data.categories.filter { it.groupId == top.id }.map { it.id }
+    }.firstOrNull { it in matched }
+    val terms = listOfNotNull(q)
+
     ModalDrawerSheet(Modifier.width(292.dp).fillMaxHeight(), drawerContainerColor = Surface) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxHeight().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("그룹 · 카테고리", Modifier.weight(1f), color = Ink, fontSize = FontSizes.Heading, fontWeight = FontWeight.Bold)
                 if (editing) {
@@ -98,13 +132,14 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
                     IconAction(IconPath.CHECK, Accent, "완료", size = 20.dp, touch = 36.dp) { finish() }
                 } else {
                     IconAction(IconPath.PENCIL, Accent, "편집", size = 17.dp, touch = 36.dp) {
+                        query = ""
                         before = data
                         editing = true
                     }
                 }
             }
 
-            Column(Modifier.padding(top = 8.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f).padding(top = 8.dp).verticalScroll(rememberScrollState())) {
                 @Composable
                 fun CategoryLine(category: Category, level: Int) {
                     TreeLine(
@@ -112,6 +147,8 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
                         heart = { Heart(listOf(colorOf(category.color))) },
                         name = category.name,
                         selected = editing && selected == category.id,
+                        reveal = firstMatch == category.id,
+                        terms = if (category.id in matched) terms else emptyList(),
                         onClick = if (editing) {
                             { selected = if (selected == category.id) null else category.id }
                         } else {
@@ -132,7 +169,7 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
                     val children = data.groups.filter { it.parentId == group.id }
                     val own = data.categories.filter { it.groupId == group.id }
                     val all = data.categories.filter { c -> c.groupId == group.id || children.any { it.id == c.groupId } }
-                    val open = (group.parentId == null) != (group.id in flipped)
+                    val open = group.id in expandIds || (group.parentId == null) != (group.id in flipped) // 맞는 줄이 안에 있으면 접혀 있어도 펼침
                     val toggle = { flipped = if (group.id in flipped) flipped - group.id else flipped + group.id }
                     TreeLine(
                         level = level,
@@ -143,6 +180,8 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
                         name = group.name,
                         bold = true,
                         selected = editing && selected == group.id,
+                        reveal = firstMatch == group.id,
+                        terms = if (group.id in matched) terms else emptyList(),
                         onClick = if (editing) {
                             { selected = if (selected == group.id) null else group.id }
                         } else {
@@ -167,6 +206,9 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
                     }
                 }
 
+                if (q != null && matched.isEmpty()) {
+                    Text("검색 결과가 없어요", Modifier.padding(vertical = 6.dp), color = Muted, fontSize = FontSizes.Body)
+                }
                 data.groups.filter { it.parentId == null }.forEach { GroupLine(it, 0) }
 
                 if (editing) {
@@ -177,6 +219,40 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
                     ) {
                         LineIcon(IconPath.PLUS, Accent, size = 14.dp)
                         Text("그룹 추가", color = Accent, fontSize = FontSizes.Body, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            // 하단 검색창 (편집 중에는 숨김). 키보드가 올라오면 같이 올라감
+            if (!editing) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .padding(top = 8.dp)
+                        .heightIn(min = 40.dp)
+                        .background(Muted.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+                        .padding(start = 12.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LineIcon(IconPath.SEARCH, Faint, size = 14.dp)
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        textStyle = TextStyle(color = Ink, fontSize = FontSizes.Body),
+                        cursorBrush = SolidColor(Accent),
+                        decorationBox = { field ->
+                            Box {
+                                if (query.isEmpty()) Text("그룹·카테고리 검색", color = Faint, fontSize = FontSizes.Body)
+                                field()
+                            }
+                        },
+                    )
+                    if (query.isNotEmpty()) {
+                        IconAction(IconPath.CLOSE, Faint, "검색어 지우기", size = 12.dp, touch = 36.dp) { query = "" }
                     }
                 }
             }
@@ -222,6 +298,7 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun TreeLine(
     level: Int,
     heart: @Composable () -> Unit,
@@ -231,11 +308,22 @@ private fun TreeLine(
     onFold: () -> Unit = {},
     bold: Boolean = false,
     selected: Boolean = false,
+    reveal: Boolean = false, // 검색에 처음 맞은 줄: 화면 안으로 스크롤
+    terms: List<String> = emptyList(), // 이름에서 형광펜을 칠할 검색어
     end: @Composable () -> Unit,
 ) {
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(reveal) {
+        if (reveal) {
+            withFrameNanos { } // 접힌 그룹이 펼쳐진 다음에
+            withFrameNanos { }
+            requester.bringIntoView()
+        }
+    }
     Row(
         Modifier
             .fillMaxWidth()
+            .bringIntoViewRequester(requester)
             .heightIn(min = 36.dp)
             .background(if (selected) Accent.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(8.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -247,8 +335,8 @@ private fun TreeLine(
             if (fold != null) LineIcon(if (fold) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
         }
         heart()
-        Text(
-            name, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Body,
+        HighlightText(
+            name, terms, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Body,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )

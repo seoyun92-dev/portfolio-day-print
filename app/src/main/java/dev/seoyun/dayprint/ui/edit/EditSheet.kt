@@ -152,6 +152,9 @@ fun EditSheet(viewModel: EditViewModel) {
                                 ?: pickItems.firstOrNull { it.choice == null && it.path.last().first == draft.groupId }?.path?.map { it.first }
                             mutableStateOf(chosen.orEmpty().toSet())
                         }
+                        var query by remember { mutableStateOf("") }
+                        val shown = pickMatches(pickItems, query) // 검색 중이면 보일 그룹·카테고리 id (접힘과 상관없이), 아니면 null
+                        PickSearch(query, { query = it }, "카테고리 검색")
 
                         @Composable
                         fun PickRow(level: Int, selected: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
@@ -173,7 +176,7 @@ fun EditSheet(viewModel: EditViewModel) {
                             categoryOpen = false
                         }
 
-                        PickRow(0, draft.categoryId == null && draft.groupId == null, { choose(null) }) {
+                        if (shown == null) PickRow(0, draft.categoryId == null && draft.groupId == null, { choose(null) }) {
                             Box(Modifier.size(13.dp))
                             Text("없음", color = Muted, fontSize = FontSizes.Body)
                         }
@@ -183,8 +186,8 @@ fun EditSheet(viewModel: EditViewModel) {
                             if (choice == null) {
                                 val id = item.path.last().first
                                 val ancestors = item.path.dropLast(1)
-                                if (ancestors.all { it.first in opened }) {
-                                    val open = id in opened
+                                if (shown?.let { id in it } ?: ancestors.all { it.first in opened }) {
+                                    val open = id in opened || shown != null
                                     PickRow(item.path.size - 1, draft.categoryId == null && draft.groupId == id, { choose(null, id) }) {
                                         Box(Modifier.clickable { opened = if (open) opened - id else opened + id }.padding(4.dp)) {
                                             LineIcon(if (open) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
@@ -192,7 +195,7 @@ fun EditSheet(viewModel: EditViewModel) {
                                         Text(item.path.last().second, color = Ink, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold)
                                     }
                                 }
-                            } else if (item.path.all { it.first in opened }) {
+                            } else if (shown?.let { choice.id in it } ?: item.path.all { it.first in opened }) {
                                 PickRow(item.path.size, choice.id == draft.categoryId, { choose(choice.id) }) {
                                     Heart(listOf(colorOf(choice.color)))
                                     Text(choice.name, color = Ink, fontSize = FontSizes.Body)
@@ -227,6 +230,9 @@ fun EditSheet(viewModel: EditViewModel) {
                             }
                             mutableStateOf(chosen.toSet())
                         }
+                        var query by remember { mutableStateOf("") }
+                        val shown = pickMatches(pickItems, query)
+                        PickSearch(query, { query = it }, "태그 검색")
 
                         fun toggleTag(id: String, on: Boolean) = viewModel.update {
                             it.copy(extraCategoryIds = if (on) it.extraCategoryIds - id else it.extraCategoryIds + id)
@@ -237,8 +243,8 @@ fun EditSheet(viewModel: EditViewModel) {
                             if (choice == null) {
                                 // 그룹도 태그로 붙일 수 있음. 주 그룹으로 고른 그룹은 접고 펴기만
                                 val id = item.path.last().first
-                                if (item.path.dropLast(1).all { it.first in opened }) {
-                                    val open = id in opened
+                                if (shown?.let { id in it } ?: item.path.dropLast(1).all { it.first in opened }) {
+                                    val open = id in opened || shown != null
                                     val selectable = id != draft.groupId || draft.categoryId != null
                                     val on = id in draft.extraCategoryIds
                                     Row(
@@ -260,7 +266,7 @@ fun EditSheet(viewModel: EditViewModel) {
                                         if (on) LineIcon(IconPath.CHECK, Accent, size = 14.dp)
                                     }
                                 }
-                            } else if (choice.id != draft.categoryId && item.path.all { it.first in opened }) {
+                            } else if (choice.id != draft.categoryId && (shown?.let { choice.id in it } ?: item.path.all { it.first in opened })) {
                                 val on = choice.id in draft.extraCategoryIds
                                 Row(
                                     Modifier
@@ -656,6 +662,38 @@ private fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) {
 private fun CloseButton(onClick: () -> Unit) {
     Box(Modifier.size(28.dp).clickable(onClick = onClick), contentAlignment = Alignment.CenterEnd) {
         LineIcon(IconPath.CLOSE, Faint, size = 13.dp)
+    }
+}
+
+@Composable
+private fun PickSearch(query: String, onChange: (String) -> Unit, hint: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        LineIcon(IconPath.SEARCH, Faint, size = 13.dp)
+        Field(query, onChange, hint, Modifier.weight(1f), TextStyle(color = Ink, fontSize = FontSizes.Body))
+        if (query.isNotEmpty()) {
+            Box(Modifier.clickable { onChange("") }.padding(8.dp)) { LineIcon(IconPath.CLOSE, Faint, size = 11.dp) }
+        }
+    }
+}
+
+// 검색어에 맞는 그룹·카테고리와 그 윗그룹의 id. 검색어가 없으면 null (그룹 이름이 맞으면 그 아래도 경로로 걸림)
+private fun pickMatches(items: List<PickItem>, query: String): Set<String>? {
+    val q = query.trim().lowercase()
+    if (q.isEmpty()) return null
+    return buildSet {
+        items.forEach { item ->
+            val choice = item.choice
+            if (choice == null) {
+                if (q in item.path.joinToString(" › ") { it.second }.lowercase()) addAll(item.path.map { it.first })
+            } else if (q in choice.label.lowercase()) {
+                add(choice.id)
+                addAll(choice.groups.map { it.first })
+            }
+        }
     }
 }
 
