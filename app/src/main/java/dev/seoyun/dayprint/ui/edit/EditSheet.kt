@@ -168,8 +168,8 @@ fun EditSheet(viewModel: EditViewModel) {
                         }
 
                         fun choose(categoryId: String?, groupId: String? = null) {
-                            // 주 카테고리로 고른 것은 태그에서 뺌
-                            viewModel.update { it.copy(categoryId = categoryId, groupId = groupId, extraCategoryIds = it.extraCategoryIds - listOfNotNull(categoryId)) }
+                            // 주 카테고리·주 그룹으로 고른 것은 태그에서 뺌
+                            viewModel.update { it.copy(categoryId = categoryId, groupId = groupId, extraCategoryIds = it.extraCategoryIds - listOfNotNull(categoryId, groupId)) }
                             categoryOpen = false
                         }
 
@@ -202,37 +202,71 @@ fun EditSheet(viewModel: EditViewModel) {
                     }
                 }
 
-                // 태그: 주 카테고리 말고 같이 걸치는 카테고리를 여러 개 붙임 (색·통계는 주 카테고리 기준)
+                // 태그: 주 카테고리 말고 같이 걸치는 카테고리·그룹을 여러 개 붙임 (색·통계는 주 카테고리 기준)
                 val tags = categories.filter { it.id in draft.extraCategoryIds }
+                val tagGroups = pickItems.filter { it.choice == null && it.path.last().first in draft.extraCategoryIds }
                 Line9("태그", open = tagOpen, onClick = { tagOpen = !tagOpen }) {
-                    if (tags.isEmpty()) {
+                    if (tags.isEmpty() && tagGroups.isEmpty()) {
                         Value("없음", Faint)
                     } else {
                         tags.forEach { Heart(listOf(colorOf(it.color))) }
-                        Value(tags.joinToString(", ") { it.name })
+                        Value((tags.map { it.name } + tagGroups.map { it.path.last().second }).joinToString(", "))
                     }
                 }
                 AnimatedVisibility(tagOpen) {
                     Column(Modifier.fillMaxWidth().underline(Line).padding(vertical = 4.dp)) {
+                        // 카테고리 고르는 곳과 같이 처음엔 1차 그룹만. 이미 붙인 태그가 있는 곳은 펼쳐 둠
+                        var opened by remember {
+                            val chosen = pickItems.flatMap { item ->
+                                val choice = item.choice
+                                when {
+                                    choice != null && choice.id in draft.extraCategoryIds -> choice.groups.map { it.first }
+                                    choice == null && item.path.last().first in draft.extraCategoryIds -> item.path.dropLast(1).map { it.first }
+                                    else -> emptyList()
+                                }
+                            }
+                            mutableStateOf(chosen.toSet())
+                        }
+
+                        fun toggleTag(id: String, on: Boolean) = viewModel.update {
+                            it.copy(extraCategoryIds = if (on) it.extraCategoryIds - id else it.extraCategoryIds + id)
+                        }
+
                         pickItems.forEach { item ->
                             val choice = item.choice
                             if (choice == null) {
-                                Text(
-                                    item.path.last().second,
-                                    Modifier.padding(start = (8 + (item.path.size - 1) * 16).dp, top = 9.dp, bottom = 5.dp),
-                                    color = Muted, fontSize = FontSizes.Caption, fontWeight = FontWeight.Bold,
-                                )
-                            } else if (choice.id != draft.categoryId) {
+                                // 그룹도 태그로 붙일 수 있음. 주 그룹으로 고른 그룹은 접고 펴기만
+                                val id = item.path.last().first
+                                if (item.path.dropLast(1).all { it.first in opened }) {
+                                    val open = id in opened
+                                    val selectable = id != draft.groupId || draft.categoryId != null
+                                    val on = id in draft.extraCategoryIds
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .background(if (on) lerp(Surface, Accent, 0.08f) else Color.Transparent)
+                                            .then(if (selectable) Modifier.clickable { toggleTag(id, on) } else Modifier)
+                                            .padding(start = (8 + (item.path.size - 1) * 16).dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Box(Modifier.clickable { opened = if (open) opened - id else opened + id }.padding(4.dp)) {
+                                            LineIcon(if (open) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
+                                        }
+                                        Text(
+                                            item.path.last().second, Modifier.weight(1f),
+                                            color = if (selectable) Ink else Muted, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold,
+                                        )
+                                        if (on) LineIcon(IconPath.CHECK, Accent, size = 14.dp)
+                                    }
+                                }
+                            } else if (choice.id != draft.categoryId && item.path.all { it.first in opened }) {
                                 val on = choice.id in draft.extraCategoryIds
                                 Row(
                                     Modifier
                                         .fillMaxWidth()
                                         .background(if (on) lerp(Surface, Accent, 0.08f) else Color.Transparent)
-                                        .clickable {
-                                            viewModel.update {
-                                                it.copy(extraCategoryIds = if (on) it.extraCategoryIds - choice.id else it.extraCategoryIds + choice.id)
-                                            }
-                                        }
+                                        .clickable { toggleTag(choice.id, on) }
                                         .padding(start = (8 + item.path.size * 16).dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),

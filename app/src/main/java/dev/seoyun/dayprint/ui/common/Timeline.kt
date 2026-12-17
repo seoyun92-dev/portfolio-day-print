@@ -42,6 +42,7 @@ import dev.seoyun.dayprint.ui.today.HeaderDate
 import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.TodayState
 import dev.seoyun.dayprint.ui.today.lastEndOf
+import dev.seoyun.dayprint.ui.today.tags
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -94,7 +95,7 @@ class CardMaker(private val data: CalendarData, private val rows: List<TimeBlock
         return TaskItem(
             task, cat, grp, own, plan, occurrence, data.groups.firstOrNull { it.id == grp?.parentId },
             planCount = plans.size.coerceAtLeast(1), planEnd = lastEndOf(plans),
-            extras = task.extraIds.mapNotNull { id -> data.categories.firstOrNull { it.id == id } }.filter { it.id != task.categoryId },
+            extras = task.tags(data.categories, data.groups),
         )
     }
 }

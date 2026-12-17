@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 // 고르는 목록의 한 줄. choice 가 없으면 그룹 줄 (path 의 마지막이 그 그룹), 있으면 그 그룹 아래 카테고리
-data class PickItem(val path: List<Pair<String, String>>, val choice: CategoryChoice?)
+data class PickItem(val path: List<Pair<String, String>>, val choice: CategoryChoice?, val color: String? = null) // color: 그룹 줄의 그룹 색
 
 data class CategoryChoice(
     val id: String,
@@ -108,10 +108,10 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
             .map { PickItem(path, CategoryChoice(it.id, (path.map { group -> group.second } + it.name).joinToString(" › "), it.color, it.name, path)) }
         groups.filter { it.parentId == null }.flatMap { group ->
             val top = listOf(group.id to group.name)
-            listOf(PickItem(top, null)) +
+            listOf(PickItem(top, null, group.color)) +
                 groups.filter { it.parentId == group.id }.flatMap { sub ->
                     val path = top + (sub.id to sub.name)
-                    listOf(PickItem(path, null)) + own(path)
+                    listOf(PickItem(path, null, sub.color)) + own(path)
                 } + own(top)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -258,7 +258,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                     title = d.title.trim(),
                     categoryId = d.categoryId,
                     groupId = d.groupId.takeIf { d.categoryId == null },
-                    extraCategoryIds = d.extraCategoryIds.filter { it != d.categoryId }.joinToString(","),
+                    extraCategoryIds = d.extraCategoryIds.filter { it != d.categoryId && (d.categoryId != null || it != d.groupId) }.joinToString(","),
                     memo = d.memo.trim(),
                     dateType = d.dateType,
                     startDate = if (d.someday) null else d.date,

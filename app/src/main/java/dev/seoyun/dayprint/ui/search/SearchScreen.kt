@@ -128,15 +128,18 @@ fun SearchScreen(
     // 고른 곳 안인가. 그룹을 고르면 하위 그룹·카테고리와 그룹만 저장된 할일까지, 카테고리를 고르면 그 카테고리만
     fun Task.inScope(): Boolean {
         if (picked.isEmpty()) return true
-        // 주 카테고리와 태그로 붙은 보조 카테고리 중 하나라도 고른 곳 안이면 포함
-        fun inside(category: String?): Boolean {
-            if (category != null && category in picked) return true
-            val group = (if (category != null) categoryById[category]?.groupId else groupId) ?: return false
+        // 주 카테고리와 태그로 붙은 보조 카테고리·그룹 중 하나라도 고른 곳 안이면 포함
+        fun inGroup(group: String): Boolean {
             if (group in picked) return true
             val parent = groupById[group]?.parentId ?: return false
             return parent in picked
         }
-        return inside(categoryId) || extraIds.any { inside(it) }
+        fun inside(category: String?): Boolean {
+            if (category != null && category in picked) return true
+            return inGroup((if (category != null) categoryById[category]?.groupId else groupId) ?: return false)
+        }
+        // 태그는 카테고리일 수도, 그룹일 수도 있음
+        return inside(categoryId) || extraIds.any { if (it in groupById) inGroup(it) else inside(it) }
     }
 
     fun Task.hit(): Boolean {

@@ -39,6 +39,15 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+// 카드에 #태그로 붙는 보조 카테고리 또는 그룹. 색이 없으면 중립색
+data class Tag(val id: String, val name: String, val color: String?, val isGroup: Boolean = false)
+
+// 태그로 붙은 보조 카테고리·그룹 (주 카테고리·주 그룹은 뺌). id 는 겹치지 않아서 같은 목록에 섞어 저장함
+fun Task.tags(categories: List<Category>, groups: List<Group>): List<Tag> = extraIds.mapNotNull { id ->
+    categories.firstOrNull { it.id == id }?.takeIf { it.id != categoryId }?.let { Tag(it.id, it.name, it.color) }
+        ?: groups.firstOrNull { it.id == id }?.takeIf { it.id != groupId }?.let { Tag(it.id, it.name, it.color, isGroup = true) }
+}
+
 data class TaskItem(
     val task: Task,
     val category: Category?,
@@ -50,7 +59,7 @@ data class TaskItem(
     val planCount: Int = 1, // 그날 계획 구간 수 (색칠하다 쪼개지면 2 이상)
     val planEnd: Int? = null, // 구간이 여러 개일 때 마지막 구간의 끝 (하나라도 끝이 없으면 null)
     val plans: List<TimeBlock> = emptyList(), // 그날 계획 구간들 (이른 순). 타임라인 보기에서 구간마다 카드를 그림
-    val extras: List<Category> = emptyList(), // 태그처럼 붙인 보조 카테고리
+    val extras: List<Tag> = emptyList(), // 태그처럼 붙인 보조 카테고리·그룹
 ) {
     // 타임라인에 그릴 구간들. 구간이 여럿이면 전부, 아니면 plan 하나(반복 규칙의 시간도 포함), 시간이 없으면 빈 목록
     val segments: List<TimeBlock> get() = if (plans.size > 1) plans else listOfNotNull(plan)
@@ -195,7 +204,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             return TaskItem(
                 task, category, group, own, plan, occurrence, groupById[group?.parentId],
                 planCount = plans.size.coerceAtLeast(1), planEnd = lastEndOf(plans), plans = plans,
-                extras = task.extraIds.mapNotNull { categoryById[it] }.filter { it.id != task.categoryId },
+                extras = task.tags(categories, groups),
             )
         }
 

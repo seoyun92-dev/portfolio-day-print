@@ -30,7 +30,7 @@ class GroupViewModel(application: Application) : AndroidViewModel(application) {
         GroupData(
             groups, categories,
             open.flatMap { listOfNotNull(it.categoryId) + it.extraIds.filter { id -> id != it.categoryId } }.groupingBy { it }.eachCount(),
-            open.filter { it.categoryId == null }.mapNotNull { it.groupId }.groupingBy { it }.eachCount(),
+            (open.filter { it.categoryId == null }.mapNotNull { it.groupId } + open.flatMap { t -> t.extraIds.filter { id -> id != t.groupId } }).groupingBy { it }.eachCount(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GroupData())
 

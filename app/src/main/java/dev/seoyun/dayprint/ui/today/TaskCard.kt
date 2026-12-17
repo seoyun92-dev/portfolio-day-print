@@ -210,24 +210,24 @@ fun TaskCard(
             ) {
                 if (hasRibbon) RibbonTag(item.category?.name ?: item.group?.name ?: "카테고리 없음", color, Modifier.offset(x = (-8).dp))
                 // #그룹 뒤에 #태그(보조 카테고리)를 이어 붙임. 누르면 그 그룹·카테고리 모아보기로.
-                // 태그 글자색은 그 카테고리 색(리본 글씨와 같은 농도)
+                // 태그는 모두 같은 모양(Muted 한 색)
                 val tagLine = buildAnnotatedString {
-                    fun hashtag(name: String, id: String, color: Color) {
-                        if (length > 0) append(" ")
+                    fun hashtag(name: String, id: String) {
+                        if (length > 0) append("  ") // 태그 사이는 넉넉하게
                         // 스타일을 안 주면 Material3 가 기본 링크 모양(대표색+밑줄)을 입힘. 색은 고정하고 밑줄은 끔
-                        val styles = TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.None))
+                        val styles = TextLinkStyles(SpanStyle(color = Muted, textDecoration = TextDecoration.None))
                         withLink(LinkAnnotation.Clickable(id, styles) { openCategory(id) }) { append("#" + name.replace(" ", "")) }
                     }
                     // 카테고리 없이 그룹만 고른 할일도 #그룹(1차 그룹)
-                    item.topGroup?.let { hashtag(it.name, it.id, Faint) }
+                    item.topGroup?.let { hashtag(it.name, it.id) }
                     // 카테고리가 없으면 그룹이 리본에 표시되므로 #그룹은 생략
-                    if (item.category != null) item.group?.let { hashtag(it.name, it.id, Faint) }
-                    item.extras.forEach { hashtag(it.name, it.id, lerp(Ink, colorOf(it.color), 0.55f)) }
+                    if (item.category != null) item.group?.let { hashtag(it.name, it.id) }
+                    item.extras.forEach { hashtag(it.name, it.id) }
                 }
                 Text(
                     tagLine,
                     Modifier.weight(1f).padding(end = 6.dp),
-                    color = Faint, fontSize = FontSizes.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = Muted, fontSize = FontSizes.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (segment != null) Text(
                     "${segment.first}/${segment.second}구간",

@@ -6,6 +6,7 @@ import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.calendar.events
 import dev.seoyun.dayprint.ui.today.TaskItem
 import dev.seoyun.dayprint.ui.today.TodayState
+import dev.seoyun.dayprint.ui.today.tags
 import java.time.LocalDate
 
 // 시트에서 체크할 할일. 반복 할일은 회차를 알 수 있을 때만
@@ -23,7 +24,7 @@ internal fun itemOf(data: CalendarData, todayState: TodayState, date: LocalDate,
     val group = data.groups.firstOrNull { it.id == category?.groupId }
     return TaskItem(
         task, category, group, subtasks, null, occurrence, data.groups.firstOrNull { it.id == group?.parentId },
-        extras = task.extraIds.mapNotNull { id -> data.categories.firstOrNull { it.id == id } }.filter { it.id != task.categoryId },
+        extras = task.tags(data.categories, data.groups),
     )
 }
 

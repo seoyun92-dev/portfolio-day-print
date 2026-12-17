@@ -90,8 +90,8 @@ fun CategoryScreen(
     // 시간 합계처럼 겹치면 안 되는 곳은 주 카테고리 기준
     fun Task.primaryInside() =
         if (pickedGroup != null) categoryId in categoryIds || (categoryId == null && groupId in groupIds) else categoryId == category?.id
-    // 목록은 태그로 붙은 보조 카테고리도 포함
-    fun Task.inside() = primaryInside() || extraIds.any { it in categoryIds }
+    // 목록은 태그로 붙은 보조 카테고리·그룹도 포함
+    fun Task.inside() = primaryInside() || extraIds.any { it in categoryIds || it in groupIds }
     val tasks = data.tasks.filter { it.inside() }
     val (repeating, single) = tasks.partition { it.repeats }
     val occurrencesByTask = data.occurrences.groupBy { it.taskId }
