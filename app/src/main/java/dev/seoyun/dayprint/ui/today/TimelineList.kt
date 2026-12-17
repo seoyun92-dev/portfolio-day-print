@@ -43,6 +43,9 @@ import java.time.LocalTime
 
 private val TimeCol = 46.dp // 시간 열 너비. "하루종일"이 들어가는 만큼. 점과 선은 이 열의 가로 한가운데를 지남
 private val CardGap = 6.dp // 시간 열과 카드 사이
+// 시간 열은 목록 시작선(ListStart) 안쪽에 있어서, 글자를 열 한가운데에 두면 '화면 왼쪽 끝 ~ 카드 왼쪽 끝' 사이의 가운데보다 오른쪽으로 치우쳐 보임.
+// 그 가운데((ListStart + TimeCol + CardGap) / 2)에 오도록 열 전체(글자·점·선)를 왼쪽으로 옮김
+private val TimeShift = (ListStart - CardGap) / 2
 private val DotRadius = 4.dp
 private val RowGap = 18.dp // 카드 사이 간격. 점선이 보이도록 넉넉히
 private val LabelTop = 8.dp // 시작 시간 글자의 위쪽 (카드 맨 위에서)
@@ -134,7 +137,7 @@ private fun LabelRow(
         }
         Text(
             label,
-            Modifier.align(Alignment.CenterStart).width(TimeCol), // 카드 높이의 세로 가운데
+            Modifier.align(Alignment.CenterStart).offset(x = -TimeShift).width(TimeCol), // 카드 높이의 세로 가운데
             color = lerp(Ink, item.tone(), 0.72f), fontSize = FontSizes.Small, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, // PC 시안: 카드 색 72% + 글자색 28%
         )
     }
@@ -163,7 +166,7 @@ private fun TimelineRow(
         Modifier
             .fillMaxWidth()
             .drawBehind {
-                val x = (TimeCol / 2).toPx()
+                val x = (TimeCol / 2 - TimeShift).toPx()
                 val dot = DotRadius.toPx()
                 val startY = DotY.toPx()
                 val endY = if (end != null) size.height - DotY.toPx() else null
@@ -217,13 +220,13 @@ private fun TimelineRow(
         }
         Text(
             clockText(start),
-            Modifier.align(Alignment.TopStart).width(TimeCol).offset(y = LabelTop),
+            Modifier.align(Alignment.TopStart).offset(x = -TimeShift, y = LabelTop).width(TimeCol),
             color = startColor, fontSize = FontSizes.Small, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center, maxLines = 1,
         )
         if (end != null) {
             Text(
                 clockText(end),
-                Modifier.align(Alignment.BottomStart).width(TimeCol).offset(y = -LabelTop),
+                Modifier.align(Alignment.BottomStart).offset(x = -TimeShift, y = -LabelTop).width(TimeCol),
                 color = endColor, fontSize = FontSizes.Small, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center, maxLines = 1,
             )
         }
