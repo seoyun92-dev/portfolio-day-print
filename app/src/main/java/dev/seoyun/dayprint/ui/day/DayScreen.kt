@@ -195,8 +195,8 @@ fun DayScreen(
             if (viewModel.paletteOpen) {
                 Palette(viewModel, data, date, today)
             }
-            if (!painting) {
-                // 팔레트 여는 버튼. 팔레트가 나오는 쪽(실행 왼쪽, 계획 오른쪽)에 둠
+            if (!viewModel.paletteOpen) {
+                // 팔레트 여는 버튼. 칠할 것을 골라 둔 상태에서도 보임. 팔레트가 나오는 쪽(실행 왼쪽, 계획 오른쪽)에 둠
                 val left = viewModel.side == BlockKind.DONE
                 Box(
                     Modifier
