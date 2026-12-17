@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.RepeatUnit
 import dev.seoyun.dayprint.data.Subtask
@@ -146,6 +148,13 @@ fun TaskCard(
     var copying by remember { mutableStateOf(false) }
     val copyTask = LocalCopyTask.current
     val paintTask = LocalPaintTask.current
+    var painting by remember { mutableStateOf(false) } // 붓을 눌러 계획·실행 중 고르는 중
+    LaunchedEffect(painting) {
+        if (painting) {
+            delay(4000) // 고르지 않으면 붓으로 돌아감
+            painting = false
+        }
+    }
     val openCategory = LocalOpenCategory.current
     if (copying) {
         // ✓ 는 고른 날에 바로 복사, 왼쪽 글자는 내용을 고친 뒤 추가
@@ -259,9 +268,24 @@ fun TaskCard(
                             LineIcon(if (expanded) IconPath.DOWN else IconPath.RIGHT, Muted, size = 14.dp)
                         }
                     }
-                    // 칠하기는 타임라인 보기에도 있음 (거기서는 계획으로 열림)
-                    Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { paintTask(item) }, contentAlignment = Alignment.Center) {
-                        LineIcon(IconPath.BRUSH, Muted, size = 15.dp)
+                    // 칠하기는 타임라인 보기에도 있음. 붓을 누르면 그 자리에 계획·실행 아이콘이 나와 고른 쪽 일 보기로 감
+                    if (painting) {
+                        Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable {
+                            painting = false
+                            paintTask(item, BlockKind.PLAN)
+                        }, contentAlignment = Alignment.Center) {
+                            LineIcon(IconPath.CLOCK, Accent, size = 15.dp)
+                        }
+                        Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable {
+                            painting = false
+                            paintTask(item, BlockKind.DONE)
+                        }, contentAlignment = Alignment.Center) {
+                            LineIcon(IconPath.CHECK_CIRCLE, Accent, size = 15.dp)
+                        }
+                    } else {
+                        Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { painting = true }, contentAlignment = Alignment.Center) {
+                            LineIcon(IconPath.BRUSH, Muted, size = 15.dp)
+                        }
                     }
                     if (!timeline) {
                         Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { copying = true }, contentAlignment = Alignment.Center) {

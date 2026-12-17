@@ -6,7 +6,14 @@ import dev.seoyun.dayprint.ui.common.ScreenFrame
 import dev.seoyun.dayprint.ui.calendar.PeriodRow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -188,13 +195,31 @@ fun DayScreen(
             onReset = { go(today) },
         )
 
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        var paletteBounds by remember { mutableStateOf(Rect.Zero) }
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                // 팔레트 바깥을 한 번 누르면 팔레트를 닫음. 아래 시간표가 같은 탭을 받지 않게 소비함
+                .pointerInput(viewModel.paletteOpen) {
+                    if (!viewModel.paletteOpen) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        if (paletteBounds.contains(down.position)) return@awaitEachGesture
+                        val up = waitForUpOrCancellation(PointerEventPass.Initial)
+                        if (up != null && (up.position - down.position).getDistance() < viewConfiguration.touchSlop) {
+                            up.consume()
+                            viewModel.paletteOpen = false
+                        }
+                    }
+                },
+        ) {
             HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
                 val pageDate = today.plusDays((page - TODAY_PAGE).toLong())
                 Timetable(viewModel, data, rows, pageDate, today)
             }
             if (viewModel.paletteOpen) {
-                Palette(viewModel, data, date, today)
+                Palette(viewModel, data, date, today) { paletteBounds = it }
             }
             if (!viewModel.paletteOpen) {
                 // 팔레트 여는 버튼. 칠할 것을 골라 둔 상태에서도 보임. 팔레트가 나오는 쪽(실행 왼쪽, 계획 오른쪽)에 둠
@@ -516,7 +541,13 @@ private fun pathOf(data: CalendarData, target: PaintTarget): String {
 
 // 좁은 칸 위에만 덮는 팔레트. 실행 탭이면 왼쪽, 계획 탭이면 오른쪽
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.Palette(viewModel: DayViewModel, data: CalendarData, date: LocalDate, today: LocalDate) {
+private fun androidx.compose.foundation.layout.BoxScope.Palette(
+    viewModel: DayViewModel,
+    data: CalendarData,
+    date: LocalDate,
+    today: LocalDate,
+    onBounds: (Rect) -> Unit,
+) {
     val left = viewModel.side == BlockKind.DONE
     var held by remember { mutableStateOf<PaintTarget?>(null) } // 길게 눌러 말풍선을 띄운 것
 
@@ -544,6 +575,7 @@ private fun androidx.compose.foundation.layout.BoxScope.Palette(viewModel: DayVi
                 val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                 layout(width, placeable.height) { placeable.place(0, 0) }
             }
+            .onGloballyPositioned { onBounds(it.boundsInParent()) }
             .shadow(10.dp, shape)
             .background(Surface, shape)
             .verticalScroll(rememberScrollState())

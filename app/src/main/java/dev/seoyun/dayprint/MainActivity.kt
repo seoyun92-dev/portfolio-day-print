@@ -108,6 +108,13 @@ class MainActivity : ComponentActivity() {
                 var categoryBack by rememberSaveable { mutableStateOf("") }
                 // 모아보기를 나가면(어디서든 categoryId 가 비면) 기록도 비움
                 LaunchedEffect(categoryId) { if (categoryId == null) categoryBack = "" }
+                // 일 보기를 벗어나면(다른 탭, 월·주 등 다른 보기, 카테고리 모아보기) 칠하던 것을 무조건 비움
+                val calendarView = calendarViewModel.view
+                LaunchedEffect(tab, categoryId, calendarView) {
+                    if (tab != MainTab.CALENDAR || calendarView != CalendarView.DAY || categoryId != null) {
+                        dayViewModel.closePaint()
+                    }
+                }
                 // 월 보기에서 날짜를 눌러 온 오늘 탭이면 뒤로가기로 월 보기에 돌아감
                 var fromMonth by rememberSaveable { mutableStateOf(false) }
                 // 오늘 탭과 캘린더는 보던 날짜를 이어받음
@@ -183,7 +190,7 @@ class MainActivity : ComponentActivity() {
                             todayViewModel.focusId = id
                         }
                     },
-                    LocalPaintTask provides { item ->
+                    LocalPaintTask provides { item, kind ->
                         val now = today.today
                         val start = item.task.startDate
                         // 칠할 날: 보고 있는 날. 카테고리 모아보기는 그 할일의 날(기간이면 오늘에 가까운 쪽)
@@ -196,8 +203,6 @@ class MainActivity : ComponentActivity() {
                             now > (item.task.endDate ?: start) -> item.task.endDate ?: start
                             else -> now
                         }
-                        // 오늘 탭 타임라인 보기에서 칠하면 날짜와 관계없이 계획, 일반 보기는 오늘 이후만 계획
-                        val fromTimeline = categoryId == null && tab == MainTab.TODAY && todayViewModel.timeline
                         categoryId = null
                         calendarViewModel.day = date
                         calendarViewModel.view = CalendarView.DAY
@@ -205,7 +210,7 @@ class MainActivity : ComponentActivity() {
                         fromMonth = false
                         dayViewModel.paintFrom(
                             date,
-                            if (fromTimeline || date > now) BlockKind.PLAN else BlockKind.DONE,
+                            kind, // 카드에서 계획·실행 아이콘 중 고른 쪽
                             PaintTarget(item.task.id, null),
                         )
                         jump++
