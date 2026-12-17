@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint.ui.common
 
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -26,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bad
 import dev.seoyun.dayprint.ui.theme.Faint
@@ -49,7 +50,7 @@ fun ModalSheet(
                 IconAction(IconPath.CLOSE, Muted, "취소", Modifier.align(Alignment.CenterStart).offset(x = (-10).dp), onClick = onClose)
                 Text(
                     title, Modifier.align(Alignment.Center).padding(horizontal = 40.dp),
-                    color = Ink, fontSize = 14.5.sp, fontWeight = FontWeight.Bold,
+                    color = Ink, fontSize = FontSizes.Title, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (action != null) {
@@ -78,7 +79,7 @@ fun DeleteSheet(title: String, message: String, onClose: () -> Unit, onDelete: (
     ModalSheet(title, onClose) {
         Text(
             message, Modifier.fillMaxWidth().padding(top = 8.dp),
-            color = Muted, fontSize = 12.sp, lineHeight = 18.sp, textAlign = TextAlign.Center,
+            color = Muted, fontSize = FontSizes.Caption, lineHeight = 18.sp, textAlign = TextAlign.Center,
         )
         IconAction(
             IconPath.TRASH, Bad, "삭제",
@@ -111,7 +112,7 @@ fun ChoiceSheet(title: String, onClose: () -> Unit, choices: List<SheetChoice>) 
                     .clickable(onClick = choice.onClick),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(choice.label, Modifier.weight(1f), color = Ink, fontSize = 14.sp)
+                Text(choice.label, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Title)
                 LineIcon(choice.icon, choice.color, size = 18.dp)
             }
         }

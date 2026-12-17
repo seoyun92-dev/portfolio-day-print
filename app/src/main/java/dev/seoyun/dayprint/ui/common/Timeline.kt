@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.common
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -151,7 +152,7 @@ fun PeriodHeader(text: String, month: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(Modifier.weight(1f).height(1.dp).background(Line))
-            Text(text, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(text, color = Ink, fontSize = FontSizes.Caption, fontWeight = FontWeight.Bold)
             Box(Modifier.weight(1f).height(1.dp).background(Line))
         }
     } else {
@@ -159,7 +160,7 @@ fun PeriodHeader(text: String, month: Boolean) {
             Text(
                 text,
                 Modifier.background(Line.copy(alpha = 0.5f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
-                color = Muted, fontSize = 10.5.sp, letterSpacing = 0.4.sp,
+                color = Muted, fontSize = FontSizes.Small, letterSpacing = 0.4.sp,
             )
         }
     }

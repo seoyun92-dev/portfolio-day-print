@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.stats
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -43,7 +44,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.StatBucket
 import dev.seoyun.dayprint.data.StatGoal
 import dev.seoyun.dayprint.ui.calendar.CalendarData
@@ -92,11 +92,11 @@ private fun ArrowHelp() {
         Modifier.fillMaxWidth().background(Surface, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("요약의 ▲▼는 이전 같은 기간보다 늘고 줄었다는 뜻이에요.", color = Muted, fontSize = 12.sp)
+        Text("요약의 ▲▼는 이전 같은 기간보다 늘고 줄었다는 뜻이에요.", color = Muted, fontSize = FontSizes.Caption)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("파랑 긍정적 변화", color = Sat, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text("빨강 부정적 변화", color = Bad, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text("회색 상관없음", color = Muted, fontSize = 12.sp)
+            Text("파랑 긍정적 변화", color = Sat, fontSize = FontSizes.Caption, fontWeight = FontWeight.Bold)
+            Text("빨강 부정적 변화", color = Bad, fontSize = FontSizes.Caption, fontWeight = FontWeight.Bold)
+            Text("회색 상관없음", color = Muted, fontSize = FontSizes.Caption)
         }
     }
 }
@@ -129,7 +129,7 @@ private fun Chip(category: Category) {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Heart(listOf(colorOf(category.color)), size = 11.dp)
-        Text(category.name, color = Ink, fontSize = 12.sp)
+        Text(category.name, color = Ink, fontSize = FontSizes.Caption)
     }
 }
 
@@ -144,7 +144,7 @@ fun BucketScreen(data: CalendarData, viewModel: StatViewModel, onBack: () -> Uni
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(IconPath.LEFT, Ink, "뒤로", onClick = onBack)
-            Text("통계 분류", Modifier.weight(1f).padding(start = 4.dp), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("통계 분류", Modifier.weight(1f).padding(start = 4.dp), color = Ink, fontSize = FontSizes.Heading, fontWeight = FontWeight.Bold)
             IconAction(IconPath.PLUS, Accent, "분류 추가") { adding = true }
         }
         Column(
@@ -158,14 +158,14 @@ fun BucketScreen(data: CalendarData, viewModel: StatViewModel, onBack: () -> Uni
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("보고 싶은 분류를 만들어 보세요", color = Muted, fontSize = 13.sp)
+                    Text("보고 싶은 분류를 만들어 보세요", color = Muted, fontSize = FontSizes.Body)
                     Row(
                         Modifier.clickable { adding = true }.underline(Accent).padding(horizontal = 2.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         LineIcon(IconPath.PLUS, Accent, size = 13.dp, strokeWidth = 2.4f)
-                        Text("분류 만들기", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("분류 만들기", color = Accent, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -180,8 +180,8 @@ fun BucketScreen(data: CalendarData, viewModel: StatViewModel, onBack: () -> Uni
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.size(12.dp).background(colorOf(bucket.color), RoundedCornerShape(4.dp)))
-                        Text(bucket.name, Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text(label(bucket.goal), color = Muted, fontSize = 12.sp)
+                        Text(bucket.name, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Title, fontWeight = FontWeight.Bold)
+                        Text(label(bucket.goal), color = Muted, fontSize = FontSizes.Caption)
                         LineIcon(IconPath.RIGHT, Faint, size = 13.dp)
                     }
                     val own = data.categories.filter { it.bucketId == bucket.id }
@@ -201,8 +201,8 @@ fun BucketScreen(data: CalendarData, viewModel: StatViewModel, onBack: () -> Uni
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text("미분류", color = Ink, fontSize = 13.sp)
-                        Text("${rest.size}", Modifier.weight(1f), color = Muted, fontSize = 13.sp)
+                        Text("미분류", color = Ink, fontSize = FontSizes.Body)
+                        Text("${rest.size}", Modifier.weight(1f), color = Muted, fontSize = FontSizes.Body)
                         LineIcon(if (restOpen) IconPath.DOWN else IconPath.RIGHT, Faint, size = 13.dp)
                     }
                     if (restOpen) {
@@ -212,7 +212,7 @@ fun BucketScreen(data: CalendarData, viewModel: StatViewModel, onBack: () -> Uni
                         ) {
                             byGroup(data, rest).forEach { (group, own) ->
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(group, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(group, color = Muted, fontSize = FontSizes.Small, fontWeight = FontWeight.SemiBold)
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         own.forEach { Chip(it) }
                                     }
@@ -250,7 +250,7 @@ private fun BucketSheet(original: StatBucket?, data: CalendarData, viewModel: St
                 IconAction(IconPath.CLOSE, Muted, "취소", onClick = onClose)
                 Text(
                     if (original == null) "분류 추가" else "분류 수정",
-                    Modifier.weight(1f), color = Ink, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                    Modifier.weight(1f), color = Ink, fontSize = FontSizes.Title, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 )
                 IconAction(IconPath.CHECK, if (name.isBlank()) Faint else Accent, "저장", enabled = name.isNotBlank(), size = 24.dp) {
                     viewModel.save(original, name, color, goal, picked, data.buckets, data.categories)
@@ -262,11 +262,11 @@ private fun BucketSheet(original: StatBucket?, data: CalendarData, viewModel: St
                     name, { name = it },
                     Modifier.fillMaxWidth().underline(Accent).padding(vertical = 10.dp),
                     singleLine = true,
-                    textStyle = TextStyle(color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                    textStyle = TextStyle(color = Ink, fontSize = FontSizes.Heading, fontWeight = FontWeight.Bold),
                     cursorBrush = SolidColor(Accent),
                     decorationBox = { field ->
                         Box {
-                            if (name.isEmpty()) Text("분류 이름", color = Faint, fontSize = 18.sp)
+                            if (name.isEmpty()) Text("분류 이름", color = Faint, fontSize = FontSizes.Heading)
                             field()
                         }
                     },
@@ -283,11 +283,11 @@ private fun BucketSheet(original: StatBucket?, data: CalendarData, viewModel: St
                                         if (selected) drawRect(Accent, Offset(0f, size.height - 1.5.dp.toPx()), Size(size.width, 1.5.dp.toPx()))
                                     }
                                     .padding(vertical = 5.dp),
-                                color = if (selected) Accent else Muted, fontSize = 13.sp,
+                                color = if (selected) Accent else Muted, fontSize = FontSizes.Body,
                             )
                         }
                     }
-                    Text(hint(goal), color = Muted, fontSize = 11.5.sp)
+                    Text(hint(goal), color = Muted, fontSize = FontSizes.Caption)
                 }
                 ColorPicker(color, { color = it })
                 byGroup(data, data.categories).forEach { (group, own) ->
@@ -299,7 +299,7 @@ private fun BucketSheet(original: StatBucket?, data: CalendarData, viewModel: St
                             Modifier.fillMaxWidth().clickable { picked = if (all) picked - ids else picked + ids }.padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(group, Modifier.weight(1f), color = Muted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text(group, Modifier.weight(1f), color = Muted, fontSize = FontSizes.Caption, fontWeight = FontWeight.SemiBold)
                             Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
                                 LineIcon(IconPath.CHECK, if (all) Accent else Line, size = 18.dp)
                             }
@@ -317,10 +317,10 @@ private fun BucketSheet(original: StatBucket?, data: CalendarData, viewModel: St
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Heart(listOf(colorOf(category.color)), size = 14.dp)
-                                Text(category.name, color = Ink, fontSize = 13.5.sp)
+                                Text(category.name, color = Ink, fontSize = FontSizes.Body)
                                 Text(
                                     if (other != null && !selected) "지금 ${other.name}" else "",
-                                    Modifier.weight(1f), color = Faint, fontSize = 11.5.sp,
+                                    Modifier.weight(1f), color = Faint, fontSize = FontSizes.Caption,
                                 )
                                 Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
                                     if (selected) LineIcon(IconPath.CHECK, Accent, size = 18.dp)

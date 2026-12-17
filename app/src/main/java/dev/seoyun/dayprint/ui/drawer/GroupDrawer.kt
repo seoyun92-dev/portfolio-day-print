@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.drawer
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +33,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.Group
 import dev.seoyun.dayprint.ui.common.ChoiceSheet
@@ -78,7 +78,7 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
     ModalDrawerSheet(Modifier.width(292.dp).fillMaxHeight(), drawerContainerColor = Surface) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("그룹 · 카테고리", Modifier.weight(1f), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("그룹 · 카테고리", Modifier.weight(1f), color = Ink, fontSize = FontSizes.Heading, fontWeight = FontWeight.Bold)
                 if (editing) {
                     val group = data.groups.firstOrNull { it.id == selected }
                     val category = data.categories.firstOrNull { it.id == selected }
@@ -175,7 +175,7 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         LineIcon(IconPath.PLUS, Accent, size = 14.dp)
-                        Text("그룹 추가", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("그룹 추가", color = Accent, fontSize = FontSizes.Body, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -247,7 +247,7 @@ private fun TreeLine(
         }
         heart()
         Text(
-            name, Modifier.weight(1f), color = Ink, fontSize = 13.sp,
+            name, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Body,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
@@ -263,5 +263,5 @@ private fun EditIcon(path: String, label: String, color: Color = Muted, onClick:
 
 @Composable
 private fun Count(count: Int) {
-    if (count > 0) Text("$count", color = Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+    if (count > 0) Text("$count", color = Muted, fontSize = FontSizes.Small, fontFamily = FontFamily.Monospace)
 }

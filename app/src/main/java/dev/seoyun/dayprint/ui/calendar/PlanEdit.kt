@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,7 +42,6 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.TimeBlock
@@ -230,9 +230,9 @@ class PlanEditor(private val viewModel: CalendarViewModel) {
                 Text(
                     task?.title ?: category?.name ?: "미지정",
                     Modifier.weight(1f, fill = false),
-                    color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = Ink, fontSize = FontSizes.Title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Text(clockText(block.startMin) + " – " + clockText(block.end), color = Muted, fontSize = 11.5.sp, maxLines = 1)
+                Text(clockText(block.startMin) + " – " + clockText(block.end), color = Muted, fontSize = FontSizes.Caption, maxLines = 1)
             }
             ToolIcon(IconPath.SPLIT, canEdit) { split() }
             ToolIcon(IconPath.COPY, block.taskId != null) { copying = true }
@@ -398,7 +398,7 @@ internal fun PendingSlot(start: Int, end: Int, label: String = "") {
         Text(
             if (label.isEmpty()) clockText(start) else clockText(start) + " " + label,
             Modifier.padding(start = 3.dp, top = 1.dp),
-            color = Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            color = Accent, fontSize = FontSizes.Mini, fontWeight = FontWeight.Bold, maxLines = 1,
         )
     }
 }

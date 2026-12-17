@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.search
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.animation.core.Animatable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
@@ -174,7 +175,7 @@ fun SearchScreen(
         ScreenHeader(
             todayState,
             action = {
-                if (terms.isNotEmpty()) Text("결과 ${count}건", color = Muted, fontSize = 11.5.sp)
+                if (terms.isNotEmpty()) Text("결과 ${count}건", color = Muted, fontSize = FontSizes.Caption)
             },
         ) {
             TitleSlot(todayState) { titleSize ->
@@ -213,7 +214,7 @@ fun SearchScreen(
                     picked.isEmpty() -> "'${query.trim()}' 검색 결과가 없어요"
                     else -> "고른 그룹·카테고리에서 '${query.trim()}' 검색 결과가 없어요"
                 }
-                item { Text(note, color = Muted, fontSize = 12.sp) }
+                item { Text(note, color = Muted, fontSize = FontSizes.Caption) }
             }
         }
         // 필터 목록이 열려 있을 때 목록 쪽을 누르면 닫힘
@@ -256,7 +257,7 @@ fun SearchScreen(
                     Box(Modifier.size(width = 32.dp, height = 4.dp).background(Faint.copy(alpha = 0.5f), CircleShape))
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                    Text("그룹·카테고리", Modifier.padding(bottom = 8.dp), color = Ink, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                    Text("그룹·카테고리", Modifier.padding(bottom = 8.dp), color = Ink, fontSize = FontSizes.Title, fontWeight = FontWeight.Bold)
                     CategoryPickList(pickItems, picked) { toggle(it) }
                 }
             }
@@ -289,12 +290,12 @@ fun SearchScreen(
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             if (category != null) Heart(listOf(colorOf(category.color)), size = 10.dp)
-                            Text(name, color = Ink, fontSize = 11.sp, maxLines = 1)
+                            Text(name, color = Ink, fontSize = FontSizes.Small, maxLines = 1)
                             LineIcon(IconPath.CLOSE, Muted, size = 9.dp, strokeWidth = 2.4f)
                         }
                     }
                 }
-                Text("모두 해제", Modifier.clickable { pickedRaw = "" }.padding(vertical = 4.dp), color = Muted, fontSize = 11.sp)
+                Text("모두 해제", Modifier.clickable { pickedRaw = "" }.padding(vertical = 4.dp), color = Muted, fontSize = FontSizes.Small)
             }
         }
 
@@ -336,7 +337,7 @@ private fun SearchInput(query: String, onQuery: (String) -> Unit, onClear: () ->
             onValueChange = onQuery,
             modifier = Modifier.weight(1f).then(modifier),
             singleLine = true,
-            textStyle = TextStyle(color = Ink, fontSize = 14.sp),
+            textStyle = TextStyle(color = Ink, fontSize = FontSizes.Title),
             cursorBrush = SolidColor(Accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { }),

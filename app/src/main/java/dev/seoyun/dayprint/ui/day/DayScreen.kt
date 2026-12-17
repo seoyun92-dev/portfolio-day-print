@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint.ui.day
 
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import dev.seoyun.dayprint.ui.common.ScreenFrame
 import dev.seoyun.dayprint.ui.calendar.PeriodRow
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -63,7 +65,6 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import dev.seoyun.dayprint.data.BlockKind
@@ -278,7 +279,7 @@ private fun Timetable(
                     .height(TabHeight),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(name, color = if (selected) Accent else Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(name, color = if (selected) Accent else Muted, fontSize = FontSizes.Caption, fontWeight = FontWeight.SemiBold)
             }
         }
         // 시간 숫자는 항상 넓은 칸 바로 왼쪽
@@ -332,7 +333,7 @@ private fun Hours(nowMin: Int?) {
                 hour.toString(),
                 Modifier.height(RowHeight).padding(top = 5.dp),
                 color = if (current) Accent else Muted,
-                fontSize = 10.sp, fontFamily = FontFamily.Monospace,
+                fontSize = FontSizes.Small, fontFamily = FontFamily.Monospace,
                 fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
             )
         }
@@ -446,7 +447,7 @@ private fun TimeColumn(
                             .width(maxWidth * length / 60)
                             .padding(horizontal = 4.dp),
                         color = kind.ink(look.color),
-                        fontSize = 10.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
+                        fontSize = FontSizes.Small, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -473,13 +474,13 @@ private fun Tool(viewModel: DayViewModel, data: CalendarData) {
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             when {
-                viewModel.erasing -> Text("지울 칸을 눌러 주세요", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                target == null -> Text("칠할 것 고르기", color = Muted, fontSize = 14.sp)
+                viewModel.erasing -> Text("지울 칸을 눌러 주세요", color = Ink, fontSize = FontSizes.Title, fontWeight = FontWeight.SemiBold)
+                target == null -> Text("칠할 것 고르기", color = Muted, fontSize = FontSizes.Title)
                 else -> {
                     val look = data.look(target)
                     Heart(listOf(look.color))
-                    Text(look.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(pathOf(data, target), color = Muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(look.name, color = Ink, fontSize = FontSizes.Title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(pathOf(data, target), color = Muted, fontSize = FontSizes.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -598,7 +599,7 @@ private fun Bubble(name: String, onRight: Boolean, onDismiss: () -> Unit, action
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(name, Modifier.widthIn(max = 180.dp), color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                Text(name, Modifier.widthIn(max = 180.dp), color = Color.White, fontSize = FontSizes.Caption, fontWeight = FontWeight.Medium)
                 actions()
             }
             if (!onRight) Arrow(pointLeft = false)
@@ -625,7 +626,7 @@ private fun Arrow(pointLeft: Boolean) {
 
 @Composable
 private fun PaletteTitle(text: String) {
-    Text(text, Modifier.padding(top = 6.dp, bottom = 3.dp), color = Muted, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+    Text(text, Modifier.padding(top = 6.dp, bottom = 3.dp), color = Muted, fontSize = FontSizes.Small, fontWeight = FontWeight.Bold)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -656,7 +657,7 @@ private fun PaletteItem(
             look.name,
             color = if (done) Muted else Ink,
             textDecoration = if (done) TextDecoration.LineThrough else null,
-            fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            fontSize = FontSizes.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         bubble()
     }

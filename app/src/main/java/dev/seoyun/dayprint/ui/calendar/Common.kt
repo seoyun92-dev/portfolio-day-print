@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.shape.CircleShape
@@ -23,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.ui.day.blocksOf
@@ -45,14 +46,14 @@ fun PeriodRow(label: String?, reset: String?, onLabel: () -> Unit, onReset: () -
         Text(
             if (label == null) "" else "$label ▾",
             Modifier.clickable(enabled = label != null, onClick = onLabel).padding(vertical = 4.dp),
-            fontSize = 14.sp, fontWeight = FontWeight.Bold,
+            fontSize = FontSizes.Title, fontWeight = FontWeight.Bold,
         )
         Box(Modifier.weight(1f))
         if (reset != null) {
             Text(
                 reset,
                 Modifier.clickable(onClick = onReset).padding(4.dp),
-                color = Accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+                color = Accent, fontSize = FontSizes.Caption, fontWeight = FontWeight.SemiBold,
             )
         }
     }
@@ -137,7 +138,7 @@ fun DayMark(number: Int, isSelected: Boolean, isToday: Boolean, color: Color) {
         Text(
             number.toString(),
             color = if (isSelected) Color.White else if (isToday) Accent else color,
-            fontSize = 10.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold,
+            fontSize = FontSizes.Small, lineHeight = 11.sp, fontWeight = FontWeight.Bold,
         )
     }
 }

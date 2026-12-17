@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint.ui.day
 
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import dev.seoyun.dayprint.ui.theme.Bad
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.layout.heightIn
@@ -30,7 +32,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.StatBucket
 import dev.seoyun.dayprint.data.StatGoal
 import dev.seoyun.dayprint.data.TimeBlock
@@ -86,10 +87,10 @@ internal fun BucketSection(
     Section {
         Row(Modifier.padding(bottom = TitleGap), verticalAlignment = Alignment.CenterVertically) {
             Title("분류", Modifier.weight(1f))
-            Text("분류 편집", Modifier.clickable(onClick = onEdit).padding(vertical = 3.dp), color = Accent, fontSize = 11.sp)
+            Text("분류 편집", Modifier.clickable(onClick = onEdit).padding(vertical = 3.dp), color = Accent, fontSize = FontSizes.Small)
         }
         if (data.buckets.isEmpty()) {
-            Text("분류를 만들면 어디에 시간을 썼는지 비교할 수 있어요", color = Muted, fontSize = 12.sp)
+            Text("분류를 만들면 어디에 시간을 썼는지 비교할 수 있어요", color = Muted, fontSize = FontSizes.Caption)
             return@Section
         }
         val now = done.groupBy { data.bucketIdOf(it) }
@@ -107,10 +108,10 @@ internal fun BucketSection(
         Box(Modifier.fillMaxWidth().padding(vertical = 2.dp), contentAlignment = Alignment.Center) {
             Donut(slices)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("기록한 시간", color = Muted, fontSize = 10.5.sp, lineHeight = 14.sp)
+                Text("기록한 시간", color = Muted, fontSize = FontSizes.Small, lineHeight = 14.sp)
                 Text(
                     duration(total, wrap = true), textAlign = TextAlign.Center, color = Ink,
-                    fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace,
+                    fontSize = FontSizes.Caption, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace,
                 )
             }
         }
@@ -132,20 +133,20 @@ internal fun BucketSection(
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             slice.name, Modifier.weight(1f, fill = false), color = if (picked) Accent else Ink,
-                            fontSize = 13.5.sp, fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
+                            fontSize = FontSizes.Body, fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         if (slice.minutes > 0 && slice.percent < ON_RING) {
-                            Text("${slice.percent}%", Modifier.padding(start = 5.dp), color = Muted, fontSize = 10.5.sp, maxLines = 1)
+                            Text("${slice.percent}%", Modifier.padding(start = 5.dp), color = Muted, fontSize = FontSizes.Small, maxLines = 1)
                         }
                     }
                     Text(
                         duration(slice.minutes, wrap = true), Modifier.width(if (wide) 82.dp else 56.dp), textAlign = TextAlign.End, color = Ink,
-                        fontSize = 12.sp, lineHeight = 14.sp, fontFamily = FontFamily.Monospace,
+                        fontSize = FontSizes.Caption, lineHeight = 14.sp, fontFamily = FontFamily.Monospace,
                     )
                     Box(Modifier.width(if (wide) 86.dp else 62.dp), contentAlignment = Alignment.CenterEnd) {
                         if (slice.id.isEmpty()) {
-                            Text("분류하기 ›", Modifier.clickable(onClick = onEdit).padding(vertical = 2.dp), color = Accent, fontSize = 10.5.sp)
+                            Text("분류하기 ›", Modifier.clickable(onClick = onEdit).padding(vertical = 2.dp), color = Accent, fontSize = FontSizes.Small)
                         } else if (diff != null && diff != 0) {
                             val tone = when {
                                 goal == StatGoal.NONE -> Muted
@@ -154,14 +155,14 @@ internal fun BucketSection(
                             }
                             Text(
                                 (if (diff > 0) "▲ " else "▼ ") + duration(abs(diff), wrap = true), textAlign = TextAlign.End,
-                                color = tone, fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                                color = tone, fontSize = FontSizes.Small, lineHeight = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                             )
                         }
                     }
                 }
             }
         }
-        if (before != null) Text("▲▼ $compareLabel", Modifier.fillMaxWidth().padding(top = 2.dp), color = Muted, fontSize = 10.5.sp, textAlign = TextAlign.End)
+        if (before != null) Text("▲▼ $compareLabel", Modifier.fillMaxWidth().padding(top = 2.dp), color = Muted, fontSize = FontSizes.Small, textAlign = TextAlign.End)
     }
 }
 
@@ -190,7 +191,7 @@ private fun Donut(slices: List<Slice>) {
                     "${slice.percent}%",
                     TextStyle(
                         color = if (slice.color.luminance() > 0.6f) Ink else Color.White,
-                        fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                        fontSize = FontSizes.Small, fontWeight = FontWeight.SemiBold,
                     ),
                 )
                 drawText(

@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.today
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +22,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.common.ModalSheet
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
 import dev.seoyun.dayprint.ui.theme.Accent
@@ -62,7 +62,7 @@ fun PeriodFilterSheet(
         }
     }
     ModalSheet("기간", onClose) {
-        Text("빠른 필터", Modifier.padding(top = 4.dp, bottom = 8.dp), color = Muted, fontSize = 12.sp)
+        Text("빠른 필터", Modifier.padding(top = 4.dp, bottom = 8.dp), color = Muted, fontSize = FontSizes.Caption)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             quick.forEach { (label, range) ->
                 val on = current == range
@@ -75,11 +75,11 @@ fun PeriodFilterSheet(
                         .clickable { onPick(range) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, color = if (on) Accent else Ink, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+                    Text(label, color = if (on) Accent else Ink, fontSize = FontSizes.Body, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
                 }
             }
         }
-        Text("기간 선택", Modifier.padding(top = 18.dp, bottom = 8.dp), color = Muted, fontSize = 12.sp)
+        Text("기간 선택", Modifier.padding(top = 18.dp, bottom = 8.dp), color = Muted, fontSize = FontSizes.Caption)
         Box(
             Modifier
                 .fillMaxWidth()
@@ -93,13 +93,13 @@ fun PeriodFilterSheet(
             val custom = current != null && quick.none { it.second == current }
             Text(
                 if (custom) periodText(current!!) else "시작일 ~ 종료일 고르기",
-                color = if (custom) Accent else Muted, fontSize = 13.sp, fontWeight = if (custom) FontWeight.Bold else FontWeight.Medium,
+                color = if (custom) Accent else Muted, fontSize = FontSizes.Body, fontWeight = if (custom) FontWeight.Bold else FontWeight.Medium,
             )
         }
         if (current != null) {
             Text(
                 "필터 풀기", Modifier.padding(top = 18.dp, bottom = 6.dp).clickable { onPick(null) },
-                color = Bad, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                color = Bad, fontSize = FontSizes.Body, fontWeight = FontWeight.Medium,
             )
         }
     }

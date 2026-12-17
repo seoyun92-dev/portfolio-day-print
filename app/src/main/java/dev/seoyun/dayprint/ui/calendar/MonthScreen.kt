@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import dev.seoyun.dayprint.ui.common.ScreenFrame
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.DateType
@@ -48,7 +50,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
@@ -161,7 +162,7 @@ private fun WeekdayRow() {
     ) {
         SundayFirst.forEachIndexed { i, name ->
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Text(name, color = if (i == 0) Bad else if (i == 6) Sat else Muted, fontSize = 10.5.sp)
+                Text(name, color = if (i == 0) Bad else if (i == 6) Sat else Muted, fontSize = FontSizes.Small)
             }
         }
     }
@@ -276,7 +277,7 @@ private fun DayNumber(day: LocalDate, today: LocalDate, isSelected: Boolean, inM
                     day.dayOfWeek.value == 6 -> Sat
                     else -> Ink
                 },
-                fontSize = 10.5.sp, lineHeight = 11.sp, fontFamily = FontFamily.Monospace,
+                fontSize = FontSizes.Small, lineHeight = 11.sp, fontFamily = FontFamily.Monospace,
             )
         }
         Heart(colors.map(::colorOf), size = 11.dp)
@@ -317,7 +318,7 @@ private fun EventBar(
             event.task.title,
             Modifier.padding(start = 4.dp),
             color = lerp(Ink, color, 0.75f),
-            fontSize = 9.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium,
+            fontSize = FontSizes.Mini, lineHeight = 13.sp, fontWeight = FontWeight.Medium,
             textDecoration = if (event.done) TextDecoration.LineThrough else null,
             maxLines = 1, softWrap = false,
         )

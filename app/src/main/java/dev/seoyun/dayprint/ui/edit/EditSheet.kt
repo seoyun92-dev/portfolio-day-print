@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.edit
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -55,7 +56,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.LAST_DAY_BIT
 import dev.seoyun.dayprint.data.RepeatUnit
@@ -109,7 +109,7 @@ fun EditSheet(viewModel: EditViewModel) {
                 Text(
                     if (draft.original == null) "할일 추가" else "할일 수정",
                     Modifier.weight(1f).padding(horizontal = 12.dp),
-                    fontSize = 14.5.sp, fontWeight = FontWeight.Bold,
+                    fontSize = FontSizes.Title, fontWeight = FontWeight.Bold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
                 IconAction(IconPath.CHECK, if (draft.title.isBlank()) Faint else Accent, "저장", Modifier.offset(x = 13.dp), size = 24.dp) { viewModel.save() }
@@ -125,7 +125,7 @@ fun EditSheet(viewModel: EditViewModel) {
                     Field(
                         draft.title, { value -> viewModel.update { it.copy(title = value) } }, "할일 이름",
                         Modifier.weight(1f),
-                        TextStyle(color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                        TextStyle(color = Ink, fontSize = FontSizes.Heading, fontWeight = FontWeight.Bold),
                     )
                 }
 
@@ -175,7 +175,7 @@ fun EditSheet(viewModel: EditViewModel) {
 
                         PickRow(0, draft.categoryId == null && draft.groupId == null, { choose(null) }) {
                             Box(Modifier.size(13.dp))
-                            Text("없음", color = Muted, fontSize = 13.sp)
+                            Text("없음", color = Muted, fontSize = FontSizes.Body)
                         }
                         // 그룹 줄은 누르면 그 그룹만 고르고, 화살표는 접고 펴기. 카테고리 줄은 그 카테고리를 고름
                         pickItems.forEach { item ->
@@ -189,13 +189,13 @@ fun EditSheet(viewModel: EditViewModel) {
                                         Box(Modifier.clickable { opened = if (open) opened - id else opened + id }.padding(4.dp)) {
                                             LineIcon(if (open) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
                                         }
-                                        Text(item.path.last().second, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(item.path.last().second, color = Ink, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             } else if (item.path.all { it.first in opened }) {
                                 PickRow(item.path.size, choice.id == draft.categoryId, { choose(choice.id) }) {
                                     Heart(listOf(colorOf(choice.color)))
-                                    Text(choice.name, color = Ink, fontSize = 13.sp)
+                                    Text(choice.name, color = Ink, fontSize = FontSizes.Body)
                                 }
                             }
                         }
@@ -220,7 +220,7 @@ fun EditSheet(viewModel: EditViewModel) {
                                 Text(
                                     item.path.last().second,
                                     Modifier.padding(start = (8 + (item.path.size - 1) * 16).dp, top = 9.dp, bottom = 5.dp),
-                                    color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                    color = Muted, fontSize = FontSizes.Caption, fontWeight = FontWeight.Bold,
                                 )
                             } else if (choice.id != draft.categoryId) {
                                 val on = choice.id in draft.extraCategoryIds
@@ -238,7 +238,7 @@ fun EditSheet(viewModel: EditViewModel) {
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Heart(listOf(colorOf(choice.color)))
-                                    Text(choice.name, Modifier.weight(1f), color = Ink, fontSize = 13.sp)
+                                    Text(choice.name, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Body)
                                     if (on) LineIcon(IconPath.CHECK, Accent, size = 14.dp)
                                 }
                             }
@@ -287,7 +287,7 @@ fun EditSheet(viewModel: EditViewModel) {
                         Text(
                             "여러 구간은 계획에서 칠한 구간을 바꿔 주세요",
                             Modifier.fillMaxWidth().underline(Line).padding(bottom = 10.dp),
-                            color = Muted, fontSize = 11.5.sp,
+                            color = Muted, fontSize = FontSizes.Caption,
                         )
                     } else {
                     Line9("하루종일") {
@@ -324,21 +324,21 @@ fun EditSheet(viewModel: EditViewModel) {
                 }
 
                 Row(Modifier.fillMaxWidth().underline(Line).padding(vertical = 11.dp)) {
-                    Text("메모", Modifier.width(72.dp), color = Muted, fontSize = 12.5.sp)
+                    Text("메모", Modifier.width(72.dp), color = Muted, fontSize = FontSizes.Caption)
                     Field(
                         draft.memo, { value -> viewModel.update { it.copy(memo = value) } }, "메모 적기",
-                        Modifier.weight(1f), TextStyle(color = Ink, fontSize = 13.sp), singleLine = false,
+                        Modifier.weight(1f), TextStyle(color = Ink, fontSize = FontSizes.Body), singleLine = false,
                     )
                 }
 
                 // 세부할일
                 Column(Modifier.padding(top = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row {
-                        Text("세부할일", Modifier.weight(1f), color = Muted, fontSize = 12.5.sp)
+                        Text("세부할일", Modifier.weight(1f), color = Muted, fontSize = FontSizes.Caption)
                         if (draft.subtasks.isNotEmpty()) {
                             Text(
                                 "${draft.subtasks.count { it.done }}/${draft.subtasks.size}",
-                                color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                                color = Accent, fontSize = FontSizes.Caption, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                             )
                         }
                     }
@@ -355,7 +355,7 @@ fun EditSheet(viewModel: EditViewModel) {
                     Text(
                         "+ 세부할일 추가",
                         Modifier.fillMaxWidth().clickable { focusSubtask = viewModel.addSubtask() }.padding(start = 23.dp, top = 6.dp, bottom = 6.dp),
-                        color = Accent, fontSize = 12.5.sp,
+                        color = Accent, fontSize = FontSizes.Caption,
                     )
                 }
             }
@@ -440,7 +440,7 @@ private fun RepeatLines(viewModel: EditViewModel, draft: TaskDraft, open: (Picke
                         .clickable { viewModel.update { if (it.repeatDays == bit) it else it.copy(repeatDays = it.repeatDays xor bit) } },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(name, color = if (on) Color.White else if (i == 6) Bad else if (i == 5) Sat else Muted, fontSize = 12.5.sp)
+                    Text(name, color = if (on) Color.White else if (i == 6) Bad else if (i == 5) Sat else Muted, fontSize = FontSizes.Caption)
                 }
             }
         }
@@ -485,7 +485,7 @@ private fun MonthDays(viewModel: EditViewModel, days: Int) {
                             Modifier.size(32.dp).background(if (on) Accent else Color.Transparent, CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(day.toString(), color = if (on) Color.White else Ink, fontSize = 12.5.sp)
+                            Text(day.toString(), color = if (on) Color.White else Ink, fontSize = FontSizes.Caption)
                         }
                     }
                 }
@@ -502,7 +502,7 @@ private fun MonthDays(viewModel: EditViewModel, days: Int) {
                                 .background(if (on) Accent else Surface2, CircleShape)
                                 .clickable { toggle(LAST_DAY_BIT) }
                                 .padding(horizontal = 14.dp, vertical = 6.dp),
-                            color = if (on) Color.White else Muted, fontSize = 12.5.sp,
+                            color = if (on) Color.White else Muted, fontSize = FontSizes.Caption,
                         )
                     }
                 }
@@ -539,7 +539,7 @@ private fun SubtaskLine(
             TextStyle(
                 color = if (subtask.done) Muted else Ink,
                 textDecoration = if (subtask.done) TextDecoration.LineThrough else null,
-                fontSize = 12.5.sp,
+                fontSize = FontSizes.Caption,
             ),
             // 엔터: 적은 게 있으면 다음 줄, 빈 줄이면 키보드 닫기
             onNext = { if (subtask.title.isBlank()) focusManager.clearFocus() else onNext() },
@@ -565,7 +565,7 @@ private fun Line9(
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = Muted, fontSize = 12.5.sp)
+        Text(label, color = Muted, fontSize = FontSizes.Caption)
         Row(
             Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -581,7 +581,7 @@ private fun Value(text: String, color: Color = Ink, onClick: (() -> Unit)? = nul
     Text(
         text,
         if (onClick != null) Modifier.clickable(onClick = onClick).padding(vertical = 6.dp) else Modifier,
-        color = color, fontSize = 13.sp,
+        color = color, fontSize = FontSizes.Body,
     )
 }
 
@@ -595,7 +595,7 @@ private fun Choice(text: String, selected: Boolean, onClick: () -> Unit) {
             .then(if (selected) Modifier.underline(Accent, 1.5.dp) else Modifier)
             .padding(vertical = 5.dp),
         color = if (selected) Accent else Muted,
-        fontSize = 12.5.sp,
+        fontSize = FontSizes.Caption,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
     )
 }
@@ -719,8 +719,8 @@ private fun TimeTab(label: String, minutes: Int, selected: Boolean, modifier: Mo
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(label, color = if (selected) Accent else Muted, fontSize = 11.5.sp)
-        Text(clock(minutes), color = if (selected) Accent else Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = if (selected) Accent else Muted, fontSize = FontSizes.Caption)
+        Text(clock(minutes), color = if (selected) Accent else Ink, fontSize = FontSizes.Display, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -740,7 +740,7 @@ private fun TimeChip(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (selected) Accent else color, fontSize = 12.sp)
+        Text(text, color = if (selected) Accent else color, fontSize = FontSizes.Caption)
     }
 }
 

@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.ui.common.AppSheet
 import dev.seoyun.dayprint.ui.common.Heart
@@ -56,7 +56,7 @@ fun FilterSheet(title: String, data: CalendarData, hidden: Set<String>, onChange
     AppSheet(onClose) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f), fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                Text(title, Modifier.weight(1f), fontSize = FontSizes.Title, fontWeight = FontWeight.Bold)
                 // 모두 해제 · 모두 선택
                 Box(Modifier.clickable { onChange(all) }.padding(5.dp)) { CheckMark(Mark.OFF) }
                 Box(Modifier.clickable { onChange(emptySet()) }.padding(5.dp)) { CheckMark(Mark.ON) }
@@ -138,7 +138,7 @@ private fun FilterLine(
         Text(
             name, Modifier.weight(1f),
             color = if (mark == Mark.OFF) Muted else Ink,
-            fontSize = 13.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            fontSize = FontSizes.Body, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
         )
         CheckMark(mark)
     }

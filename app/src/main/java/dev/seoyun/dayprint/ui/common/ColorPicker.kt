@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.common
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -34,7 +35,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
@@ -110,7 +110,7 @@ fun ColorPicker(color: String, onChange: (String) -> Unit, modifier: Modifier = 
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("색 코드", Modifier.width(72.dp), color = Muted, fontSize = 13.sp)
+            Text("색 코드", Modifier.width(72.dp), color = Muted, fontSize = FontSizes.Body)
             BasicTextField(
                 value = typed ?: color.uppercase(),
                 onValueChange = { value ->
@@ -128,7 +128,7 @@ fun ColorPicker(color: String, onChange: (String) -> Unit, modifier: Modifier = 
                     }
                 },
                 singleLine = true,
-                textStyle = TextStyle(color = Ink, fontSize = 14.sp, fontFamily = FontFamily.Monospace),
+                textStyle = TextStyle(color = Ink, fontSize = FontSizes.Title, fontFamily = FontFamily.Monospace),
                 cursorBrush = SolidColor(Accent),
             )
         }

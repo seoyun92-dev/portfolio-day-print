@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.drawer
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import dev.seoyun.dayprint.ui.common.ScreenFrame
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.size
@@ -191,7 +192,7 @@ fun CategoryScreen(
                         append(" · 이번 달 실행 ")
                         withStyle(bold) { append(duration(minutes)) }
                     },
-                    color = Muted, fontSize = 11.5.sp,
+                    color = Muted, fontSize = FontSizes.Caption,
                 )
             },
             // 상태 필터도 오늘 탭 필터 탭과 같은 부품(TabBar)
@@ -219,7 +220,7 @@ fun CategoryScreen(
                     )
                     val path = if (pickedGroup != null) headTop?.name.orEmpty() else listOfNotNull(headTop?.name, headGroup?.name).joinToString(" › ")
                     if (path.isNotEmpty()) {
-                        Text(path, Modifier.widthIn(max = 96.dp).alignByBaseline(), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(path, Modifier.widthIn(max = 96.dp).alignByBaseline(), color = Muted, fontSize = FontSizes.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -250,7 +251,7 @@ fun CategoryScreen(
             }
             if (listRows.isEmpty() && shownLater.isEmpty()) {
                 val none = if (pickedGroup != null) "이 그룹의 할일이 없어요" else "이 카테고리의 할일이 없어요"
-                item { Text(if (filter == StatusFilter.ALL) none else "'${filter.label}' 할일이 없어요", color = Muted, fontSize = 12.sp) }
+                item { Text(if (filter == StatusFilter.ALL) none else "'${filter.label}' 할일이 없어요", color = Muted, fontSize = FontSizes.Caption) }
             }
         }
         QuickAdd("오늘 할일 적기", onAdd, onAddDetail)

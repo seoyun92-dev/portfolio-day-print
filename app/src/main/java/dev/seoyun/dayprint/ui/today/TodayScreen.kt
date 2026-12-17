@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint.ui.today
 
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import dev.seoyun.dayprint.ui.common.ScreenFrame
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.DisposableEffect
@@ -77,7 +79,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.Group
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconPath
@@ -182,7 +183,7 @@ fun TodayScreen(
                     Text(
                         "${header.percent}%",
                         Modifier.clickable { onSummary(date, header.all) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
-                        color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                        color = Accent, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                     )
                 }
             },
@@ -297,14 +298,14 @@ fun RowScope.HeaderDate(
     Text(
         today.dayOfMonth.toString(),
         Modifier.clickable(onClick = onDateClick),
-        fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace,
+        fontSize = FontSizes.Hero, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace,
         letterSpacing = (-2).sp,
     )
     Column(Modifier.padding(start = 10.dp)) {
-        Text("${today.year}.${today.monthValue}", color = Muted, fontSize = 12.sp)
+        Text("${today.year}.${today.monthValue}", color = Muted, fontSize = FontSizes.Caption)
         Text(
             "${DayNames[today.dayOfWeek.value - 1]}요일",
-            color = weekendColor(today, Ink), fontSize = 15.sp, fontWeight = FontWeight.Bold,
+            color = weekendColor(today, Ink), fontSize = FontSizes.Title, fontWeight = FontWeight.Bold,
         )
     }
     // 날짜 옆에 남는 폭만큼 키움
@@ -345,7 +346,7 @@ fun HeaderFrame(
             Text(
                 "D-DAY ${state.ddays.size}",
                 Modifier.padding(top = 10.dp).clickable(onClick = actions.openDday),
-                color = Muted, fontSize = 12.sp,
+                color = Muted, fontSize = FontSizes.Caption,
             )
         }
     }
@@ -358,9 +359,9 @@ fun DdayLine(days: Long, title: String, onClick: () -> Unit) {
         Text(
             ddayText(days),
             Modifier.background(lerp(Surface, Bad, 0.12f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
-            color = Bad, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+            color = Bad, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
         )
-        Text(title, Modifier.padding(start = 7.dp), fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, Modifier.padding(start = 7.dp), fontSize = FontSizes.Caption, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -385,17 +386,17 @@ fun Week(week: List<Pair<LocalDate, List<String>>>, selected: LocalDate, today: 
                     Text(
                         DayNames[day.dayOfWeek.value - 1],
                         color = if (isSelected) Accent else weekendColor(day, Muted),
-                        fontSize = 12.sp,
+                        fontSize = FontSizes.Caption,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                     )
                     Box(Modifier.size(circle), contentAlignment = Alignment.Center) {
                         if (isSelected) {
                             Box(Modifier.size(circle).background(Accent, CircleShape), contentAlignment = Alignment.Center) {
-                                Text(day.dayOfMonth.toString(), color = Color.White, fontSize = 12.sp, lineHeight = 13.sp, fontFamily = FontFamily.Monospace)
+                                Text(day.dayOfMonth.toString(), color = Color.White, fontSize = FontSizes.Caption, lineHeight = 13.sp, fontFamily = FontFamily.Monospace)
                             }
                         } else if (day == today) {
                             Box(Modifier.size(circle).border(1.5.dp, Accent, CircleShape), contentAlignment = Alignment.Center) {
-                                Text(day.dayOfMonth.toString(), color = Accent, fontSize = 12.sp, lineHeight = 13.sp, fontFamily = FontFamily.Monospace)
+                                Text(day.dayOfMonth.toString(), color = Accent, fontSize = FontSizes.Caption, lineHeight = 13.sp, fontFamily = FontFamily.Monospace)
                             }
                         } else if (day < today) {
                             Heart(colors.map(::colorOf), size = circle * 0.7f)
@@ -430,7 +431,7 @@ fun <T> TabBar(
             horizontalArrangement = Arrangement.spacedBy(18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            items.forEach { (id, name) -> TabLabel(name, selected(id), 13.sp) { onSelect(id) } }
+            items.forEach { (id, name) -> TabLabel(name, selected(id), FontSizes.Body) { onSelect(id) } }
         }
         // 오른쪽 글자가 없는 화면도 같은 높이의 투명 글자를 두어, 탭 줄 높이(=아래 구분선 위치)가 오늘 탭과 같게 함
         if (trailing != null) {
@@ -439,7 +440,7 @@ fun <T> TabBar(
             Text(
                 "0%",
                 Modifier.alpha(0f).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
-                fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                fontSize = FontSizes.Body, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
             )
         }
     }
@@ -490,7 +491,7 @@ fun FilterTabs(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 (listOf(parent to "전체") + children.map { it.id to it.name }).forEach { (id, name) ->
-                    TabLabel(name, selectedTab == id, 12.sp) { onSelect(id) }
+                    TabLabel(name, selectedTab == id, FontSizes.Caption) { onSelect(id) }
                 }
             }
         }
@@ -522,8 +523,8 @@ fun TabLabel(name: String, selected: Boolean, fontSize: TextUnit, onClick: () ->
 fun SectionTitle(title: String, count: Int) {
     Row(Modifier.offset(x = (-4).dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         // 한글과 숫자의 높이가 맞게: 같은 글꼴, 아랫선 맞춤
-        Text(title, Modifier.alignByBaseline(), color = Muted, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-        Text(count.toString(), Modifier.alignByBaseline(), color = Muted, fontSize = 12.5.sp)
+        Text(title, Modifier.alignByBaseline(), color = Muted, fontSize = FontSizes.Caption, fontWeight = FontWeight.Bold)
+        Text(count.toString(), Modifier.alignByBaseline(), color = Muted, fontSize = FontSizes.Caption)
     }
 }
 
@@ -565,7 +566,7 @@ fun QuickAdd(hint: String, onAdd: (String) -> Unit, onDetail: (String) -> Unit) 
             onValueChange = { text = it },
             modifier = Modifier.weight(1f),
             singleLine = true,
-            textStyle = TextStyle(color = Ink, fontSize = 14.sp),
+            textStyle = TextStyle(color = Ink, fontSize = FontSizes.Title),
             cursorBrush = SolidColor(Accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),

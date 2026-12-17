@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.stats
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -23,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.SyncManager
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
@@ -43,11 +43,11 @@ fun SettingsScreen(
     var syncOpen by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
-        Text("설정", Modifier.padding(horizontal = 16.dp, vertical = 14.dp), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("설정", Modifier.padding(horizontal = 16.dp, vertical = 14.dp), color = Ink, fontSize = FontSizes.Heading, fontWeight = FontWeight.Bold)
         SettingRow("통계 분류", onStats)
         SettingRow("동기화", { syncOpen = true }, Modifier.padding(top = 8.dp))
         status.error?.let {
-            Text(it, Modifier.padding(horizontal = 30.dp, vertical = 10.dp), color = Bad, fontSize = 12.sp)
+            Text(it, Modifier.padding(horizontal = 30.dp, vertical = 10.dp), color = Bad, fontSize = FontSizes.Caption)
         }
         Spacer(Modifier.weight(1f))
         bottomBar()
@@ -67,7 +67,7 @@ private fun SettingRow(label: String, onClick: () -> Unit, modifier: Modifier = 
             .padding(horizontal = 14.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.weight(1f), color = Ink, fontSize = 14.sp)
+        Text(label, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Title)
         LineIcon(IconPath.RIGHT, Faint, size = 14.dp)
     }
 }

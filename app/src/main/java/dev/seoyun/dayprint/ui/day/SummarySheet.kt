@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint.ui.day
 
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.layout.heightIn
@@ -44,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.ui.calendar.CalendarData
@@ -275,8 +276,8 @@ private fun SummaryBody(
     AppSheet(onClose) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(title, Modifier.weight(1f), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(dateText, color = Muted, fontSize = 11.5.sp)
+                Text(title, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Heading, fontWeight = FontWeight.Bold)
+                Text(dateText, color = Muted, fontSize = FontSizes.Caption)
             }
 
             Progress(progress)
@@ -301,7 +302,7 @@ private fun ListSection(title: String, data: CalendarData, blocks: List<TimeBloc
     Section {
         Row(Modifier.padding(bottom = TitleGap), verticalAlignment = Alignment.CenterVertically) {
             Title(title, Modifier.weight(1f))
-            Text(duration(blocks.minutes()), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+            Text(duration(blocks.minutes()), color = Ink, fontSize = FontSizes.Caption, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
         }
         val shown = if (multiDay && !all) groups.take(SHOWN_ROWS) else groups
         shown.forEach { (target, own) ->
@@ -329,18 +330,18 @@ private fun TimeSection(title: String, data: CalendarData, plan: List<TimeBlock>
                             if (selected) drawRect(Accent, Offset(0f, size.height - 1.5.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.5.dp.toPx()))
                         }
                         .padding(vertical = 3.dp),
-                    color = if (selected) Accent else Muted, fontSize = 11.5.sp,
+                    color = if (selected) Accent else Muted, fontSize = FontSizes.Caption,
                 )
             }
         }
         if (plan.isEmpty() && done.isEmpty()) {
-            Text("아직 칠한 시간이 없어요", color = Muted, fontSize = 12.sp)
+            Text("아직 칠한 시간이 없어요", color = Muted, fontSize = FontSizes.Caption)
         } else {
             Row(Modifier.padding(bottom = 4.dp)) {
                 // 하루가 넘어 길어지면 두 줄로
                 val gap = if (maxOf(plan.minutes(), done.minutes()) >= DAY_MINUTES) "\n" else " · "
-                Text("계획 ${duration(plan.minutes())}${gap}실행 ${duration(done.minutes())}", Modifier.weight(1f).alignByBaseline(), color = Muted, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace)
-                if (level != Level.TASK) Text("위 계획 · 아래 실행", Modifier.alignByBaseline(), color = Muted, fontSize = 10.5.sp)
+                Text("계획 ${duration(plan.minutes())}${gap}실행 ${duration(done.minutes())}", Modifier.weight(1f).alignByBaseline(), color = Muted, fontSize = FontSizes.Small, fontFamily = FontFamily.Monospace)
+                if (level != Level.TASK) Text("위 계획 · 아래 실행", Modifier.alignByBaseline(), color = Muted, fontSize = FontSizes.Small)
             }
             val timeRows = data.rows(level, plan, done, bySub)
             val longest = timeRows.maxOf { maxOf(it.planned, it.spent) }.coerceAtLeast(1)
@@ -359,7 +360,7 @@ private fun MoreButton(all: Boolean, rest: Int, onClick: () -> Unit) {
     Text(
         if (all) "접기" else "더 보기 ($rest)",
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
-        color = Accent, fontSize = 12.sp, textAlign = TextAlign.Center,
+        color = Accent, fontSize = FontSizes.Caption, textAlign = TextAlign.Center,
     )
 }
 
@@ -386,7 +387,7 @@ private fun Progress(items: List<Pair<Boolean, Float>>) {
                     if (solid + light < 1f) Box(Modifier.weight(1f - solid - light))
                 }
             }
-            Text("$percent%", color = Accent, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+            Text("$percent%", color = Accent, fontSize = FontSizes.Display, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Count(Accent, "완료", finished)
@@ -401,8 +402,8 @@ private fun Count(color: Color, label: String, count: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Heart(listOf(color), size = 10.dp)
         // 한글과 숫자는 글자체가 달라 밑선에 맞춰야 나란함
-        Text(label, Modifier.alignByBaseline(), color = Muted, fontSize = 12.sp)
-        Text("$count", Modifier.alignByBaseline(), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+        Text(label, Modifier.alignByBaseline(), color = Muted, fontSize = FontSizes.Caption)
+        Text("$count", Modifier.alignByBaseline(), color = Ink, fontSize = FontSizes.Caption, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
     }
 }
 
@@ -423,7 +424,7 @@ internal fun Title(text: String, modifier: Modifier = Modifier) {
     // 영역 타이틀이 가장 크고, 하트와 글자는 가운데로 맞춤
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         Heart(listOf(Accent), size = 14.dp)
-        Text(text, color = Ink, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, color = Ink, fontSize = FontSizes.Heading, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -433,19 +434,19 @@ private fun TimeBars(row: TimeRow, longest: Int) {
     val soft = lerp(Surface, color, 0.3f)
     Row(Modifier.heightIn(min = SummaryRow), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         Heart(row.colors, size = 12.dp)
-        Text(row.name, Modifier.width(72.dp), color = Ink, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(row.name, Modifier.width(72.dp), color = Ink, fontSize = FontSizes.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Box(Modifier.fillMaxWidth(row.planned.toFloat() / longest).height(5.dp).background(soft, RoundedCornerShape(3.dp)))
             Box(Modifier.fillMaxWidth(row.spent.toFloat() / longest).height(5.dp).background(color, RoundedCornerShape(3.dp)))
         }
         // 하루가 넘는 줄이 있으면 칸을 넓힘 (막대 길이를 맞추려고 모든 줄이 같은 폭)
         Column(Modifier.width(if (longest >= DAY_MINUTES) 82.dp else 56.dp), horizontalAlignment = Alignment.End) {
-            Text(duration(row.planned, wrap = true), textAlign = TextAlign.End, color = lerp(Surface, color, 0.55f), fontSize = 9.sp, lineHeight = 10.sp, fontFamily = FontFamily.Monospace, style = Tight)
+            Text(duration(row.planned, wrap = true), textAlign = TextAlign.End, color = lerp(Surface, color, 0.55f), fontSize = FontSizes.Mini, lineHeight = 10.sp, fontFamily = FontFamily.Monospace, style = Tight)
             Text(
                 duration(row.spent, wrap = true),
                 textAlign = TextAlign.End,
                 color = if (row.spent == 0) color.copy(alpha = 0.45f) else color,
-                fontSize = 11.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace, style = Tight,
+                fontSize = FontSizes.Caption, lineHeight = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace, style = Tight,
             )
         }
     }
@@ -457,11 +458,11 @@ private fun TaskTime(row: TimeRow) {
     val color = row.colors.first()
     Row(Modifier.heightIn(min = SummaryRow), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         Heart(row.colors, size = 12.dp)
-        Text(row.name, Modifier.weight(1f), color = Ink, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(row.name, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             duration(row.spent),
             color = if (row.spent == 0) color.copy(alpha = 0.45f) else color,
-            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace,
+            fontSize = FontSizes.Caption, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace,
         )
     }
 }
@@ -471,9 +472,9 @@ internal fun Line4(color: Color, name: String, value: String, days: String) {
     Box(Modifier.heightIn(min = SummaryRow), contentAlignment = Alignment.Center) {
       Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         Box(Modifier.align(Alignment.CenterVertically)) { Heart(listOf(color), size = 12.dp) }
-        Text(name, Modifier.weight(1f).alignByBaseline(), color = Ink, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (days.isNotEmpty()) Text(days, Modifier.alignByBaseline(), color = Muted, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace)
-        Text(value, Modifier.alignByBaseline(), color = Ink, fontSize = 12.sp, fontFamily = FontFamily.Monospace, textAlign = TextAlign.End)
+        Text(name, Modifier.weight(1f).alignByBaseline(), color = Ink, fontSize = FontSizes.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (days.isNotEmpty()) Text(days, Modifier.alignByBaseline(), color = Muted, fontSize = FontSizes.Small, fontFamily = FontFamily.Monospace)
+        Text(value, Modifier.alignByBaseline(), color = Ink, fontSize = FontSizes.Caption, fontFamily = FontFamily.Monospace, textAlign = TextAlign.End)
       }
     }
 }

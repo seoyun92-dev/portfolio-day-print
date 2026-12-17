@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.today
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.withLink
@@ -63,7 +64,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.RepeatUnit
 import dev.seoyun.dayprint.data.Subtask
@@ -110,7 +110,7 @@ internal fun RibbonTag(name: String, color: Color, modifier: Modifier = Modifier
                 .padding(start = 10.dp, end = 18.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Text(name, color = lerp(Ink, color, 0.55f), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, color = lerp(Ink, color, 0.55f), fontSize = FontSizes.Caption, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Canvas(Modifier.align(Alignment.BottomStart).offset(y = 6.dp).size(6.dp)) {
             val triangle = Path().apply {
@@ -225,12 +225,12 @@ fun TaskCard(
                 Text(
                     tagLine,
                     Modifier.weight(1f).padding(end = 6.dp),
-                    color = Faint, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = Faint, fontSize = FontSizes.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (segment != null) Text(
                     "${segment.first}/${segment.second}구간",
                     Modifier.background(lerp(Surface, color, 0.14f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
-                    color = lerp(Ink, color, 0.55f), fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                    color = lerp(Ink, color, 0.55f), fontSize = FontSizes.Small, fontWeight = FontWeight.Bold,
                 )
                 if (showWhen) When(item, today, color, dateLabel, Modifier)
             }
@@ -272,7 +272,7 @@ fun TaskCard(
                 }
 
                 if (item.task.memo.isNotEmpty() && !timeline) {
-                    HighlightText(item.task.memo, highlight, Modifier.padding(start = 25.dp), color = Muted, fontSize = 12.sp)
+                    HighlightText(item.task.memo, highlight, Modifier.padding(start = 25.dp), color = Muted, fontSize = FontSizes.Caption)
                 }
 
                 if (item.subtasks.isNotEmpty() || timeline) {
@@ -283,7 +283,7 @@ fun TaskCard(
                         Text(
                             "${(item.progress * 100).roundToInt()}%",
                             Modifier.padding(start = 8.dp).width(34.dp),
-                            color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                            color = Muted, fontSize = FontSizes.Small, fontWeight = FontWeight.SemiBold,
                             fontFamily = FontFamily.Monospace, textAlign = TextAlign.End,
                         )
                     }
@@ -307,12 +307,12 @@ fun TaskCard(
                                     Modifier.weight(1f),
                                     color = if (subtask.done) Muted else Ink,
                                     textDecoration = if (subtask.done) TextDecoration.LineThrough else null,
-                                    fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    fontSize = FontSizes.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                                 if (index == 0) {
                                     Text(
                                         "${item.subtasks.count { it.done }}/${item.subtasks.size}",
-                                        color = color, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace,
+                                        color = color, fontSize = FontSizes.Caption, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace,
                                     )
                                 }
                             }
@@ -459,15 +459,15 @@ private fun When(item: TaskItem, today: LocalDate, color: Color, dateLabel: Stri
             ?: if (allDay) "하루종일" else ""
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(strong, color = Ink, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-        if (light.isNotEmpty()) Text(light, color = Muted, fontSize = 11.5.sp)
-        if (task.repeatUnit != RepeatUnit.NONE) Text(repeatName(task.repeatUnit, task.lunar), color = Muted, fontSize = 11.5.sp)
+        Text(strong, color = Ink, fontSize = FontSizes.Caption, fontWeight = FontWeight.SemiBold)
+        if (light.isNotEmpty()) Text(light, color = Muted, fontSize = FontSizes.Caption)
+        if (task.repeatUnit != RepeatUnit.NONE) Text(repeatName(task.repeatUnit, task.lunar), color = Muted, fontSize = FontSizes.Caption)
         val target = due ?: task.endDate ?: task.startDate
         if (task.isDday && target != null) {
             Text(
                 ddayText(ChronoUnit.DAYS.between(today, target)),
                 Modifier.background(lerp(Surface, color, 0.12f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
-                color = color, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                color = color, fontSize = FontSizes.Small, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
             )
         }
     }

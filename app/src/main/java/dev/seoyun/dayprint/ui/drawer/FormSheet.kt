@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.drawer
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -36,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.Group
 import dev.seoyun.dayprint.ui.common.AppSheet
@@ -110,7 +110,7 @@ internal fun FormSheet(
                 Text(
                     if (isNew) "$kind 추가" else "$kind 수정",
                     Modifier.weight(1f).padding(horizontal = 12.dp),
-                    fontSize = 14.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                    fontSize = FontSizes.Title, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 )
                 IconAction(IconPath.CHECK, if (canSave) Accent else Faint, "저장", Modifier.offset(x = 13.dp), enabled = canSave, size = 24.dp) {
                     val parent = parentId
@@ -136,11 +136,11 @@ internal fun FormSheet(
                         onValueChange = { name = it },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        textStyle = TextStyle(color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                        textStyle = TextStyle(color = Ink, fontSize = FontSizes.Heading, fontWeight = FontWeight.Bold),
                         cursorBrush = SolidColor(Accent),
                         decorationBox = { field ->
                             Box {
-                                if (name.isEmpty()) Text("$kind 이름", color = Faint, fontSize = 18.sp)
+                                if (name.isEmpty()) Text("$kind 이름", color = Faint, fontSize = FontSizes.Heading)
                                 field()
                             }
                         },
@@ -156,7 +156,7 @@ internal fun FormSheet(
 
                 if (parents.isNotEmpty()) {
                     FieldLine(if (isCategory) "그룹" else "상위 그룹", onClick = { parentsOpen = !parentsOpen }) {
-                        Text(parents.firstOrNull { it.first == parentId }?.second ?: "없음", Modifier.weight(1f), color = Ink, fontSize = 13.5.sp)
+                        Text(parents.firstOrNull { it.first == parentId }?.second ?: "없음", Modifier.weight(1f), color = Ink, fontSize = FontSizes.Body)
                         LineIcon(if (parentsOpen) IconPath.DOWN else IconPath.RIGHT, Faint, size = 13.dp)
                     }
                     if (parentsOpen) {
@@ -190,7 +190,7 @@ internal fun FormSheet(
                                         ) {
                                             if (foldable) LineIcon(if (id in opened) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
                                         }
-                                        Text(if (above != null) group.name else label, color = Ink, fontSize = 13.sp)
+                                        Text(if (above != null) group.name else label, color = Ink, fontSize = FontSizes.Body)
                                     }
                                 }
                             }
@@ -206,7 +206,7 @@ internal fun FormSheet(
                         Text(
                             groupTags(data.groups.firstOrNull { it.id == group?.parentId }?.name, group?.name),
                             Modifier.weight(1f).padding(start = 8.dp),
-                            color = Faint, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = Faint, fontSize = FontSizes.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
 
@@ -245,7 +245,7 @@ private fun FieldLine(
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.width(LabelWidth), color = Muted, fontSize = 13.sp)
+        Text(label, Modifier.width(LabelWidth), color = Muted, fontSize = FontSizes.Body)
         content()
     }
 }
@@ -260,7 +260,7 @@ private fun Pick(label: String, selected: Boolean, onClick: () -> Unit) {
             .then(if (selected) Modifier.underline(Accent, 1.5f) else Modifier)
             .padding(vertical = 5.dp),
         color = if (selected) Accent else Muted,
-        fontSize = 13.sp,
+        fontSize = FontSizes.Body,
     )
 }
 

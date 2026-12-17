@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import dev.seoyun.dayprint.ui.common.ScreenFrame
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.LaunchedEffect
@@ -47,7 +49,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.DateType
@@ -167,13 +168,13 @@ fun WeekScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                Text(SundayFirst[i], color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(SundayFirst[i], color = color, fontSize = FontSizes.Small, fontWeight = FontWeight.Bold)
                                 DayMark(day.dayOfMonth, day == viewModel.day, day == today, color)
                             }
                             Row(Modifier.fillMaxWidth()) {
                                 kindsOf(day, today).forEach {
                                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                        Text(it.label, color = Muted, fontSize = 9.sp)
+                                        Text(it.label, color = Muted, fontSize = FontSizes.Mini)
                                     }
                                 }
                             }
@@ -193,7 +194,7 @@ fun WeekScreen(
                                 hour.toString().padStart(2, '0'),
                                 Modifier.height(HourHeight).padding(top = 3.dp),
                                 color = if (isNow) Accent else Muted,
-                                fontSize = 9.sp, fontFamily = FontFamily.Monospace,
+                                fontSize = FontSizes.Mini, fontFamily = FontFamily.Monospace,
                                 fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal,
                             )
                         }
@@ -278,7 +279,7 @@ internal fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, toda
                     event.task.title,
                     Modifier.padding(start = 4.dp),
                     color = lerp(Ink, color, 0.75f),
-                    fontSize = 9.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium,
+                    fontSize = FontSizes.Mini, lineHeight = 13.sp, fontWeight = FontWeight.Medium,
                     textDecoration = if (event.done) TextDecoration.LineThrough else null,
                     maxLines = 1, softWrap = false,
                 )
@@ -346,7 +347,7 @@ private fun Block(painted: Painted, kind: BlockKind) {
                 painted.name,
                 Modifier.padding(start = 3.dp, top = 2.dp),
                 color = kind.ink(painted.color),
-                fontSize = 8.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold,
+                fontSize = FontSizes.Mini, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
             )
         }

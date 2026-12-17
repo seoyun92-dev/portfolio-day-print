@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import dev.seoyun.dayprint.ui.common.ScreenFrame
 import androidx.compose.runtime.LaunchedEffect
 import dev.seoyun.dayprint.ui.theme.Bad
@@ -36,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.ui.day.end
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
@@ -138,13 +138,13 @@ fun ThreeDayScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                Text(DayNames[day.dayOfWeek.value - 1], color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(DayNames[day.dayOfWeek.value - 1], color = color, fontSize = FontSizes.Small, fontWeight = FontWeight.Bold)
                                 DayMark(day.dayOfMonth, day == viewModel.day, day == today, color)
                             }
                             Row(Modifier.fillMaxWidth()) {
                                 kindsOf(day, today).forEach {
                                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                        Text(it.label, color = Muted, fontSize = 9.sp)
+                                        Text(it.label, color = Muted, fontSize = FontSizes.Mini)
                                     }
                                 }
                             }
@@ -164,7 +164,7 @@ fun ThreeDayScreen(
                                 hour.toString().padStart(2, '0'),
                                 Modifier.height(HourHeight).padding(top = 3.dp),
                                 color = if (isNow) Accent else Muted,
-                                fontSize = 9.sp, fontFamily = FontFamily.Monospace,
+                                fontSize = FontSizes.Mini, fontFamily = FontFamily.Monospace,
                                 fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal,
                             )
                         }

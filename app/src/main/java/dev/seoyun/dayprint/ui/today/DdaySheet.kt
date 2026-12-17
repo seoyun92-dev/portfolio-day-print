@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.today
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,7 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.common.AppSheet
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.drawMarker
@@ -66,14 +66,14 @@ fun DdaySheet(state: TodayState, onAdd: () -> Unit, onPin: (DdayItem) -> Unit, o
     AppSheet(onClose) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("D-DAY", Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("D-DAY", Modifier.weight(1f), fontSize = FontSizes.Heading, fontWeight = FontWeight.Bold)
                 // 아래 핀과 같은 세로줄
                 Box(Modifier.size(40.dp).clickable(onClick = onAdd), contentAlignment = Alignment.Center) {
                     LineIcon(IconPath.PLUS, Accent, size = 18.dp, strokeWidth = 2.4f)
                 }
             }
             if (state.ddays.isEmpty()) {
-                Text("D-DAY로 표시한 할일이 없어요", Modifier.padding(vertical = 12.dp), color = Muted, fontSize = 13.sp)
+                Text("D-DAY로 표시한 할일이 없어요", Modifier.padding(vertical = 12.dp), color = Muted, fontSize = FontSizes.Body)
             }
             if (categories.isNotEmpty()) {
                 FlowRow(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -97,15 +97,15 @@ fun DdaySheet(state: TodayState, onAdd: () -> Unit, onPin: (DdayItem) -> Unit, o
                             .widthIn(min = 62.dp)
                             .background(lerp(Surface, Bad, 0.12f), RoundedCornerShape(5.dp))
                             .padding(horizontal = 6.dp, vertical = 3.dp),
-                        color = Bad, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        color = Bad, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center,
                     )
-                    Text(item.task.title, Modifier.weight(1f), color = Ink, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(item.task.title, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val day = item.date
                     val short = "%02d.%02d".format(day.monthValue, day.dayOfMonth)
                     Text(
                         if (day.year == state.today.year) short else "${day.year}.$short",
-                        color = Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
+                        color = Muted, fontSize = FontSizes.Small, fontFamily = FontFamily.Monospace,
                     )
                     Box(Modifier.size(40.dp).clickable { onPin(item) }, contentAlignment = Alignment.Center) {
                         Pin(item.task.isPinned)
@@ -146,6 +146,6 @@ private fun Marked(text: String, color: Color, on: Boolean, onClick: () -> Unit)
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (on) Ink else Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = if (on) Ink else Muted, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold)
     }
 }

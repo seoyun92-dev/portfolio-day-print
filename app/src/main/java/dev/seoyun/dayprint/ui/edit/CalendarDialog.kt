@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.edit
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.border
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.foundation.background
@@ -32,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.ModalSheet
@@ -119,7 +119,7 @@ fun CalendarDialog(
                             if (!range) picked = listOf(LocalDate.now())
                         }
                         .padding(horizontal = 8.dp, vertical = 6.dp),
-                    color = Accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+                    color = Accent, fontSize = FontSizes.Caption, fontWeight = FontWeight.SemiBold,
                 )
                 if (choosing == Choosing.NONE) {
                     Arrow("‹") { month = month.minusMonths(1) }
@@ -134,7 +134,7 @@ fun CalendarDialog(
                         else -> "${short(picked[0])} – ${short(picked[1])}"
                     },
                     Modifier.padding(top = 2.dp),
-                    color = if (ready) Accent else Muted, fontSize = 12.sp,
+                    color = if (ready) Accent else Muted, fontSize = FontSizes.Caption,
                 )
             }
             when (choosing) {
@@ -150,7 +150,7 @@ fun CalendarDialog(
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
                         DayNames.forEachIndexed { i, name ->
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                Text(name, color = if (i == 6) Bad else if (i == 5) Sat else Muted, fontSize = 11.sp)
+                                Text(name, color = if (i == 6) Bad else if (i == 5) Sat else Muted, fontSize = FontSizes.Small)
                             }
                         }
                     }
@@ -167,7 +167,7 @@ fun CalendarDialog(
                         onClose()
                     }
                     .padding(vertical = 8.dp),
-                color = Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                color = Accent, fontSize = FontSizes.Body, fontWeight = FontWeight.SemiBold,
             )
         }
     }
@@ -222,7 +222,7 @@ private fun Month(month: YearMonth, picked: List<LocalDate>, onTap: (LocalDate) 
                                     day.dayOfWeek == DayOfWeek.SATURDAY -> Sat
                                     else -> Ink
                                 },
-                                fontSize = 13.sp,
+                                fontSize = FontSizes.Body,
                                 fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Normal,
                             )
                         }
@@ -238,7 +238,7 @@ private fun Title(text: String, open: Boolean, onClick: () -> Unit) {
     Text(
         "$text ${if (open) "▴" else "▾"}",
         Modifier.clickable(onClick = onClick).padding(vertical = 6.dp),
-        color = if (open) Accent else Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+        color = if (open) Accent else Ink, fontSize = FontSizes.Title, fontWeight = FontWeight.Bold,
     )
 }
 
@@ -260,7 +260,7 @@ private fun YearChooser(selected: Int, onPick: (Int) -> Unit) {
                     Text(
                         value.toString(),
                         color = if (value == selected) Color.White else if (value == LocalDate.now().year) Accent else Ink,
-                        fontSize = 13.5.sp,
+                        fontSize = FontSizes.Body,
                         fontWeight = if (value == selected) FontWeight.Bold else FontWeight.Normal,
                     )
                 }
@@ -290,7 +290,7 @@ private fun MonthChooser(selected: Int, thisYear: Boolean, onPick: (Int) -> Unit
                             Text(
                                 "${value}월",
                                 color = if (value == selected) Color.White else if (isThisMonth) Accent else Ink,
-                                fontSize = 13.5.sp,
+                                fontSize = FontSizes.Body,
                                 fontWeight = if (value == selected) FontWeight.Bold else FontWeight.Normal,
                             )
                         }
@@ -304,7 +304,7 @@ private fun MonthChooser(selected: Int, thisYear: Boolean, onPick: (Int) -> Unit
 @Composable
 private fun Arrow(text: String, onClick: () -> Unit) {
     Box(Modifier.size(36.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(text, color = Faint, fontSize = 22.sp)
+        Text(text, color = Faint, fontSize = FontSizes.Display)
     }
 }
 

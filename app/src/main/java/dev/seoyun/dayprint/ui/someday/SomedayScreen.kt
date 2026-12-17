@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.someday
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import dev.seoyun.dayprint.ui.today.ListStart
 import dev.seoyun.dayprint.ui.today.Pad
 import dev.seoyun.dayprint.ui.common.BulkVisible
@@ -28,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
@@ -79,7 +79,7 @@ fun SomedayScreen(
                         // 이 화면에서 고른 탭 기준의 오늘 진행률
                         "${percentOfItems(state.all.filter { item -> tab.let { it == null || item.group.within(it) } })}%",
                         Modifier.clickable { onSummary(tab) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
-                        color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                        color = Accent, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                     )
                 }
             },
@@ -112,7 +112,7 @@ fun SomedayScreen(
                 if (showDone) cards(done)
             }
             if (shown.isEmpty()) {
-                item { Text("날짜 없는 할일이 없어요", color = Muted, fontSize = 12.sp) }
+                item { Text("날짜 없는 할일이 없어요", color = Muted, fontSize = FontSizes.Caption) }
             }
         }
 

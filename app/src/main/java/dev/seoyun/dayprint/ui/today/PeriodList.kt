@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.today
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.common.BulkVisible
 import dev.seoyun.dayprint.ui.common.ListRow
 import dev.seoyun.dayprint.ui.common.PeriodHeader
@@ -45,7 +45,7 @@ fun PeriodList(
     val loaded = entries
     if (loaded == null || loaded.isEmpty()) {
         LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(start = ListStart, end = Pad, top = 40.dp)) {
-            item { Text(if (loaded == null) "불러오는 중" else "이 기간에 할일이 없어요", color = Muted, fontSize = 12.sp) }
+            item { Text(if (loaded == null) "불러오는 중" else "이 기간에 할일이 없어요", color = Muted, fontSize = FontSizes.Caption) }
         }
         return
     }

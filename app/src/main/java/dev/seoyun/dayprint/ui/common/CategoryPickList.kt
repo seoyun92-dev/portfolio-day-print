@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.common
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.calendar.CheckMark
 import dev.seoyun.dayprint.ui.calendar.Mark
 import dev.seoyun.dayprint.ui.edit.PickItem
@@ -51,7 +51,7 @@ fun CategoryPickList(items: List<PickItem>, picked: Set<String>, checks: Boolean
             Text(
                 name, Modifier.weight(1f),
                 color = if (mark == Mark.OFF) Muted else Ink,
-                fontSize = 13.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+                fontSize = FontSizes.Body, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             )
             if (checks) Box(Modifier.alpha(if (included) 0.45f else 1f)) { CheckMark(mark) }
         }

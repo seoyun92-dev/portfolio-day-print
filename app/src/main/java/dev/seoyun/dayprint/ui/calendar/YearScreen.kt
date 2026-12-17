@@ -1,5 +1,7 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import dev.seoyun.dayprint.ui.common.ScreenFrame
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,7 +38,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.ModalSheet
@@ -144,12 +145,12 @@ private fun YearDialog(shown: Int, thisYear: Int, onClose: () -> Unit, onPick: (
     ModalSheet("연도 선택", onClose) {
         Column {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("‹", Modifier.clickable { first -= 12 }.padding(horizontal = 14.dp, vertical = 4.dp), color = Muted, fontSize = 20.sp)
+                Text("‹", Modifier.clickable { first -= 12 }.padding(horizontal = 14.dp, vertical = 4.dp), color = Muted, fontSize = FontSizes.Display)
                 Text(
                     "$first – ${first + 11}", Modifier.weight(1f),
-                    textAlign = TextAlign.Center, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center, fontSize = FontSizes.Title, fontWeight = FontWeight.Bold,
                 )
-                Text("›", Modifier.clickable { first += 12 }.padding(horizontal = 14.dp, vertical = 4.dp), color = Muted, fontSize = 20.sp)
+                Text("›", Modifier.clickable { first += 12 }.padding(horizontal = 14.dp, vertical = 4.dp), color = Muted, fontSize = FontSizes.Display)
             }
             (first until first + 12).chunked(3).forEach { line ->
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -172,7 +173,7 @@ private fun YearDialog(shown: Int, thisYear: Int, onClose: () -> Unit, onPick: (
                                     year == thisYear -> Accent
                                     else -> Ink
                                 },
-                                fontSize = 14.sp, fontFamily = FontFamily.Monospace,
+                                fontSize = FontSizes.Title, fontFamily = FontFamily.Monospace,
                                 fontWeight = if (selected || year == thisYear) FontWeight.Bold else FontWeight.Normal,
                             )
                         }
@@ -214,7 +215,7 @@ private fun Month(
             "${month.monthValue}월",
             Modifier.clickable { onMonth(month) }.padding(horizontal = 12.dp, vertical = 5.dp),
             color = if (month == YearMonth.from(today)) Accent else Ink,
-            fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            fontSize = FontSizes.Body, fontWeight = FontWeight.Bold,
         )
         (List(blank) { null } + (1..month.lengthOfMonth()).toList()).chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
@@ -249,7 +250,7 @@ private fun Day(day: LocalDate, today: LocalDate, selected: LocalDate, colors: L
         Text(
             day.dayOfMonth.toString(),
             color = if (isSelected || filled) Color.White else if (isToday) Accent else Muted,
-            fontSize = 8.5.sp, lineHeight = 9.sp, fontFamily = FontFamily.Monospace,
+            fontSize = FontSizes.Mini, lineHeight = 10.sp, fontFamily = FontFamily.Monospace,
             fontWeight = if (isToday || isSelected || filled) FontWeight.Bold else FontWeight.Normal,
         )
     }

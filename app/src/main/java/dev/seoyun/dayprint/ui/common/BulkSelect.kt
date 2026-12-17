@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.common
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
 import dev.seoyun.dayprint.ui.edit.PickItem
 import dev.seoyun.dayprint.ui.theme.Accent
@@ -132,8 +132,8 @@ fun BoxScope.BulkBars(
             LineIcon(IconPath.CLOSE, Muted, size = 20.dp)
         }
         // 글자 위아래의 글꼴 여백을 없애 줄 높이 안에서 정확히 세로 가운데에 오게 함
-        Text("${bulk.count}개 선택", Modifier.weight(1f), color = Ink, style = centered(14.5.sp, FontWeight.Bold))
-        Text("전체 선택", Modifier.clickable { bulk.selectAll() }, color = Accent, style = centered(13.sp, FontWeight.SemiBold))
+        Text("${bulk.count}개 선택", Modifier.weight(1f), color = Ink, style = centered(FontSizes.Title, FontWeight.Bold))
+        Text("전체 선택", Modifier.clickable { bulk.selectAll() }, color = Accent, style = centered(FontSizes.Body, FontWeight.SemiBold))
     }
 
     val allDone = items.isNotEmpty() && items.all { it.done }
@@ -160,14 +160,14 @@ fun BoxScope.BulkBars(
         BulkSheet.CATEGORY -> ModalSheet("그룹·카테고리 변경", { sheet = null }) {
             Text(
                 "${bulk.count}개 할일을 옮겨요. 반복 할일은 규칙 전체가 바뀌어요.",
-                Modifier.padding(bottom = 8.dp), color = Muted, fontSize = 12.sp,
+                Modifier.padding(bottom = 8.dp), color = Muted, fontSize = FontSizes.Caption,
             )
             Row(
                 Modifier.fillMaxWidth().clickable {
                     onCategory(null, null)
                     finish()
                 }.padding(vertical = 9.dp),
-            ) { Text("없음", color = Muted, fontSize = 13.sp) }
+            ) { Text("없음", color = Muted, fontSize = FontSizes.Body) }
             // 그룹 줄을 누르면 그 그룹만(카테고리 없이), 카테고리 줄을 누르면 그 카테고리로
             CategoryPickList(pickItems, emptySet(), checks = false) { id ->
                 if (pickItems.any { it.choice?.id == id }) onCategory(id, null) else onCategory(null, id)
@@ -210,6 +210,6 @@ private fun RowScope.BulkButton(icon: String, label: String, color: Color, onCli
         verticalArrangement = Arrangement.Center,
     ) {
         LineIcon(icon, color, size = 20.dp, strokeWidth = 1.7f)
-        Text(label, Modifier.padding(top = 3.dp), color = color, style = centered(10.5.sp, FontWeight.Normal))
+        Text(label, Modifier.padding(top = 3.dp), color = color, style = centered(FontSizes.Small, FontWeight.Normal))
     }
 }

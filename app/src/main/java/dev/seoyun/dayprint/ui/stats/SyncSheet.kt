@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.stats
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -26,7 +27,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.SyncManager
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
@@ -73,10 +73,10 @@ fun SyncSheet(onClose: () -> Unit) {
             Modifier.fillMaxWidth().heightIn(min = 46.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("마지막 동기화", Modifier.width(LabelWidth), color = Muted, fontSize = 13.sp)
+            Text("마지막 동기화", Modifier.width(LabelWidth), color = Muted, fontSize = FontSizes.Body)
             Text(
                 if (status.running) "동기화 중…" else syncTimeText(status.lastSyncAt),
-                Modifier.weight(1f), color = Ink, fontSize = 14.sp,
+                Modifier.weight(1f), color = Ink, fontSize = FontSizes.Title,
             )
             IconAction(
                 IconPath.SYNC, Accent, "지금 동기화",
@@ -85,7 +85,7 @@ fun SyncSheet(onClose: () -> Unit) {
             )
         }
         status.error?.let {
-            Text(it, Modifier.padding(top = 2.dp), color = Bad, fontSize = 12.sp)
+            Text(it, Modifier.padding(top = 2.dp), color = Bad, fontSize = FontSizes.Caption)
         }
     }
 }
@@ -108,13 +108,13 @@ private fun SyncField(
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.width(LabelWidth), color = Muted, fontSize = 13.sp)
+        Text(label, Modifier.width(LabelWidth), color = Muted, fontSize = FontSizes.Body)
         BasicTextField(
             value = value,
             onValueChange = onChange,
             modifier = Modifier.weight(1f),
             singleLine = true,
-            textStyle = TextStyle(color = Ink, fontSize = 14.sp),
+            textStyle = TextStyle(color = Ink, fontSize = FontSizes.Title),
             cursorBrush = SolidColor(Accent),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,

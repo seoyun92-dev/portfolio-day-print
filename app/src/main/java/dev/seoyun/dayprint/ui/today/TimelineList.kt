@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.today
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,7 +31,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.ui.theme.Accent
@@ -135,7 +135,7 @@ private fun LabelRow(
         Text(
             label,
             Modifier.align(Alignment.CenterStart).width(TimeCol), // 카드 높이의 세로 가운데
-            color = lerp(Ink, item.tone(), 0.72f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, // PC 시안: 카드 색 72% + 글자색 28%
+            color = lerp(Ink, item.tone(), 0.72f), fontSize = FontSizes.Small, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, // PC 시안: 카드 색 72% + 글자색 28%
         )
     }
 }
@@ -218,13 +218,13 @@ private fun TimelineRow(
         Text(
             clockText(start),
             Modifier.align(Alignment.TopStart).width(TimeCol).offset(y = LabelTop),
-            color = startColor, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center, maxLines = 1,
+            color = startColor, fontSize = FontSizes.Small, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center, maxLines = 1,
         )
         if (end != null) {
             Text(
                 clockText(end),
                 Modifier.align(Alignment.BottomStart).width(TimeCol).offset(y = -LabelTop),
-                color = endColor, fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center, maxLines = 1,
+                color = endColor, fontSize = FontSizes.Small, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center, maxLines = 1,
             )
         }
     }

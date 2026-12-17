@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.calendar
 
+import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -8,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.today.TabArea
 import dev.seoyun.dayprint.ui.today.TabBar
@@ -29,7 +29,7 @@ fun ViewTabs(current: CalendarView, percent: Int, onSelect: (CalendarView) -> Un
                     Modifier
                         .clickable(enabled = onPercent != null) { onPercent?.invoke() }
                         .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
-                    color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                    color = Accent, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                 )
             },
         )
