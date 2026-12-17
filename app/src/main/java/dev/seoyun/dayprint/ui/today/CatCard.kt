@@ -42,6 +42,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import dev.seoyun.dayprint.ui.common.SheetCheck
+import dev.seoyun.dayprint.ui.common.SheetHeader
 import dev.seoyun.dayprint.ui.common.AppSheet
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
@@ -140,18 +142,12 @@ internal fun CatBlockSheet(cat: CatBlock, viewModel: TodayViewModel, onClose: ()
     val color = colorOf(cat.category?.color)
     AppSheet(onClose) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconAction(IconPath.CLOSE, Muted, "취소", Modifier.offset(x = (-15).dp), onClick = onClose)
-                Text(
-                    "${clock(cat.block.startMin)}–${clock(cat.block.endMin ?: cat.block.startMin)}",
-                    Modifier.weight(1f).padding(horizontal = 12.dp),
-                    fontSize = FontSizes.Title, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                )
-                IconAction(IconPath.CHECK, Accent, "저장", Modifier.offset(x = 13.dp), size = 24.dp) {
+            SheetHeader("${clock(cat.block.startMin)}–${clock(cat.block.endMin ?: cat.block.startMin)}", onClose, modifier = Modifier.padding(bottom = 8.dp), action = {
+                SheetCheck("저장") {
                     viewModel.setBlockTitle(cat.block, title)
                     onClose()
                 }
-            }
+            })
             Box(Modifier.padding(top = 4.dp, bottom = 12.dp)) { RibbonTag(cat.category?.name ?: "카테고리 없음", color, Modifier.offset(x = (-8).dp)) }
             Row(
                 Modifier.fillMaxWidth().drawBehind { drawRect(Accent, Offset(0f, size.height - 1.5.dp.toPx()), Size(size.width, 1.5.dp.toPx())) }.padding(vertical = 10.dp),

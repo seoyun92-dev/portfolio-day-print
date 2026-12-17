@@ -42,28 +42,36 @@ fun ModalSheet(
     title: String,
     onClose: () -> Unit,
     action: (@Composable () -> Unit)? = null,
+    scroll: Boolean = true, // false 면 스크롤 없이 남은 높이를 채움 (안에서 weight 로 가운데 정렬 등을 할 때)
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val scrollState = rememberScrollState()
     AppSheet(onClose) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Box(Modifier.fillMaxWidth().height(40.dp)) {
-                IconAction(IconPath.CLOSE, Muted, "취소", Modifier.align(Alignment.CenterStart).offset(x = (-10).dp), onClick = onClose)
-                Text(
-                    title, Modifier.align(Alignment.Center).padding(horizontal = 40.dp),
-                    color = Ink, fontSize = FontSizes.Title, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                if (action != null) {
-                    Box(Modifier.align(Alignment.CenterEnd).offset(x = 8.dp)) { action() }
-                }
-            }
+            SheetHeader(title, onClose, action = action)
             Column(
                 Modifier
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
+                    .weight(1f, fill = !scroll)
+                    .then(if (scroll) Modifier.verticalScroll(scrollState) else Modifier)
                     .padding(bottom = 16.dp),
                 content = content,
             )
+        }
+    }
+}
+
+// 모든 시트의 윗줄: 왼쪽 X(닫기), 가운데 제목, 오른쪽 ✓(필요하면). 위치는 여기서만 정함 (콘텐츠 좌우 끝선에 X·✓ 가 맞음)
+@Composable
+fun SheetHeader(title: String, onClose: () -> Unit, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
+    Box(modifier.fillMaxWidth().height(40.dp)) {
+        IconAction(IconPath.CLOSE, Muted, "취소", Modifier.align(Alignment.CenterStart).offset(x = (-10).dp), onClick = onClose)
+        Text(
+            title, Modifier.align(Alignment.Center).padding(horizontal = 40.dp),
+            color = Ink, fontSize = FontSizes.Title, fontWeight = FontWeight.Bold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        if (action != null) {
+            Box(Modifier.align(Alignment.CenterEnd).offset(x = 8.dp)) { action() }
         }
     }
 }

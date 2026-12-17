@@ -274,7 +274,7 @@ private fun SummaryBody(
     }
 
     AppSheet(onClose) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(title, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Heading, fontWeight = FontWeight.Bold)
                 Text(dateText, color = Muted, fontSize = FontSizes.Caption)

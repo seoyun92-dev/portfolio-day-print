@@ -8,6 +8,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.runtime.saveable.rememberSaveable
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.mark
+import dev.seoyun.dayprint.ui.common.SheetCheck
+import dev.seoyun.dayprint.ui.common.SheetHeader
 import dev.seoyun.dayprint.ui.common.CategoryMark
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -247,18 +249,13 @@ private fun BucketSheet(original: StatBucket?, data: CalendarData, viewModel: St
     var removing by remember { mutableStateOf(false) }
 
     AppSheet(onClose) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(horizontal = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconAction(IconPath.CLOSE, Muted, "취소", onClick = onClose)
-                Text(
-                    if (original == null) "분류 추가" else "분류 수정",
-                    Modifier.weight(1f), color = Ink, fontSize = FontSizes.Title, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                )
-                IconAction(IconPath.CHECK, if (name.isBlank()) Faint else Accent, "저장", enabled = name.isNotBlank(), size = 24.dp) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            SheetHeader(if (original == null) "분류 추가" else "분류 수정", onClose, action = {
+                SheetCheck("저장", name.isNotBlank()) {
                     viewModel.save(original, name, color, goal, picked, data.buckets, data.categories)
                     onClose()
                 }
-            }
+            })
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 BasicTextField(
                     name, { name = it },

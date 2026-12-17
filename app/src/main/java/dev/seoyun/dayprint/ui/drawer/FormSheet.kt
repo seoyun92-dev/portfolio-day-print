@@ -42,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.Group
+import dev.seoyun.dayprint.ui.common.SheetCheck
+import dev.seoyun.dayprint.ui.common.SheetHeader
 import dev.seoyun.dayprint.ui.common.AppSheet
 import dev.seoyun.dayprint.ui.common.ColorPicker
 import dev.seoyun.dayprint.ui.common.Heart
@@ -109,15 +111,9 @@ internal fun FormSheet(
     val canSave = name.isNotBlank() && (!isCategory || parentId != null)
 
     AppSheet(onClose) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.95f).padding(horizontal = 16.dp)) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconAction(IconPath.CLOSE, Muted, "취소", Modifier.offset(x = (-15).dp), onClick = onClose)
-                Text(
-                    if (isNew) "$kind 추가" else "$kind 수정",
-                    Modifier.weight(1f).padding(horizontal = 12.dp),
-                    fontSize = FontSizes.Title, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                )
-                IconAction(IconPath.CHECK, if (canSave) Accent else Faint, "저장", Modifier.offset(x = 13.dp), enabled = canSave, size = 24.dp) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            SheetHeader(if (isNew) "$kind 추가" else "$kind 수정", onClose, modifier = Modifier.padding(bottom = 4.dp), action = {
+                SheetCheck("저장", canSave) {
                     val parent = parentId
                     if (!isCategory) {
                         viewModel.saveGroup(form.group, name, parent, color)
@@ -126,7 +122,7 @@ internal fun FormSheet(
                     }
                     onClose()
                 }
-            }
+            })
 
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Row(

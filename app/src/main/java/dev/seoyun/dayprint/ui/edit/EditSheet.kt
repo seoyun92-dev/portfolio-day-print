@@ -3,6 +3,13 @@ package dev.seoyun.dayprint.ui.edit
 import dev.seoyun.dayprint.ui.theme.FontSizes
 import dev.seoyun.dayprint.ui.theme.Sat
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,6 +69,7 @@ import dev.seoyun.dayprint.data.RepeatUnit
 import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.data.monthDayBit
 import dev.seoyun.dayprint.data.toLunar
+import dev.seoyun.dayprint.ui.common.SheetHeader
 import dev.seoyun.dayprint.ui.common.AppSheet
 import dev.seoyun.dayprint.ui.common.ChoiceSheet
 import dev.seoyun.dayprint.ui.common.DeleteSheet
@@ -105,335 +113,335 @@ fun EditSheet(viewModel: EditViewModel) {
     val color = colorOf(category?.color)
 
     AppSheet(viewModel::close) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.95f).padding(horizontal = 16.dp)) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconAction(IconPath.CLOSE, Muted, "취소", Modifier.offset(x = (-15).dp)) { viewModel.close() }
-                Text(
-                    if (draft.original == null) "할일 추가" else "할일 수정",
-                    Modifier.weight(1f).padding(horizontal = 12.dp),
-                    fontSize = FontSizes.Title, fontWeight = FontWeight.Bold,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                IconAction(IconPath.CHECK, if (draft.title.isBlank()) Faint else Accent, "저장", Modifier.offset(x = 13.dp), size = 24.dp) { viewModel.save() }
-            }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            SheetHeader(
+                if (draft.original == null) "할일 추가" else "할일 수정", viewModel::close,
+                modifier = Modifier.padding(bottom = 4.dp),
+                action = { SheetCheck("저장", draft.title.isNotBlank()) { viewModel.save() } },
+            )
 
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                // 제목. 왼쪽 동그라미로 완료 (새 할일에는 없음)
-                Row(
-                    Modifier.fillMaxWidth().underline(Accent, 1.5.dp).padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        .padding(bottom = if (draft.original != null) 72.dp else 0.dp), // 삭제 버튼 높이만큼 비워 마지막 줄이 가려지지 않게
                 ) {
-                    if (draft.original != null) Check(draft.done, color, 18, viewModel::toggleDone)
-                    Field(
-                        draft.title, { value -> viewModel.update { it.copy(title = value) } }, "할일 이름",
-                        Modifier.weight(1f),
-                        TextStyle(color = Ink, fontSize = FontSizes.Heading, fontWeight = FontWeight.Bold),
-                    )
-                }
-
-                // 카테고리: 누르면 아래 줄들을 밀면서 목록이 펼쳐짐
-                Line9("카테고리", open = categoryOpen, onClick = { categoryOpen = !categoryOpen }) {
-                    // 카테고리 없이 그룹만 고른 경우 (지워진 그룹이면 없음)
-                    val groupPath = draft.groupId?.let { id ->
-                        pickItems.firstOrNull { it.choice == null && it.path.last().first == id }?.path?.joinToString(" › ") { it.second }
+                    // 제목. 왼쪽 동그라미로 완료 (새 할일에는 없음)
+                    Row(
+                        Modifier.fillMaxWidth().underline(Accent, 1.5.dp).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (draft.original != null) Check(draft.done, color, 18, viewModel::toggleDone)
+                        Field(
+                            draft.title, { value -> viewModel.update { it.copy(title = value) } }, "할일 이름",
+                            Modifier.weight(1f),
+                            TextStyle(color = Ink, fontSize = FontSizes.Heading, fontWeight = FontWeight.Bold),
+                        )
                     }
-                    if (category != null) {
-                        CategoryMark(category.icon, color)
-                        Value(category.label)
-                    } else if (groupPath != null) {
-                        Value("$groupPath › 카테고리 없음", Ink)
-                    } else {
-                        Value("없음", Faint)
+
+                    // 카테고리: 누르면 아래 줄들을 밀면서 목록이 펼쳐짐
+                    Line9("카테고리", open = categoryOpen, onClick = { categoryOpen = !categoryOpen }) {
+                        // 카테고리 없이 그룹만 고른 경우 (지워진 그룹이면 없음)
+                        val groupPath = draft.groupId?.let { id ->
+                            pickItems.firstOrNull { it.choice == null && it.path.last().first == id }?.path?.joinToString(" › ") { it.second }
+                        }
+                        if (category != null) {
+                            CategoryMark(category.icon, color)
+                            Value(category.label)
+                        } else if (groupPath != null) {
+                            Value("$groupPath › 카테고리 없음", Ink)
+                        } else {
+                            Value("없음", Faint)
+                        }
                     }
-                }
-                AnimatedVisibility(categoryOpen) {
-                    Column(Modifier.fillMaxWidth().underline(Line).padding(vertical = 4.dp)) {
-                        // 처음엔 1차 그룹만. 고른 카테고리나 그룹이 있는 곳은 펼쳐 둠
-                        var opened by remember {
-                            val chosen = category?.groups?.map { it.first }
-                                ?: pickItems.firstOrNull { it.choice == null && it.path.last().first == draft.groupId }?.path?.map { it.first }
-                            mutableStateOf(chosen.orEmpty().toSet())
-                        }
-                        var query by remember { mutableStateOf("") }
-                        val shown = pickMatches(pickItems, query) // 검색 중이면 보일 그룹·카테고리 id (접힘과 상관없이), 아니면 null
-                        PickSearch(query, { query = it }, "카테고리 검색")
+                    AnimatedVisibility(categoryOpen) {
+                        Column(Modifier.fillMaxWidth().underline(Line).padding(vertical = 4.dp)) {
+                            // 처음엔 1차 그룹만. 고른 카테고리나 그룹이 있는 곳은 펼쳐 둠
+                            var opened by remember {
+                                val chosen = category?.groups?.map { it.first }
+                                    ?: pickItems.firstOrNull { it.choice == null && it.path.last().first == draft.groupId }?.path?.map { it.first }
+                                mutableStateOf(chosen.orEmpty().toSet())
+                            }
+                            var query by remember { mutableStateOf("") }
+                            val shown = pickMatches(pickItems, query) // 검색 중이면 보일 그룹·카테고리 id (접힘과 상관없이), 아니면 null
+                            PickSearch(query, { query = it }, "카테고리 검색")
 
-                        @Composable
-                        fun PickRow(level: Int, selected: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .background(if (selected) lerp(Surface, Accent, 0.08f) else Color.Transparent)
-                                    .clickable(onClick = onClick)
-                                    .padding(start = (8 + level * 16).dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                content = content,
-                            )
-                        }
+                            @Composable
+                            fun PickRow(level: Int, selected: Boolean, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .background(if (selected) lerp(Surface, Accent, 0.08f) else Color.Transparent)
+                                        .clickable(onClick = onClick)
+                                        .padding(start = (8 + level * 16).dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    content = content,
+                                )
+                            }
 
-                        fun choose(categoryId: String?, groupId: String? = null) {
-                            // 주 카테고리·주 그룹으로 고른 것은 태그에서 뺌
-                            viewModel.update { it.copy(categoryId = categoryId, groupId = groupId, extraCategoryIds = it.extraCategoryIds - listOfNotNull(categoryId, groupId)) }
-                            categoryOpen = false
-                        }
+                            fun choose(categoryId: String?, groupId: String? = null) {
+                                // 주 카테고리·주 그룹으로 고른 것은 태그에서 뺌
+                                viewModel.update { it.copy(categoryId = categoryId, groupId = groupId, extraCategoryIds = it.extraCategoryIds - listOfNotNull(categoryId, groupId)) }
+                                categoryOpen = false
+                            }
 
-                        if (shown == null) PickRow(0, draft.categoryId == null && draft.groupId == null, { choose(null) }) {
-                            Box(Modifier.size(13.dp))
-                            Text("없음", color = Muted, fontSize = FontSizes.Body)
-                        }
-                        // 그룹 줄은 누르면 그 그룹만 고르고, 화살표는 접고 펴기. 카테고리 줄은 그 카테고리를 고름
-                        pickItems.forEach { item ->
-                            val choice = item.choice
-                            if (choice == null) {
-                                val id = item.path.last().first
-                                val ancestors = item.path.dropLast(1)
-                                if (shown?.let { id in it } ?: ancestors.all { it.first in opened }) {
-                                    val open = id in opened || shown != null
-                                    PickRow(item.path.size - 1, draft.categoryId == null && draft.groupId == id, { choose(null, id) }) {
-                                        Box(Modifier.clickable { opened = if (open) opened - id else opened + id }.padding(4.dp)) {
-                                            LineIcon(if (open) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
+                            if (shown == null) PickRow(0, draft.categoryId == null && draft.groupId == null, { choose(null) }) {
+                                Box(Modifier.size(13.dp))
+                                Text("없음", color = Muted, fontSize = FontSizes.Body)
+                            }
+                            // 그룹 줄은 누르면 그 그룹만 고르고, 화살표는 접고 펴기. 카테고리 줄은 그 카테고리를 고름
+                            pickItems.forEach { item ->
+                                val choice = item.choice
+                                if (choice == null) {
+                                    val id = item.path.last().first
+                                    val ancestors = item.path.dropLast(1)
+                                    if (shown?.let { id in it } ?: ancestors.all { it.first in opened }) {
+                                        val open = id in opened || shown != null
+                                        PickRow(item.path.size - 1, draft.categoryId == null && draft.groupId == id, { choose(null, id) }) {
+                                            Box(Modifier.clickable { opened = if (open) opened - id else opened + id }.padding(4.dp)) {
+                                                LineIcon(if (open) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
+                                            }
+                                            Text(item.path.last().second, color = Ink, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold)
                                         }
-                                        Text(item.path.last().second, color = Ink, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold)
+                                    }
+                                } else if (shown?.let { choice.id in it } ?: item.path.all { it.first in opened }) {
+                                    PickRow(item.path.size, choice.id == draft.categoryId, { choose(choice.id) }) {
+                                        CategoryMark(choice.icon, colorOf(choice.color))
+                                        Text(choice.name, color = Ink, fontSize = FontSizes.Body)
                                     }
                                 }
-                            } else if (shown?.let { choice.id in it } ?: item.path.all { it.first in opened }) {
-                                PickRow(item.path.size, choice.id == draft.categoryId, { choose(choice.id) }) {
-                                    CategoryMark(choice.icon, colorOf(choice.color))
-                                    Text(choice.name, color = Ink, fontSize = FontSizes.Body)
-                                }
                             }
                         }
                     }
-                }
 
-                // 태그: 주 카테고리 말고 같이 걸치는 카테고리·그룹을 여러 개 붙임 (색·통계는 주 카테고리 기준)
-                val tags = categories.filter { it.id in draft.extraCategoryIds }
-                val tagGroups = pickItems.filter { it.choice == null && it.path.last().first in draft.extraCategoryIds }
-                Line9("태그", open = tagOpen, onClick = { tagOpen = !tagOpen }) {
-                    if (tags.isEmpty() && tagGroups.isEmpty()) {
-                        Value("없음", Faint)
-                    } else {
-                        tags.forEach { CategoryMark(it.icon, colorOf(it.color)) }
-                        Value((tags.map { it.name } + tagGroups.map { it.path.last().second }).joinToString(", "))
+                    // 태그: 주 카테고리 말고 같이 걸치는 카테고리·그룹을 여러 개 붙임 (색·통계는 주 카테고리 기준)
+                    val tags = categories.filter { it.id in draft.extraCategoryIds }
+                    val tagGroups = pickItems.filter { it.choice == null && it.path.last().first in draft.extraCategoryIds }
+                    Line9("태그", open = tagOpen, onClick = { tagOpen = !tagOpen }) {
+                        if (tags.isEmpty() && tagGroups.isEmpty()) {
+                            Value("없음", Faint)
+                        } else {
+                            tags.forEach { CategoryMark(it.icon, colorOf(it.color)) }
+                            Value((tags.map { it.name } + tagGroups.map { it.path.last().second }).joinToString(", "))
+                        }
                     }
-                }
-                AnimatedVisibility(tagOpen) {
-                    Column(Modifier.fillMaxWidth().underline(Line).padding(vertical = 4.dp)) {
-                        // 카테고리 고르는 곳과 같이 처음엔 1차 그룹만. 이미 붙인 태그가 있는 곳은 펼쳐 둠
-                        var opened by remember {
-                            val chosen = pickItems.flatMap { item ->
+                    AnimatedVisibility(tagOpen) {
+                        Column(Modifier.fillMaxWidth().underline(Line).padding(vertical = 4.dp)) {
+                            // 카테고리 고르는 곳과 같이 처음엔 1차 그룹만. 이미 붙인 태그가 있는 곳은 펼쳐 둠
+                            var opened by remember {
+                                val chosen = pickItems.flatMap { item ->
+                                    val choice = item.choice
+                                    when {
+                                        choice != null && choice.id in draft.extraCategoryIds -> choice.groups.map { it.first }
+                                        choice == null && item.path.last().first in draft.extraCategoryIds -> item.path.dropLast(1).map { it.first }
+                                        else -> emptyList()
+                                    }
+                                }
+                                mutableStateOf(chosen.toSet())
+                            }
+                            var query by remember { mutableStateOf("") }
+                            val shown = pickMatches(pickItems, query)
+                            PickSearch(query, { query = it }, "태그 검색")
+
+                            fun toggleTag(id: String, on: Boolean) = viewModel.update {
+                                it.copy(extraCategoryIds = if (on) it.extraCategoryIds - id else it.extraCategoryIds + id)
+                            }
+
+                            pickItems.forEach { item ->
                                 val choice = item.choice
-                                when {
-                                    choice != null && choice.id in draft.extraCategoryIds -> choice.groups.map { it.first }
-                                    choice == null && item.path.last().first in draft.extraCategoryIds -> item.path.dropLast(1).map { it.first }
-                                    else -> emptyList()
-                                }
-                            }
-                            mutableStateOf(chosen.toSet())
-                        }
-                        var query by remember { mutableStateOf("") }
-                        val shown = pickMatches(pickItems, query)
-                        PickSearch(query, { query = it }, "태그 검색")
-
-                        fun toggleTag(id: String, on: Boolean) = viewModel.update {
-                            it.copy(extraCategoryIds = if (on) it.extraCategoryIds - id else it.extraCategoryIds + id)
-                        }
-
-                        pickItems.forEach { item ->
-                            val choice = item.choice
-                            if (choice == null) {
-                                // 그룹도 태그로 붙일 수 있음. 주 그룹으로 고른 그룹은 접고 펴기만
-                                val id = item.path.last().first
-                                if (shown?.let { id in it } ?: item.path.dropLast(1).all { it.first in opened }) {
-                                    val open = id in opened || shown != null
-                                    val selectable = id != draft.groupId || draft.categoryId != null
-                                    val on = id in draft.extraCategoryIds
+                                if (choice == null) {
+                                    // 그룹도 태그로 붙일 수 있음. 주 그룹으로 고른 그룹은 접고 펴기만
+                                    val id = item.path.last().first
+                                    if (shown?.let { id in it } ?: item.path.dropLast(1).all { it.first in opened }) {
+                                        val open = id in opened || shown != null
+                                        val selectable = id != draft.groupId || draft.categoryId != null
+                                        val on = id in draft.extraCategoryIds
+                                        Row(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .background(if (on) lerp(Surface, Accent, 0.08f) else Color.Transparent)
+                                                .then(if (selectable) Modifier.clickable { toggleTag(id, on) } else Modifier)
+                                                .padding(start = (8 + (item.path.size - 1) * 16).dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Box(Modifier.clickable { opened = if (open) opened - id else opened + id }.padding(4.dp)) {
+                                                LineIcon(if (open) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
+                                            }
+                                            Text(
+                                                item.path.last().second, Modifier.weight(1f),
+                                                color = if (selectable) Ink else Muted, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold,
+                                            )
+                                            if (on) LineIcon(IconPath.CHECK, Accent, size = 14.dp)
+                                        }
+                                    }
+                                } else if (choice.id != draft.categoryId && (shown?.let { choice.id in it } ?: item.path.all { it.first in opened })) {
+                                    val on = choice.id in draft.extraCategoryIds
                                     Row(
                                         Modifier
                                             .fillMaxWidth()
                                             .background(if (on) lerp(Surface, Accent, 0.08f) else Color.Transparent)
-                                            .then(if (selectable) Modifier.clickable { toggleTag(id, on) } else Modifier)
-                                            .padding(start = (8 + (item.path.size - 1) * 16).dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
+                                            .clickable { toggleTag(choice.id, on) }
+                                            .padding(start = (8 + item.path.size * 16).dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Box(Modifier.clickable { opened = if (open) opened - id else opened + id }.padding(4.dp)) {
-                                            LineIcon(if (open) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
-                                        }
-                                        Text(
-                                            item.path.last().second, Modifier.weight(1f),
-                                            color = if (selectable) Ink else Muted, fontSize = FontSizes.Body, fontWeight = FontWeight.Bold,
-                                        )
+                                        CategoryMark(choice.icon, colorOf(choice.color))
+                                        Text(choice.name, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Body)
                                         if (on) LineIcon(IconPath.CHECK, Accent, size = 14.dp)
                                     }
                                 }
-                            } else if (choice.id != draft.categoryId && (shown?.let { choice.id in it } ?: item.path.all { it.first in opened })) {
-                                val on = choice.id in draft.extraCategoryIds
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .background(if (on) lerp(Surface, Accent, 0.08f) else Color.Transparent)
-                                        .clickable { toggleTag(choice.id, on) }
-                                        .padding(start = (8 + item.path.size * 16).dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    CategoryMark(choice.icon, colorOf(choice.color))
-                                    Text(choice.name, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Body)
-                                    if (on) LineIcon(IconPath.CHECK, Accent, size = 14.dp)
-                                }
                             }
                         }
                     }
-                }
 
-                // 하루종일·시간은 날짜와 합침. 토글은 하루에서만
-                val start = draft.startMin
-                val allDay = draft.allDay || start == null
-                Line9("날짜 및 시간", divider = false) {
-                    Choice("하루", draft.dateType == DateType.DAY) {
-                        // 하루를 고르면 하루종일이 기본
-                        viewModel.update { it.copy(dateType = DateType.DAY, allDay = it.allDay || it.startMin == null) }
-                    }
-                    // 여러 구간으로 쪼개진 계획은 여기서 시간을 못 고침
-                    if (draft.dateType == DateType.DAY && !draft.splitPlan) {
-                        Toggle(allDay) { on ->
-                            viewModel.update {
-                                if (on) {
-                                    it.copy(allDay = true)
-                                } else {
-                                    // 끄면 지금 시각부터 1시간
-                                    val now = LocalTime.now()
-                                    val from = it.startMin ?: minOf(now.hour * 60 + now.minute, 24 * 60 - 10)
-                                    it.copy(allDay = false, startMin = from, endMin = it.endMin ?: minOf(from + 60, 24 * 60))
-                                }
-                            }
+                    // 하루종일·시간은 날짜와 합침. 토글은 하루에서만
+                    val start = draft.startMin
+                    val allDay = draft.allDay || start == null
+                    Line9("날짜 및 시간", divider = false) {
+                        Choice("하루", draft.dateType == DateType.DAY) {
+                            // 하루를 고르면 하루종일이 기본
+                            viewModel.update { it.copy(dateType = DateType.DAY, allDay = it.allDay || it.startMin == null) }
                         }
-                    }
-                    Choice("기간", draft.dateType == DateType.RANGE) {
-                        viewModel.update {
-                            // 기간에는 시간이 없음
-                            if (it.dateType == DateType.RANGE) it
-                            else it.copy(dateType = DateType.RANGE, endDate = maxOf(it.date, it.endDate), allDay = true, startMin = null, endMin = null)
-                        }
-                    }
-                    Choice("언젠가", draft.someday) { if (!draft.someday) viewModel.update { it.copy(dateType = DateType.KEEP) } }
-                }
-                val timed = draft.dateType == DateType.DAY && !allDay && start != null && !draft.splitPlan
-                when (draft.dateType) {
-                    DateType.DAY -> Line9(
-                        when {
-                            !draft.repeating -> ""
-                            draft.repeatUnit == RepeatUnit.YEARLY -> "기준일"
-                            else -> "시작일"
-                        },
-                        divider = !timed,
-                        onClick = if (timed) null else ({ picker = Picker.DATE }),
-                    ) {
-                        // 시간이 보이면 날짜와 시간을 따로 눌러 고름 (줄 오른쪽 끝에 맞춤)
-                        Value(dateText(draft.date), onClick = if (timed) ({ picker = Picker.DATE }) else null)
-                        if (timed && start != null) {
-                            Row(
-                                Modifier.padding(start = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Value(clock(start)) { picker = Picker.START_TIME }
-                                Value("\u2013", Muted)
-                                Value(draft.endMin?.let(::clock) ?: "끝 시간") { picker = Picker.END_TIME }
-                            }
-                        }
-                    }
-                    DateType.RANGE -> Line9("", onClick = { picker = Picker.RANGE }) {
-                        Value("${dateText(draft.date)} \u2013 ${dateText(draft.endDate)}")
-                    }
-                    else -> Line9("") {
-                        Choice("따라오는 할일", draft.dateType == DateType.FOLLOW) { viewModel.update { it.copy(dateType = DateType.FOLLOW) } }
-                        Choice("모아둔 할일", draft.dateType == DateType.KEEP) { viewModel.update { it.copy(dateType = DateType.KEEP) } }
-                    }
-                }
-                if (timed) {
-                    // 끝 시간을 조금씩 밀고 당기기. 누를 때마다 쌓임
-                    Row(
-                        Modifier.fillMaxWidth().underline(Line).padding(bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        listOf(-30, -10, 10, 30).forEach { step ->
-                            TimeChip(if (step > 0) "+$step" else "\u2212${-step}", Modifier.weight(1f), color = Ink) {
+                        // 여러 구간으로 쪼개진 계획은 여기서 시간을 못 고침
+                        if (draft.dateType == DateType.DAY && !draft.splitPlan) {
+                            Toggle(allDay) { on ->
                                 viewModel.update {
-                                    val from = it.startMin ?: return@update it
-                                    val end = (it.endMin ?: (from + 60)) + step
-                                    it.copy(endMin = end.coerceIn(minOf(from + 10, 24 * 60), 24 * 60))
+                                    if (on) {
+                                        it.copy(allDay = true)
+                                    } else {
+                                        // 끄면 지금 시각부터 1시간
+                                        val now = LocalTime.now()
+                                        val from = it.startMin ?: minOf(now.hour * 60 + now.minute, 24 * 60 - 10)
+                                        it.copy(allDay = false, startMin = from, endMin = it.endMin ?: minOf(from + 60, 24 * 60))
+                                    }
+                                }
+                            }
+                        }
+                        Choice("기간", draft.dateType == DateType.RANGE) {
+                            viewModel.update {
+                                // 기간에는 시간이 없음
+                                if (it.dateType == DateType.RANGE) it
+                                else it.copy(dateType = DateType.RANGE, endDate = maxOf(it.date, it.endDate), allDay = true, startMin = null, endMin = null)
+                            }
+                        }
+                        Choice("언젠가", draft.someday) { if (!draft.someday) viewModel.update { it.copy(dateType = DateType.KEEP) } }
+                    }
+                    val timed = draft.dateType == DateType.DAY && !allDay && start != null && !draft.splitPlan
+                    when (draft.dateType) {
+                        DateType.DAY -> Line9(
+                            when {
+                                !draft.repeating -> ""
+                                draft.repeatUnit == RepeatUnit.YEARLY -> "기준일"
+                                else -> "시작일"
+                            },
+                            divider = !timed,
+                            onClick = if (timed) null else ({ picker = Picker.DATE }),
+                        ) {
+                            // 시간이 보이면 날짜와 시간을 따로 눌러 고름 (줄 오른쪽 끝에 맞춤)
+                            Value(dateText(draft.date), onClick = if (timed) ({ picker = Picker.DATE }) else null)
+                            if (timed && start != null) {
+                                Row(
+                                    Modifier.padding(start = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Value(clock(start)) { picker = Picker.START_TIME }
+                                    Value("\u2013", Muted)
+                                    Value(draft.endMin?.let(::clock) ?: "끝 시간") { picker = Picker.END_TIME }
+                                }
+                            }
+                        }
+                        DateType.RANGE -> Line9("", onClick = { picker = Picker.RANGE }) {
+                            Value("${dateText(draft.date)} \u2013 ${dateText(draft.endDate)}")
+                        }
+                        else -> Line9("") {
+                            Choice("따라오는 할일", draft.dateType == DateType.FOLLOW) { viewModel.update { it.copy(dateType = DateType.FOLLOW) } }
+                            Choice("모아둔 할일", draft.dateType == DateType.KEEP) { viewModel.update { it.copy(dateType = DateType.KEEP) } }
+                        }
+                    }
+                    if (timed) {
+                        // 끝 시간을 조금씩 밀고 당기기. 누를 때마다 쌓임
+                        Row(
+                            Modifier.fillMaxWidth().underline(Line).padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(-30, -10, 10, 30).forEach { step ->
+                                TimeChip(if (step > 0) "+$step" else "\u2212${-step}", Modifier.weight(1f), color = Ink) {
+                                    viewModel.update {
+                                        val from = it.startMin ?: return@update it
+                                        val end = (it.endMin ?: (from + 60)) + step
+                                        it.copy(endMin = end.coerceIn(minOf(from + 10, 24 * 60), 24 * 60))
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                if (draft.dateType == DateType.DAY && draft.splitPlan) {
-                    // 계획에서 색칠하다 쪼개진 시간: 여기서는 고치지 않음
-                    val first = draft.blocks.first().startMin
-                    val last = draft.blocks.maxOfOrNull { it.endMin ?: it.startMin } ?: first
-                    Line9("시간", divider = false) {
-                        Value("${clock(first)} \u2013 ${clock(last)} \u00b7 ${draft.blocks.size}구간", Ink)
-                    }
-                    Text(
-                        "여러 구간은 계획에서 칠한 구간을 바꿔 주세요",
-                        Modifier.fillMaxWidth().underline(Line).padding(bottom = 10.dp),
-                        color = Muted, fontSize = FontSizes.Caption,
-                    )
-                }
-
-                if (draft.dateType == DateType.DAY) RepeatLines(viewModel, draft) { picker = it }
-                if (!draft.someday) Line9("D-DAY로 표시") { Toggle(draft.isDday) { on -> viewModel.update { it.copy(isDday = on) } } }
-
-                Row(Modifier.fillMaxWidth().underline(Line).padding(vertical = 11.dp)) {
-                    Text("메모", Modifier.width(72.dp), color = Muted, fontSize = FontSizes.Caption)
-                    Field(
-                        draft.memo, { value -> viewModel.update { it.copy(memo = value) } }, "메모 적기",
-                        Modifier.weight(1f), TextStyle(color = Ink, fontSize = FontSizes.Body), singleLine = false,
-                    )
-                }
-
-                // 세부할일
-                Column(Modifier.padding(top = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row {
-                        Text("세부할일", Modifier.weight(1f), color = Muted, fontSize = FontSizes.Caption)
-                        if (draft.subtasks.isNotEmpty()) {
-                            Text(
-                                "${draft.subtasks.count { it.done }}/${draft.subtasks.size}",
-                                color = Accent, fontSize = FontSizes.Caption, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
-                            )
+                    if (draft.dateType == DateType.DAY && draft.splitPlan) {
+                        // 계획에서 색칠하다 쪼개진 시간: 여기서는 고치지 않음
+                        val first = draft.blocks.first().startMin
+                        val last = draft.blocks.maxOfOrNull { it.endMin ?: it.startMin } ?: first
+                        Line9("시간", divider = false) {
+                            Value("${clock(first)} \u2013 ${clock(last)} \u00b7 ${draft.blocks.size}구간", Ink)
                         }
+                        Text(
+                            "여러 구간은 계획에서 칠한 구간을 바꿔 주세요",
+                            Modifier.fillMaxWidth().underline(Line).padding(bottom = 10.dp),
+                            color = Muted, fontSize = FontSizes.Caption,
+                        )
                     }
-                    draft.subtasks.forEach { subtask ->
-                        key(subtask.id) {
-                            SubtaskLine(
-                                viewModel, subtask, color,
-                                autoFocus = subtask.id == focusSubtask,
-                                onFocused = { focusSubtask = null },
-                                onNext = { focusSubtask = viewModel.addSubtask(after = subtask.id) },
-                            )
-                        }
-                    }
-                    Text(
-                        "+ 세부할일 추가",
-                        Modifier.fillMaxWidth().clickable { focusSubtask = viewModel.addSubtask() }.padding(start = 23.dp, top = 6.dp, bottom = 6.dp),
-                        color = Accent, fontSize = FontSizes.Caption,
-                    )
-                }
-            }
 
-            // 삭제는 내용이 늘어나도 항상 아래 같은 자리에
-            if (draft.original != null) {
-                IconAction(
-                    IconPath.TRASH, Bad, "할일 삭제",
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(top = 8.dp, bottom = 16.dp)
-                        .background(Bad.copy(alpha = 0.12f), CircleShape),
-                    size = 22.dp, touch = 52.dp,
-                ) { picker = Picker.DELETE }
+                    if (draft.dateType == DateType.DAY) RepeatLines(viewModel, draft) { picker = it }
+                    if (!draft.someday) Line9("D-DAY로 표시") { Toggle(draft.isDday) { on -> viewModel.update { it.copy(isDday = on) } } }
+
+                    Row(Modifier.fillMaxWidth().underline(Line).padding(vertical = 11.dp)) {
+                        Text("메모", Modifier.width(72.dp), color = Muted, fontSize = FontSizes.Caption)
+                        Field(
+                            draft.memo, { value -> viewModel.update { it.copy(memo = value) } }, "메모 적기",
+                            Modifier.weight(1f), TextStyle(color = Ink, fontSize = FontSizes.Body), singleLine = false,
+                        )
+                    }
+
+                    // 세부할일
+                    Column(Modifier.padding(top = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row {
+                            Text("세부할일", Modifier.weight(1f), color = Muted, fontSize = FontSizes.Caption)
+                            if (draft.subtasks.isNotEmpty()) {
+                                Text(
+                                    "${draft.subtasks.count { it.done }}/${draft.subtasks.size}",
+                                    color = Accent, fontSize = FontSizes.Caption, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                        }
+                        draft.subtasks.forEach { subtask ->
+                            key(subtask.id) {
+                                SubtaskLine(
+                                    viewModel, subtask, color,
+                                    autoFocus = subtask.id == focusSubtask,
+                                    onFocused = { focusSubtask = null },
+                                    onNext = { focusSubtask = viewModel.addSubtask(after = subtask.id) },
+                                )
+                            }
+                        }
+                        Text(
+                            "+ 세부할일 추가",
+                            Modifier.fillMaxWidth().clickable { focusSubtask = viewModel.addSubtask() }.padding(start = 23.dp, top = 6.dp, bottom = 6.dp),
+                            color = Accent, fontSize = FontSizes.Caption,
+                        )
+                    }
+                }
+                // 삭제는 내용 위에 떠서 항상 아래 같은 자리에 (양옆 내용이 비지 않게 겹쳐 보임)
+                if (draft.original != null) {
+                    IconAction(
+                        IconPath.TRASH, Bad, "할일 삭제",
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 16.dp)
+                            .background(Surface, CircleShape)
+                            .background(Bad.copy(alpha = 0.12f), CircleShape),
+                        size = 22.dp, touch = 52.dp,
+                    ) { picker = Picker.DELETE }
+                }
             }
         }
     }
@@ -754,7 +762,7 @@ private fun Modifier.underline(color: Color, width: Dp = 1.dp) = drawBehind {
 }
 
 // 시작·끝을 한 시트에서. 시작을 바꾸면 길이는 그대로, 처음 고르면 1시간
-@OptIn(ExperimentalMaterial3Api::class)
+// 위: 시작·끝 한 줄, 아래: 오전/오후가 숫자 왼쪽에 있는 12시간제 시계 (50% 높이 안에 들어가게 작게)
 @Composable
 private fun TimeSheet(startMin: Int?, endMin: Int?, endFirst: Boolean, onClose: () -> Unit, onPick: (Int, Int) -> Unit) {
     var start by remember { mutableStateOf(startMin ?: 9 * 60) }
@@ -762,7 +770,6 @@ private fun TimeSheet(startMin: Int?, endMin: Int?, endFirst: Boolean, onClose: 
         mutableStateOf(if (startMin != null && endMin != null && endMin > startMin) endMin - startMin else 60)
     }
     var onEnd by remember { mutableStateOf(endFirst) }
-    var reset by remember { mutableStateOf(0) } // 길이 버튼을 누르면 시계를 다시 맞춤
     val end = (start + length).coerceIn(0, 24 * 60)
     ModalSheet(
         "시간",
@@ -774,49 +781,161 @@ private fun TimeSheet(startMin: Int?, endMin: Int?, endFirst: Boolean, onClose: 
                 onClose()
             }
         },
+        scroll = false,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TimeTab("시작", start, !onEnd, Modifier.weight(1f)) { onEnd = false }
             TimeTab("끝", end, onEnd, Modifier.weight(1f)) { onEnd = true }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("30분" to 30, "1시간" to 60, "2시간" to 120, "3시간" to 180).forEach { (label, minutes) ->
-                TimeChip(label, Modifier.weight(1f), selected = length == minutes) {
-                    length = minutes
-                    reset++
+        // 숫자와 시계를 한 묶음으로 탭 아래 남은 공간의 세로 가운데에. 시작↔끝을 바꾸면 시계는 시(時) 고르기부터 다시
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            key(onEnd) {
+                Clock(if (onEnd) end else start) { picked ->
+                    if (!onEnd) start = picked
+                    // 끝에서 00:00 은 24:00
+                    else length = (if (picked == 0) 24 * 60 else picked) - start
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
-            key(onEnd, reset) {
-                val state = remember {
-                    val shown = if (onEnd) end else start
-                    TimePickerState((shown / 60) % 24, shown % 60, is24Hour = true)
-                }
-                LaunchedEffect(state) {
-                    snapshotFlow { state.hour * 60 + state.minute }.drop(1).collect { picked ->
-                        if (!onEnd) start = picked
-                        // 끝에서 00:00 은 24:00
-                        else length = (if (picked == 0) 24 * 60 else picked) - start
+    }
+}
+
+private enum class ClockMode { HOUR, MINUTE }
+
+private val DialSize = 184.dp
+private val DialNumberRadius = 70.dp
+
+// 12시간제 시계. 숫자 왼쪽에 오전·오후, 숫자를 누르면 시/분 고르기가 바뀌고, 시계를 누르거나 끌어서 고름 (시를 고르면 분으로 넘어감)
+@Composable
+private fun Clock(minutes: Int, onChange: (Int) -> Unit) {
+    var mode by remember { mutableStateOf(ClockMode.HOUR) }
+    val value = minutes % (24 * 60)
+    val hour24 = value / 60
+    val minute = value % 60
+    val pm = hour24 >= 12
+    val hour12 = if (hour24 % 12 == 0) 12 else hour24 % 12
+    val accentSoft = Accent.copy(alpha = 0.12f)
+
+    // 끌고 있는 동안에도 최신 값으로 계산하려고
+    val modeNow by androidx.compose.runtime.rememberUpdatedState(mode)
+    val valueNow by androidx.compose.runtime.rememberUpdatedState(value)
+    val changeNow by androidx.compose.runtime.rememberUpdatedState(onChange)
+    fun pickAt(pos: Offset, width: Int, height: Int) {
+        val dx = pos.x - width / 2f
+        val dy = pos.y - height / 2f
+        var deg = Math.toDegrees(Math.atan2(dx.toDouble(), -dy.toDouble()))
+        if (deg < 0) deg += 360.0
+        val h = valueNow / 60
+        val m = valueNow % 60
+        if (modeNow == ClockMode.HOUR) {
+            val index = Math.round(deg / 30.0).toInt() % 12
+            changeNow((index + if (h >= 12) 12 else 0) * 60 + m)
+        } else {
+            changeNow(h * 60 + Math.round(deg / 6.0).toInt() % 60)
+        }
+    }
+
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // 시 : 분 (가운데). 오전/오후는 아래 시계 판 한가운데에 있음
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ClockDigits("%02d".format(hour12), mode == ClockMode.HOUR, accentSoft) { mode = ClockMode.HOUR }
+            Text(":", color = Muted, fontSize = FontSizes.Display)
+            ClockDigits("%02d".format(minute), mode == ClockMode.MINUTE, accentSoft) { mode = ClockMode.MINUTE }
+        }
+
+        Box(
+            Modifier
+                .padding(top = 10.dp)
+                .size(DialSize)
+                .pointerInput(Unit) {
+                    detectTapGestures { pos ->
+                        pickAt(pos, size.width, size.height)
+                        if (modeNow == ClockMode.HOUR) mode = ClockMode.MINUTE
                     }
                 }
-                TimePicker(state)
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { pos -> pickAt(pos, size.width, size.height) },
+                        onDragEnd = { if (modeNow == ClockMode.HOUR) mode = ClockMode.MINUTE },
+                    ) { change, _ ->
+                        change.consume()
+                        pickAt(change.position, size.width, size.height)
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            val handDeg = if (mode == ClockMode.HOUR) (hour24 % 12) * 30.0 else minute * 6.0
+            Canvas(Modifier.fillMaxSize()) {
+                val c = center
+                drawCircle(Surface2, size.minDimension / 2, c)
+                val rad = Math.toRadians(handDeg)
+                val reach = DialNumberRadius.toPx()
+                val tip = Offset(c.x + (reach * Math.sin(rad)).toFloat(), c.y - (reach * Math.cos(rad)).toFloat())
+                drawLine(Accent, c, tip, strokeWidth = 2.dp.toPx())
+                drawCircle(Accent, 3.dp.toPx(), c)
+                drawCircle(Accent, 17.dp.toPx(), tip)
+            }
+            repeat(12) { i ->
+                val rad = Math.toRadians(i * 30.0)
+                val label = if (mode == ClockMode.HOUR) (if (i == 0) 12 else i).toString() else "%02d".format(i * 5)
+                val selected = if (mode == ClockMode.HOUR) i == hour24 % 12 else i * 5 == minute
+                Box(
+                    Modifier
+                        .offset(x = (DialNumberRadius.value * Math.sin(rad)).dp, y = (-DialNumberRadius.value * Math.cos(rad)).dp)
+                        .size(34.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, color = if (selected) Color.White else Ink, fontSize = FontSizes.Body)
+                }
+            }
+            // 오전/오후: 시계 판 한가운데 (바늘 뿌리 위)
+            Column(Modifier.size(width = 48.dp, height = 40.dp).clip(RoundedCornerShape(8.dp)).background(Surface).border(1.dp, Line, RoundedCornerShape(8.dp))) {
+                listOf("오전" to false, "오후" to true).forEach { (label, isPm) ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .background(if (pm == isPm) accentSoft else Color.Transparent)
+                            .clickable { if (pm != isPm) onChange(if (pm) value - 12 * 60 else value + 12 * 60) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, color = if (pm == isPm) Accent else Muted, fontSize = FontSizes.Caption, fontWeight = if (pm == isPm) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
+private fun ClockDigits(text: String, selected: Boolean, selectedBg: Color, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(width = 56.dp, height = 44.dp)
+            .background(if (selected) selectedBg else Surface2, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (selected) Accent else Ink, fontSize = FontSizes.Display, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+// 시작/끝 한 줄 칸: 이름과 시간이 가로로
+@Composable
 private fun TimeTab(label: String, minutes: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Column(
+    Row(
         modifier
             .clickable(onClick = onClick)
             .underline(if (selected) Accent else Line, 2.dp)
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = if (selected) Accent else Muted, fontSize = FontSizes.Caption)
-        Text(clock(minutes), color = if (selected) Accent else Ink, fontSize = FontSizes.Display, fontWeight = FontWeight.SemiBold)
+        Text(
+            clock(minutes), Modifier.padding(start = 8.dp),
+            color = if (selected) Accent else Ink, fontSize = FontSizes.Heading, fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
