@@ -16,9 +16,6 @@ const blockEnd = (b: PanelBlock) => b.endMin ?? b.startMin + 10; // 끝이 비�
 const isTarget = (b: PanelBlock, t: Target) => b.taskId === t.taskId && b.categoryId === t.categoryId;
 const lookKey = (t: Target) => (t.taskId ? `t:${t.taskId}` : `c:${t.categoryId}`);
 
-// '기타'에서 고를 수 있는 색 (폰 RoutineColors)
-const ROUTINE_COLORS = ["#E04848", "#E8713A", "#E8A93A", "#8DB33A", "#2FA37A", "#2BA6A6", "#3A9BC8", "#4A5FD0", "#7B4FE0", "#D9619A", "#9A7B4F", "#5B6B8C"];
-
 // [start, end) 를 칠한(target 이 null 이면 지운) 결과로 저장할 블록들 (폰 paint())
 export function paintBlocks(blocks: PanelBlock[], date: string, kind: Kind, start: number, end: number, target: Target | null): Change[] {
   const changes: Change[] = [];
@@ -131,9 +128,7 @@ export type Paint = ReturnType<typeof usePaint>;
 // ---- 패널
 const colorOf = (l: PanelLook | undefined) => l?.color ?? NO_CATEGORY;
 
-function Palette({ paint, panel, act }: { paint: Paint; panel: Panel; act: (a: Action) => Promise<void> }) {
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState("");
+function Palette({ paint, panel }: { paint: Paint; panel: Panel }) {
   const item = (t: Target, done = false) => {
     const look = panel.looks[lookKey(t)];
     const sel = paint.target != null && paint.target.taskId === t.taskId && paint.target.categoryId === t.categoryId && !paint.erasing;
@@ -143,38 +138,12 @@ function Palette({ paint, panel, act }: { paint: Paint; panel: Panel; act: (a: A
       </button>
     );
   };
-  const addRoutine = async () => {
-    const n = name.trim();
-    if (!n) return;
-    const used = new Set(panel.routines.map((id) => panel.looks[`c:${id}`]?.color?.toUpperCase()));
-    const color = ROUTINE_COLORS.find((c) => !used.has(c)) ?? ROUTINE_COLORS[panel.routines.length % ROUTINE_COLORS.length];
-    const id = crypto.randomUUID();
-    setName(""); setAdding(false);
-    await act({ type: "routine", id, name: n, color });
-    paint.pick({ taskId: null, categoryId: id });
-    paint.setOpen(false);
-  };
   return (
     <div className="pal">
       <h6>오늘</h6>
       {panel.today.map((x) => item({ taskId: x.taskId, categoryId: null }, x.done))}
       {panel.someday.length > 0 && <h6>언젠가</h6>}
       {panel.someday.map((id) => item({ taskId: id, categoryId: null }))}
-      <h6 className="hp">기타<button type="button" onClick={() => setAdding(!adding)} aria-label="기타 항목 추가">+</button></h6>
-      {adding && (
-        <input
-          className="padd"
-          autoFocus
-          value={name}
-          placeholder="이름"
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) void addRoutine();
-            if (e.key === "Escape") setAdding(false);
-          }}
-        />
-      )}
-      {panel.routines.map((id) => item({ taskId: null, categoryId: id }))}
     </div>
   );
 }
@@ -306,7 +275,7 @@ export function Timetable({ view, paint, setDate, act, nowMin }: {
           );
         })}
       </div>
-      {paint.open && <Palette paint={paint} panel={panel} act={act} />}
+      {paint.open && <Palette paint={paint} panel={panel} />}
       <div className="ttool">
         <button type="button" className="ptoggle" title="칠할 것 고르기" onClick={() => paint.setOpen(!paint.open)}><Svg className="ic" d={I.brush} /></button>
         {paint.erasing ? (

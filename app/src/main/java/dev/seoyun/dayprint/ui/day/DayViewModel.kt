@@ -9,8 +9,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
 import dev.seoyun.dayprint.data.AppDatabase
 import dev.seoyun.dayprint.data.BlockKind
-import dev.seoyun.dayprint.data.Category
-import dev.seoyun.dayprint.data.Group
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.data.now
 import java.time.LocalDate
@@ -21,7 +19,7 @@ import kotlinx.coroutines.launch
 // 되돌리기 한 번에 필요한 것: 바꾸기 전 모습(없던 블록이면 null)
 private data class Change(val before: TimeBlock?, val after: TimeBlock)
 
-// '기타'에서 고를 수 있는 색
+// 이름·색을 직접 정할 때 고를 수 있는 색
 val RoutineColors = listOf(
     "#E04848", "#E8713A", "#E8A93A", "#8DB33A", "#2FA37A", "#2BA6A6",
     "#3A9BC8", "#4A5FD0", "#7B4FE0", "#D9619A", "#9A7B4F", "#5B6B8C",
@@ -143,37 +141,6 @@ class DayViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
-        }
-    }
-
-    fun addRoutine(name: String, color: String, groups: List<Group>, categories: List<Category>) {
-        if (name.isBlank()) return
-        viewModelScope.launch {
-            val group = groups.firstOrNull { it.isRoutine && it.parentId == null }
-                ?: Group(name = "기타", position = groups.size, isRoutine = true).also { db.categoryDao().saveGroup(it) }
-            val count = categories.count { it.groupId == group.id }
-            val category = Category(
-                groupId = group.id, name = name.trim(),
-                color = color, position = count,
-            )
-            db.categoryDao().saveCategory(category)
-            target = PaintTarget(null, category.id)
-            erasing = false
-        }
-    }
-
-    fun editRoutine(category: Category, name: String, color: String) {
-        if (name.isBlank()) return
-        viewModelScope.launch {
-            db.categoryDao().saveCategory(category.copy(name = name.trim(), color = color, updatedAt = now()))
-        }
-    }
-
-    // 지난 기록의 이름과 색이 남도록 삭제 표시만
-    fun removeRoutine(category: Category) {
-        if (target?.categoryId == category.id) target = null
-        viewModelScope.launch {
-            db.categoryDao().saveCategory(category.copy(deleted = true, updatedAt = now()))
         }
     }
 }

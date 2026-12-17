@@ -42,7 +42,7 @@ data class Group(
     @PrimaryKey val id: String = newId(),
     val name: String,
     val parentId: String? = null,   // 2차 그룹이면 상위 그룹
-    val isRoutine: Boolean = false, // '기타' 그룹 (식사·수면·쇼츠)
+    val isRoutine: Boolean = false, // 더 이상 쓰지 않음 (예전 '기타' 그룹 표시). 동기화 때문에 열만 남김
     val position: Int = 0,
     val updatedAt: Long = now(),
     val deleted: Boolean = false,

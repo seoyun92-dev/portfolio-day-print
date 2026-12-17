@@ -94,8 +94,8 @@ internal fun FormSheet(
             listOf(group.id to group.name) +
                 data.groups.filter { it.parentId == group.id }.map { it.id to "${group.name} › ${it.name}" }
         }
-        // 2차 그룹을 가진 그룹과 '기타'는 다른 그룹 안으로 못 옮김
-        form.group != null && (data.groups.any { it.parentId == form.group.id } || (form.group.isRoutine && form.group.parentId == null)) ->
+        // 2차 그룹을 가진 그룹은 다른 그룹 안으로 못 옮김
+        form.group != null && data.groups.any { it.parentId == form.group.id } ->
             emptyList()
         form.group != null -> listOf(null to "없음 (맨 위)") + top.filter { it.id != form.group.id }.map { it.id to it.name }
         else -> emptyList() // 새 그룹은 누른 자리에 바로 만듦

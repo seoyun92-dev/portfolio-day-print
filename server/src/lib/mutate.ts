@@ -47,8 +47,6 @@ export const blockSchema = z.object({
 
 export const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("blocks"), blocks: z.array(blockSchema).min(1).max(60) }),
-  // 칠하기의 '기타'(식사·수면 등)에 항목 추가
-  z.object({ type: z.literal("routine"), id, name: z.string().trim().min(1).max(40), color: z.string().regex(/^#[0-9a-fA-F]{6}$/) }),
   z.object({ type: z.literal("toggle"), taskId: id, occDate: day.nullable() }),
   z.object({ type: z.literal("subtask"), taskId: id, occDate: day.nullable(), subtaskId: id }),
   z.object({ type: z.literal("save"), draft: draftSchema }),
@@ -127,7 +125,6 @@ export async function applyAction(db: Db, userId: string, action: Action, today:
     const w = new Writer(tx, userId, now);
     switch (action.type) {
       case "blocks": return paintBlocks(w, action.blocks);
-      case "routine": return addRoutine(w, action.id, action.name, action.color);
       case "toggle": return toggle(w, action.taskId, action.occDate);
       case "subtask": return toggleSubtask(w, action.taskId, action.occDate, action.subtaskId);
       case "save": return save(w, action.draft, today);
@@ -153,21 +150,6 @@ async function paintBlocks(w: Writer, blocks: z.infer<typeof blockSchema>[]) {
       taskId: b.taskId, categoryId: b.categoryId,
     }), b.deleted);
   }
-}
-
-// 폰 DayViewModel.addRoutine 과 같음: '기타' 그룹(없으면 만듦) 아래에 카테고리 추가
-async function addRoutine(w: Writer, categoryId: string, name: string, color: string) {
-  const { groups, categories } = await w.groupsAndCategories();
-  let group = groups.find((g) => g.isRoutine && !g.parentId);
-  if (!group) {
-    group = { id: randomUUID(), updatedAt: 0, deleted: false, name: "기타", parentId: null, isRoutine: true, position: groups.length };
-    await w.put("groups", group.id, groupData(group));
-  }
-  const category: Category = {
-    id: categoryId, updatedAt: 0, deleted: false, groupId: group.id, name: name.trim(), color,
-    position: categories.filter((c) => c.groupId === group!.id).length, bucketId: null,
-  };
-  await w.put("categories", category.id, categoryData(category));
 }
 
 // 카드의 체크 버튼. 세부할일도 모두 따라간다

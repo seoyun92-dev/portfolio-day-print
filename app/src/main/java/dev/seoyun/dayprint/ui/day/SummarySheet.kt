@@ -81,13 +81,6 @@ private fun List<TimeBlock>.minutes() = sumOf { it.end - it.startMin }
 internal fun CalendarData.categoryOf(block: TimeBlock) =
     allCategories.firstOrNull { it.id == (tasks.firstOrNull { t -> t.id == block.taskId }?.categoryId ?: block.categoryId) }
 
-// 할일 없이 '기타' 그룹의 항목만 칠한 것
-private fun CalendarData.isRoutine(block: TimeBlock): Boolean {
-    if (block.taskId != null) return false
-    val groupId = categoryOf(block)?.groupId
-    return allGroups.any { it.id == groupId && it.isRoutine }
-}
-
 private fun CalendarData.nameOf(target: PaintTarget) =
     tasks.firstOrNull { it.id == target.taskId }?.title
         ?: allCategories.firstOrNull { it.id == target.categoryId }?.name
@@ -251,9 +244,6 @@ private fun SummaryBody(
 ) {
     var level by rememberSaveable { mutableStateOf(Level.CATEGORY) }
 
-    // 기타(수면·식사 등)는 '계획 없이 한 일'에서 뺌
-    val work = done.filterNot { data.isRoutine(it) }
-
     // 분류에서 고른 것만 시간 영역에 보여 줌. 전체는 분류한 것만 (아직 분류한 게 없으면 모두)
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = picked?.takeIf { id -> data.buckets.isNotEmpty() && (id.isEmpty() || data.buckets.any { it.id == id }) }
@@ -265,7 +255,7 @@ private fun SummaryBody(
     }
     val selectedName = selected?.let { id -> data.buckets.firstOrNull { it.id == id }?.name ?: "미분류" }
     val planned = plan.map { it.subject to it.date }.toSet()
-    val unplanned = work.filter { (it.subject to it.date) !in planned }
+    val unplanned = done.filter { (it.subject to it.date) !in planned }
 
     // 그날 계획보다 오래 했는데 체크 안 한 것
     val wanted = plan.filter { it.taskId != null }.groupBy { it.subject to it.date }.mapValues { it.value.minutes() }

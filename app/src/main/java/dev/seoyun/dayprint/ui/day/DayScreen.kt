@@ -27,7 +27,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,12 +50,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -70,7 +67,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import dev.seoyun.dayprint.data.BlockKind
-import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.ui.calendar.CalendarData
@@ -81,18 +77,12 @@ import dev.seoyun.dayprint.ui.calendar.doneColors
 import dev.seoyun.dayprint.ui.calendar.events
 import dev.seoyun.dayprint.ui.calendar.fill
 import dev.seoyun.dayprint.ui.calendar.ink
-import dev.seoyun.dayprint.ui.common.ColorPicker
-import dev.seoyun.dayprint.ui.common.DeleteSheet
 import dev.seoyun.dayprint.ui.common.Heart
-import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
-import dev.seoyun.dayprint.ui.common.ModalSheet
-import dev.seoyun.dayprint.ui.common.SheetCheck
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Bg
-import dev.seoyun.dayprint.ui.theme.Faint
 import dev.seoyun.dayprint.ui.theme.Ink
 import dev.seoyun.dayprint.ui.theme.Line
 import dev.seoyun.dayprint.ui.theme.Muted
@@ -527,9 +517,6 @@ private fun pathOf(data: CalendarData, target: PaintTarget): String {
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.Palette(viewModel: DayViewModel, data: CalendarData, date: LocalDate, today: LocalDate) {
     val left = viewModel.side == BlockKind.DONE
-    var adding by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Category?>(null) }
-    var removing by remember { mutableStateOf<Category?>(null) }
     var held by remember { mutableStateOf<PaintTarget?>(null) } // 길게 눌러 말풍선을 띄운 것
 
     val todays = data.events(date, date, today).distinctBy { it.task.id }
@@ -537,8 +524,6 @@ private fun androidx.compose.foundation.layout.BoxScope.Palette(viewModel: DayVi
     val someday = data.tasks.filter {
         (it.dateType == DateType.KEEP || it.dateType == DateType.FOLLOW) && it.doneAt == null && it.id !in todayIds
     }
-    val routineGroups = data.groups.filter { it.isRoutine }.map { it.id }.toSet()
-    val routines = data.categories.filter { it.groupId in routineGroups }
 
     // 안쪽(넓은 칸 쪽) 위아래 모서리만 둥글게. 흰 카드 위라 그림자로 구분
     val shape =
@@ -584,60 +569,6 @@ private fun androidx.compose.foundation.layout.BoxScope.Palette(viewModel: DayVi
                 onHold = { held = target },
                 bubble = { if (held == target) Bubble(look.name, left, { held = null }) },
             ) { viewModel.pick(target) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { PaletteTitle("기타") }
-            Box(Modifier.size(24.dp).clickable { adding = true }, contentAlignment = Alignment.Center) {
-                LineIcon(IconPath.PLUS, Accent, size = 13.dp, strokeWidth = 2.4f)
-            }
-        }
-        routines.forEach { category ->
-            val target = PaintTarget(null, category.id)
-            val look = data.look(target)
-            PaletteItem(
-                look, viewModel.target == target, false,
-                held = held == target,
-                onHold = { held = target },
-                bubble = {
-                    if (held == target) {
-                        Bubble(look.name, left, { held = null }) {
-                            BubbleAction(IconPath.PENCIL, "수정") {
-                                editing = category
-                                held = null
-                            }
-                            BubbleAction(IconPath.TRASH, "삭제") {
-                                removing = category
-                                held = null
-                            }
-                        }
-                    }
-                },
-            ) { viewModel.pick(target) }
-        }
-    }
-
-    if (adding) {
-        // 아직 안 쓴 색을 먼저 골라 둠
-        val used = routines.map { it.color }.toSet()
-        RoutineDialog("기타 추가", "", RoutineColors.firstOrNull { it !in used } ?: RoutineColors.first(), { adding = false }) { name, color ->
-            viewModel.addRoutine(name, color, data.groups, data.categories)
-            adding = false
-        }
-    }
-    removing?.let { category ->
-        DeleteSheet(
-            "'${category.name}' 삭제",
-            "할일은 남고 '카테고리 없음'이 돼요. 지난 시간 기록은 그대로 남아요.",
-            { removing = null },
-        ) {
-            viewModel.removeRoutine(category)
-            removing = null
-        }
-    }
-    editing?.let { category ->
-        RoutineDialog("기타 수정", category.name, category.color, { editing = null }) { name, color ->
-            viewModel.editRoutine(category, name, color)
-            editing = null
         }
     }
 }
@@ -690,38 +621,6 @@ private fun Arrow(pointLeft: Boolean) {
             drawPath(path, Ink)
         },
     )
-}
-
-@Composable
-private fun BubbleAction(path: String, label: String, onClick: () -> Unit) {
-    IconAction(path, Color(0xFFC9B8FF), label, size = 14.dp, touch = 24.dp, onClick = onClick)
-}
-
-// 이름과 색 정하기
-@Composable
-private fun RoutineDialog(title: String, initialName: String, initialColor: String, onClose: () -> Unit, onSave: (String, String) -> Unit) {
-    var name by remember { mutableStateOf(initialName) }
-    var color by remember { mutableStateOf(initialColor) }
-    ModalSheet(title, onClose, action = { SheetCheck("저장", name.isNotBlank()) { onSave(name, color) } }) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            BasicTextField(
-                name, { name = it },
-                Modifier.fillMaxWidth().drawBehind {
-                    drawRect(Accent, Offset(0f, size.height - 1.5.dp.toPx()), Size(size.width, 1.5.dp.toPx()))
-                }.padding(vertical = 8.dp),
-                singleLine = true,
-                textStyle = TextStyle(color = Ink, fontSize = 15.sp),
-                cursorBrush = SolidColor(Accent),
-                decorationBox = { field ->
-                    Box {
-                        if (name.isEmpty()) Text("예: 식사, 수면", color = Faint, fontSize = 15.sp)
-                        field()
-                    }
-                },
-            )
-            ColorPicker(color, { color = it })
-        }
-    }
 }
 
 @Composable

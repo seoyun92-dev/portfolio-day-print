@@ -324,16 +324,6 @@ describe("타임테이블 칠하기와 월 보기", () => {
     expect(v.panel.plan).toEqual([]);
   });
 
-  it("routine 액션: 기타 그룹을 만들고 카테고리를 넣는다. 두 번째는 같은 그룹에", async () => {
-    await act({ type: "routine", id: "c1", name: "식사", color: "#3fb0c9" });
-    await act({ type: "routine", id: "c2", name: "수면", color: "#6d4fd6" });
-    const v = await view();
-    expect(v.panel.routines).toEqual(["c1", "c2"]);
-    expect(v.panel.looks["c:c1"]).toEqual({ name: "식사", color: "#3fb0c9", path: "기타" });
-    const snap = await loadSnapshot(db, U, TODAY, TODAY);
-    expect(snap.groups.filter((g) => g.isRoutine)).toHaveLength(1);
-  });
-
   it("월 보기: 기간·하루종일·시간·따라오는 할일 막대와 줄 배치, 주가 바뀌면 끊김", async () => {
     await seed(
       task("기간", { dateType: "RANGE", startDate: "2026-12-10", endDate: "2026-12-16", allDay: true }),

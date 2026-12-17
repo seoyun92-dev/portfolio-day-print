@@ -13,7 +13,7 @@ suspend fun AppDatabase.seedSampleIfEmpty() {
 private suspend fun AppDatabase.insertDefaults() {
     val dev = Group(name = "개발", position = 0)
     val work = Group(name = "회사", position = 1)
-    val etc = Group(name = "기타", position = 2, isRoutine = true)
+    val etc = Group(name = "기타", position = 2)
     listOf(dev, work, etc).forEach { categoryDao().saveGroup(it) }
 
     listOf(

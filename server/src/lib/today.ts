@@ -53,7 +53,6 @@ export interface Panel {
   looks: Record<string, PanelLook>; // "t:할일id" · "c:카테고리id"
   today: { taskId: string; done: boolean }[]; // 오늘 칠할 것
   someday: string[]; // 언젠가 할일 id
-  routines: string[]; // 기타 카테고리 id
 }
 
 export interface TodayView {
@@ -356,11 +355,8 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
   const todayPalette = [...new Map([...items.map((x) => x.v)].map((v) => [v.taskId, v.done])).entries()].map(([taskId, done]) => ({ taskId, done }));
   const todayIds = new Set(todayPalette.map((x) => x.taskId));
   const somedayIds = tasks.filter((t) => (t.dateType === "KEEP" || t.dateType === "FOLLOW") && t.doneAt == null && !todayIds.has(t.id)).map((t) => t.id);
-  const routineGroupIds = new Set(groups.filter((g) => g.isRoutine).map((g) => g.id));
-  const routineIds = categories.filter((c) => routineGroupIds.has(c.groupId)).map((c) => c.id);
   for (const x of todayPalette) lookTask(x.taskId);
   for (const id of somedayIds) lookTask(id);
-  for (const id of routineIds) lookCategory(id);
 
   // 사이드바 서랍의 숫자: 그룹(1차는 그 아래 2차 포함)별 오늘 할일 수
   const counts: Record<string, number> = {};
@@ -382,7 +378,7 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
     date,
     realToday,
     drawer,
-    panel: { plan: planBlocks, done: doneBlocks, looks, today: todayPalette, someday: somedayIds, routines: routineIds },
+    panel: { plan: planBlocks, done: doneBlocks, looks, today: todayPalette, someday: somedayIds },
     counts,
     tabs: groups.filter((g) => !g.parentId).map((g) => ({
       id: g.id,

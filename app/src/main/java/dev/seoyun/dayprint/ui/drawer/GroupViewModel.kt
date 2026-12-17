@@ -36,16 +36,13 @@ class GroupViewModel(application: Application) : AndroidViewModel(application) {
     // original 이 null 이면 새로 만들기. 옮기거나 새로 만든 것은 맨 뒤에 둔다
     fun saveGroup(original: Group?, name: String, parentId: String?) = viewModelScope.launch {
         val groups = data.value.groups
-        val parent = groups.firstOrNull { it.id == parentId }
         val position = if (original != null && original.parentId == parentId) {
             original.position
         } else {
             (groups.filter { it.parentId == parentId }.maxOfOrNull { it.position } ?: -1) + 1
         }
-        // '기타' 안에 둔 그룹은 기타로 취급
-        val routine = parent?.isRoutine ?: (original?.parentId == null && original?.isRoutine == true)
         val base = original ?: Group(name = name)
-        dao.saveGroup(base.copy(name = name.trim(), parentId = parentId, isRoutine = routine, position = position, updatedAt = now()))
+        dao.saveGroup(base.copy(name = name.trim(), parentId = parentId, position = position, updatedAt = now()))
     }
 
     fun saveCategory(original: Category?, name: String, color: String, groupId: String) = viewModelScope.launch {

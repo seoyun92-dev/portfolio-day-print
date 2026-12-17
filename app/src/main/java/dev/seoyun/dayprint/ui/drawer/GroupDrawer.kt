@@ -154,12 +154,7 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
                                 if (!open) toggle() // 새로 넣은 것이 보이게
                                 form = Form(isCategory = true, parentId = group.id, canChooseKind = group.parentId == null)
                             }
-                            // '기타' 그룹은 지울 수 없음
-                            if (group.isRoutine && group.parentId == null) {
-                                Box(Modifier.size(30.dp))
-                            } else {
-                                EditIcon(IconPath.CLOSE, "삭제", Bad) { deleting = Form(group = group, isCategory = false, parentId = group.parentId) }
-                            }
+                            EditIcon(IconPath.CLOSE, "삭제", Bad) { deleting = Form(group = group, isCategory = false, parentId = group.parentId) }
                         } else {
                             Count(all.sumOf { data.openCounts[it.id] ?: 0 } + (children + group).sumOf { data.groupCounts[it.id] ?: 0 })
                         }
@@ -189,8 +184,8 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
 
     form?.let { target ->
         val group = target.group
-        // 새로 만들 때와 '기타' 그룹은 삭제 없음
-        val removable = target.category != null || (group != null && !(group.isRoutine && group.parentId == null))
+        // 새로 만들 때는 삭제 없음
+        val removable = target.category != null || group != null
         FormSheet(target, data, viewModel, onDelete = if (removable) ({ deleting = target }) else null) { form = null }
     }
 
