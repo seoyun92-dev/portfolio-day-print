@@ -86,6 +86,7 @@ import dev.seoyun.dayprint.ui.today.DayNames
 import dev.seoyun.dayprint.ui.today.colorOf
 import dev.seoyun.dayprint.ui.today.repeatName
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.flow.drop
 
 private enum class Picker { DATE, RANGE, UNTIL, MOVE, START_TIME, END_TIME, DELETE }
@@ -287,82 +288,104 @@ fun EditSheet(viewModel: EditViewModel) {
                     }
                 }
 
-                Line9("날짜", divider = false) {
-                    Choice("언젠가", draft.someday) { if (!draft.someday) viewModel.update { it.copy(dateType = DateType.FOLLOW) } }
-                    Choice("하루", draft.dateType == DateType.DAY) { viewModel.update { it.copy(dateType = DateType.DAY) } }
-                    Choice("기간", draft.dateType == DateType.RANGE) {
-                        viewModel.update { it.copy(dateType = DateType.RANGE, endDate = maxOf(it.date, it.endDate)) }
+                // 하루종일·시간은 날짜와 합침. 토글은 하루에서만
+                val start = draft.startMin
+                val allDay = draft.allDay || start == null
+                Line9("날짜 및 시간", divider = false) {
+                    Choice("하루", draft.dateType == DateType.DAY) {
+                        // 하루를 고르면 하루종일이 기본
+                        viewModel.update { it.copy(dateType = DateType.DAY, allDay = it.allDay || it.startMin == null) }
                     }
+                    // 여러 구간으로 쪼개진 계획은 여기서 시간을 못 고침
+                    if (draft.dateType == DateType.DAY && !draft.splitPlan) {
+                        Toggle(allDay) { on ->
+                            viewModel.update {
+                                if (on) {
+                                    it.copy(allDay = true)
+                                } else {
+                                    // 끄면 지금 시각부터 1시간
+                                    val now = LocalTime.now()
+                                    val from = it.startMin ?: minOf(now.hour * 60 + now.minute, 24 * 60 - 10)
+                                    it.copy(allDay = false, startMin = from, endMin = it.endMin ?: minOf(from + 60, 24 * 60))
+                                }
+                            }
+                        }
+                    }
+                    Choice("기간", draft.dateType == DateType.RANGE) {
+                        viewModel.update {
+                            // 기간에는 시간이 없음
+                            if (it.dateType == DateType.RANGE) it
+                            else it.copy(dateType = DateType.RANGE, endDate = maxOf(it.date, it.endDate), allDay = true, startMin = null, endMin = null)
+                        }
+                    }
+                    Choice("언젠가", draft.someday) { if (!draft.someday) viewModel.update { it.copy(dateType = DateType.KEEP) } }
                 }
+                val timed = draft.dateType == DateType.DAY && !allDay && start != null && !draft.splitPlan
                 when (draft.dateType) {
                     DateType.DAY -> Line9(
                         when {
                             !draft.repeating -> ""
                             draft.repeatUnit == RepeatUnit.YEARLY -> "기준일"
                             else -> "시작일"
-                        }, onClick = { picker = Picker.DATE }) {
-                        Value(dateText(draft.date))
+                        },
+                        divider = !timed,
+                        onClick = if (timed) null else ({ picker = Picker.DATE }),
+                    ) {
+                        // 시간이 보이면 날짜와 시간을 따로 눌러 고름 (줄 오른쪽 끝에 맞춤)
+                        Value(dateText(draft.date), onClick = if (timed) ({ picker = Picker.DATE }) else null)
+                        if (timed && start != null) {
+                            Row(
+                                Modifier.padding(start = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Value(clock(start)) { picker = Picker.START_TIME }
+                                Value("\u2013", Muted)
+                                Value(draft.endMin?.let(::clock) ?: "끝 시간") { picker = Picker.END_TIME }
+                            }
+                        }
                     }
                     DateType.RANGE -> Line9("", onClick = { picker = Picker.RANGE }) {
-                        Value("${dateText(draft.date)} – ${dateText(draft.endDate)}")
+                        Value("${dateText(draft.date)} \u2013 ${dateText(draft.endDate)}")
                     }
                     else -> Line9("") {
                         Choice("따라오는 할일", draft.dateType == DateType.FOLLOW) { viewModel.update { it.copy(dateType = DateType.FOLLOW) } }
                         Choice("모아둔 할일", draft.dateType == DateType.KEEP) { viewModel.update { it.copy(dateType = DateType.KEEP) } }
                     }
                 }
-
-                if (draft.dateType == DateType.DAY) RepeatLines(viewModel, draft) { picker = it }
-
-                if (!draft.someday) {
-                    // 시간을 안 정한 할일은 곧 하루종일
-                    val start = draft.startMin
-                    val allDay = draft.allDay || start == null
-                    if (draft.splitPlan) {
-                        // 계획에서 색칠하다 쪼개진 시간: 여기서는 고치지 않음
-                        val first = draft.blocks.first().startMin
-                        val last = draft.blocks.maxOfOrNull { it.endMin ?: it.startMin } ?: first
-                        Line9("시간", divider = false) {
-                            Value("${clock(first)} – ${clock(last)} · ${draft.blocks.size}구간", Ink)
-                        }
-                        Text(
-                            "여러 구간은 계획에서 칠한 구간을 바꿔 주세요",
-                            Modifier.fillMaxWidth().underline(Line).padding(bottom = 10.dp),
-                            color = Muted, fontSize = FontSizes.Caption,
-                        )
-                    } else {
-                    Line9("하루종일") {
-                        Toggle(allDay) { on ->
-                            viewModel.update { it.copy(allDay = on) }
-                            if (!on) picker = Picker.START_TIME // 끄면 바로 시간 고르기
-                        }
-                    }
-                    if (!allDay && start != null) {
-                        Line9("시간", divider = false) {
-                            Value(clock(start)) { picker = Picker.START_TIME }
-                            Value("–", Muted)
-                            Value(draft.endMin?.let(::clock) ?: "끝 시간") { picker = Picker.END_TIME }
-                            CloseButton { viewModel.update { it.copy(startMin = null, endMin = null) } }
-                        }
-                        // 끝 시간을 조금씩 밀고 당기기. 누를 때마다 쌓임
-                        Row(
-                            Modifier.fillMaxWidth().underline(Line).padding(bottom = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            listOf(-30, -10, 10, 30).forEach { step ->
-                                TimeChip(if (step > 0) "+$step" else "−${-step}", Modifier.weight(1f), color = Ink) {
-                                    viewModel.update {
-                                        val from = it.startMin ?: return@update it
-                                        val end = (it.endMin ?: (from + 60)) + step
-                                        it.copy(endMin = end.coerceIn(minOf(from + 10, 24 * 60), 24 * 60))
-                                    }
+                if (timed) {
+                    // 끝 시간을 조금씩 밀고 당기기. 누를 때마다 쌓임
+                    Row(
+                        Modifier.fillMaxWidth().underline(Line).padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf(-30, -10, 10, 30).forEach { step ->
+                            TimeChip(if (step > 0) "+$step" else "\u2212${-step}", Modifier.weight(1f), color = Ink) {
+                                viewModel.update {
+                                    val from = it.startMin ?: return@update it
+                                    val end = (it.endMin ?: (from + 60)) + step
+                                    it.copy(endMin = end.coerceIn(minOf(from + 10, 24 * 60), 24 * 60))
                                 }
                             }
                         }
                     }
-                    }
-                    Line9("D-DAY로 표시") { Toggle(draft.isDday) { on -> viewModel.update { it.copy(isDday = on) } } }
                 }
+                if (draft.dateType == DateType.DAY && draft.splitPlan) {
+                    // 계획에서 색칠하다 쪼개진 시간: 여기서는 고치지 않음
+                    val first = draft.blocks.first().startMin
+                    val last = draft.blocks.maxOfOrNull { it.endMin ?: it.startMin } ?: first
+                    Line9("시간", divider = false) {
+                        Value("${clock(first)} \u2013 ${clock(last)} \u00b7 ${draft.blocks.size}구간", Ink)
+                    }
+                    Text(
+                        "여러 구간은 계획에서 칠한 구간을 바꿔 주세요",
+                        Modifier.fillMaxWidth().underline(Line).padding(bottom = 10.dp),
+                        color = Muted, fontSize = FontSizes.Caption,
+                    )
+                }
+
+                if (draft.dateType == DateType.DAY) RepeatLines(viewModel, draft) { picker = it }
+                if (!draft.someday) Line9("D-DAY로 표시") { Toggle(draft.isDday) { on -> viewModel.update { it.copy(isDday = on) } } }
 
                 Row(Modifier.fillMaxWidth().underline(Line).padding(vertical = 11.dp)) {
                     Text("메모", Modifier.width(72.dp), color = Muted, fontSize = FontSizes.Caption)

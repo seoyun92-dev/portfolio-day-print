@@ -80,7 +80,8 @@ fun TimelineList(
     focusKey: String? = null, // 칠하고 돌아온 카드 (할일 key, 카테고리 블록은 "cat:블록id"). 목록에 나타나면 그 카드로 스크롤
     onFocused: () -> Unit = {},
 ) {
-    val all = remember(state.open, state.finished, state.canceled) { state.open + state.finished + state.canceled }
+    // 취소한 할일은 타임라인에 섞지 않고 맨 아래 '취소' 영역에 따로 보여 줌 (언젠가처럼 시간 열에 "취소" 글자)
+    val all = remember(state.open, state.finished) { state.open + state.finished }
     val slots = remember(all, state.catBlocks) {
         (all.filter { it.timed }
             .flatMap { item -> item.segments.mapIndexed { i, block -> Slot(item, block, i + 1, item.segments.size) } } +
@@ -144,6 +145,12 @@ fun TimelineList(
             item { SectionTitle("언젠가", bottom.size) }
             items(bottom, key = { "later:${it.key}" }) { item ->
                 LabelRow("언젠가", item, today, viewModel, onEdit, showWhen = item.task.dateType == DateType.FOLLOW)
+            }
+        }
+        if (state.canceled.isNotEmpty()) {
+            item { SectionTitle("취소", state.canceled.size) }
+            items(state.canceled, key = { "canceled:${it.key}" }) { item ->
+                LabelRow("취소", item, today, viewModel, onEdit, showWhen = false)
             }
         }
     }

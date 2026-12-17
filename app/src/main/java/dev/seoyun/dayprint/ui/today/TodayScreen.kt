@@ -562,6 +562,7 @@ fun QuickAdd(hint: String, onAdd: (String) -> Unit, onDetail: (String) -> Unit, 
         Modifier
             .weight(1f)
             .fillMaxHeight()
+            .offset(y = 4.dp) // 입력줄을 조금 아래로 (보관함 버튼 위치는 그대로)
             .drawBehind { drawRect(Accent, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx())) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
