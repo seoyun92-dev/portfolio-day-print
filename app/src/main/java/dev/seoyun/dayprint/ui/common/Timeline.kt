@@ -24,6 +24,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.data.extraIds
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.Occurrence
@@ -92,6 +93,7 @@ class CardMaker(private val data: CalendarData, private val rows: List<TimeBlock
         return TaskItem(
             task, cat, grp, own, plan, occurrence, data.groups.firstOrNull { it.id == grp?.parentId },
             planCount = plans.size.coerceAtLeast(1), planEnd = lastEndOf(plans),
+            extras = task.extraIds.mapNotNull { id -> data.categories.firstOrNull { it.id == id } }.filter { it.id != task.categoryId },
         )
     }
 }

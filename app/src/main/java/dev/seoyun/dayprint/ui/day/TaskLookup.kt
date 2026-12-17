@@ -1,5 +1,6 @@
 package dev.seoyun.dayprint.ui.day
 
+import dev.seoyun.dayprint.data.extraIds
 import dev.seoyun.dayprint.data.repeats
 import dev.seoyun.dayprint.ui.calendar.CalendarData
 import dev.seoyun.dayprint.ui.calendar.events
@@ -20,7 +21,10 @@ internal fun itemOf(data: CalendarData, todayState: TodayState, date: LocalDate,
     if (occurrence != null) subtasks = subtasks.map { it.copy(done = it.id in occurrence.checkedIds) }
     val category = data.categories.firstOrNull { it.id == task.categoryId }
     val group = data.groups.firstOrNull { it.id == category?.groupId }
-    return TaskItem(task, category, group, subtasks, null, occurrence, data.groups.firstOrNull { it.id == group?.parentId })
+    return TaskItem(
+        task, category, group, subtasks, null, occurrence, data.groups.firstOrNull { it.id == group?.parentId },
+        extras = task.extraIds.mapNotNull { id -> data.categories.firstOrNull { it.id == id } }.filter { it.id != task.categoryId },
+    )
 }
 
 // 숫자를 세로로 맞춰 보는 곳: 언제나 두 자리 "02h 05m"

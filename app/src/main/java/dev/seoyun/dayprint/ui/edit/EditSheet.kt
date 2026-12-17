@@ -97,6 +97,7 @@ fun EditSheet(viewModel: EditViewModel) {
     val pickItems by viewModel.pickItems.collectAsState()
     var picker by remember { mutableStateOf<Picker?>(null) }
     var categoryOpen by remember { mutableStateOf(draft.original == null && draft.groupId != null) } // 탭에서 온 그룹이 있으면 목록을 열어 둠
+    var tagOpen by remember { mutableStateOf(false) }
     var focusSubtask by remember { mutableStateOf<String?>(null) } // 방금 추가한 세부할일
     val category = categories.firstOrNull { it.id == draft.categoryId }
     val color = colorOf(category?.color)
@@ -167,7 +168,8 @@ fun EditSheet(viewModel: EditViewModel) {
                         }
 
                         fun choose(categoryId: String?, groupId: String? = null) {
-                            viewModel.update { it.copy(categoryId = categoryId, groupId = groupId) }
+                            // 주 카테고리로 고른 것은 태그에서 뺌
+                            viewModel.update { it.copy(categoryId = categoryId, groupId = groupId, extraCategoryIds = it.extraCategoryIds - listOfNotNull(categoryId)) }
                             categoryOpen = false
                         }
 
@@ -194,6 +196,50 @@ fun EditSheet(viewModel: EditViewModel) {
                                 PickRow(item.path.size, choice.id == draft.categoryId, { choose(choice.id) }) {
                                     Heart(listOf(colorOf(choice.color)))
                                     Text(choice.name, color = Ink, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 태그: 주 카테고리 말고 같이 걸치는 카테고리를 여러 개 붙임 (색·통계는 주 카테고리 기준)
+                val tags = categories.filter { it.id in draft.extraCategoryIds }
+                Line9("태그", open = tagOpen, onClick = { tagOpen = !tagOpen }) {
+                    if (tags.isEmpty()) {
+                        Value("없음", Faint)
+                    } else {
+                        tags.forEach { Heart(listOf(colorOf(it.color))) }
+                        Value(tags.joinToString(", ") { it.name })
+                    }
+                }
+                AnimatedVisibility(tagOpen) {
+                    Column(Modifier.fillMaxWidth().underline(Line).padding(vertical = 4.dp)) {
+                        pickItems.forEach { item ->
+                            val choice = item.choice
+                            if (choice == null) {
+                                Text(
+                                    item.path.last().second,
+                                    Modifier.padding(start = (8 + (item.path.size - 1) * 16).dp, top = 9.dp, bottom = 5.dp),
+                                    color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                )
+                            } else if (choice.id != draft.categoryId) {
+                                val on = choice.id in draft.extraCategoryIds
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .background(if (on) lerp(Surface, Accent, 0.08f) else Color.Transparent)
+                                        .clickable {
+                                            viewModel.update {
+                                                it.copy(extraCategoryIds = if (on) it.extraCategoryIds - choice.id else it.extraCategoryIds + choice.id)
+                                            }
+                                        }
+                                        .padding(start = (8 + item.path.size * 16).dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Heart(listOf(colorOf(choice.color)))
+                                    Text(choice.name, Modifier.weight(1f), color = Ink, fontSize = 13.sp)
+                                    if (on) LineIcon(IconPath.CHECK, Accent, size = 14.dp)
                                 }
                             }
                         }

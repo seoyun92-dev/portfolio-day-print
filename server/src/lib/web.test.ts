@@ -26,7 +26,7 @@ const TZ = 540;
 const U = "me";
 
 const taskBase = {
-  categoryId: null, groupId: null, title: "", memo: "", dateType: "DAY", startDate: null, endDate: null, followSince: null,
+  categoryId: null, groupId: null, extraCategoryIds: "", title: "", memo: "", dateType: "DAY", startDate: null, endDate: null, followSince: null,
   allDay: false, remindAt: null, isDday: false, isPinned: false, doneAt: null, repeatUnit: "NONE", repeatDays: 0,
   lunar: false, repeatFrom: null, repeatUntil: null, repeatStartMin: null, repeatEndMin: null,
 };

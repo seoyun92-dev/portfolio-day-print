@@ -56,6 +56,7 @@ data class TaskDraft(
     val memo: String,
     val subtasks: List<Subtask>,
     val groupId: String? = null, // 카테고리 없이 그룹까지만 고른 값 (카테고리를 고르면 쓰지 않음)
+    val extraCategoryIds: List<String> = emptyList(), // 태그처럼 붙인 보조 카테고리 (주 카테고리는 제외)
     val done: Boolean = false,
     val removed: List<Subtask> = emptyList(),
     val originalSubtasks: List<Subtask> = emptyList(),
@@ -166,6 +167,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         val shownAllDay = if (task.repeats && occurrence != null) shownStart == null else task.allDay
         draft = TaskDraft(
             original = task, today = today, title = task.title, categoryId = task.categoryId, groupId = task.groupId,
+            extraCategoryIds = task.extraCategoryIds.split(",").filter { it.isNotBlank() },
             dateType = task.dateType, date = date, endDate = task.endDate ?: date, allDay = shownAllDay,
             startMin = shownStart,
             endMin = shownEnd, isDday = task.isDday, memo = task.memo,
@@ -256,6 +258,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
                     title = d.title.trim(),
                     categoryId = d.categoryId,
                     groupId = d.groupId.takeIf { d.categoryId == null },
+                    extraCategoryIds = d.extraCategoryIds.filter { it != d.categoryId }.joinToString(","),
                     memo = d.memo.trim(),
                     dateType = d.dateType,
                     startDate = if (d.someday) null else d.date,
@@ -392,6 +395,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         }
         draft = TaskDraft(
             original = null, today = today, title = source.title, categoryId = source.categoryId, groupId = source.groupId,
+            extraCategoryIds = source.extraCategoryIds.split(",").filter { it.isNotBlank() },
             dateType = if (range) DateType.RANGE else DateType.DAY, date = date,
             // 기간 할일은 길이를 그대로
             endDate = if (range) date.plusDays(ChronoUnit.DAYS.between(start, end)) else date,

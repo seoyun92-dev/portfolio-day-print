@@ -47,7 +47,7 @@ object SyncJson {
     fun of(t: Task) = item(
         "tasks", t.id, t.updatedAt, t.deleted,
         JSONObject()
-            .put("categoryId", nul(t.categoryId)).put("groupId", nul(t.groupId)).put("title", t.title).put("memo", t.memo)
+            .put("categoryId", nul(t.categoryId)).put("groupId", nul(t.groupId)).put("extraCategoryIds", t.extraCategoryIds).put("title", t.title).put("memo", t.memo)
             .put("dateType", t.dateType.name)
             .put("startDate", nul(t.startDate?.toString())).put("endDate", nul(t.endDate?.toString()))
             .put("followSince", nul(t.followSince?.toString()))
@@ -97,7 +97,7 @@ object SyncJson {
     )
 
     fun task(id: String, at: Long, deleted: Boolean, d: JSONObject) = Task(
-        id = id, categoryId = d.str("categoryId"), groupId = d.str("groupId"), title = d.getString("title"), memo = d.optString("memo", ""),
+        id = id, categoryId = d.str("categoryId"), groupId = d.str("groupId"), extraCategoryIds = d.optString("extraCategoryIds", ""), title = d.getString("title"), memo = d.optString("memo", ""),
         dateType = DateType.valueOf(d.getString("dateType")),
         startDate = d.date("startDate"), endDate = d.date("endDate"), followSince = d.date("followSince"),
         allDay = d.optBoolean("allDay", false), remindAt = d.long("remindAt"),

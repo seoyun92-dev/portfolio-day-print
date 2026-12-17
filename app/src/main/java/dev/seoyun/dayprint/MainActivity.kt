@@ -26,6 +26,7 @@ import androidx.activity.viewModels
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -51,6 +52,7 @@ import dev.seoyun.dayprint.ui.common.BulkBars
 import dev.seoyun.dayprint.ui.common.BulkSelection
 import dev.seoyun.dayprint.ui.common.LocalBulk
 import dev.seoyun.dayprint.ui.common.MainTab
+import dev.seoyun.dayprint.ui.common.LocalOpenCategory
 import dev.seoyun.dayprint.ui.common.LocalOpenMenu
 import dev.seoyun.dayprint.ui.common.LocalPaintTask
 import dev.seoyun.dayprint.ui.day.DayScreen
@@ -102,6 +104,10 @@ class MainActivity : ComponentActivity() {
                 val bulk = remember { BulkSelection() } // 여러 카드 일괄 편집의 선택 상태 (TaskCard 를 쓰는 모든 화면이 같이 씀)
                 val pickItems by editViewModel.pickItems.collectAsState()
                 var categoryId by rememberSaveable { mutableStateOf<String?>(null) } // 열어 둔 카테고리 모아보기
+                // 모아보기에서 카드의 #태그로 다른 모아보기에 갔을 때, 뒤로 가기로 돌아갈 직전 것들 (쉼표로 이은 id)
+                var categoryBack by rememberSaveable { mutableStateOf("") }
+                // 모아보기를 나가면(어디서든 categoryId 가 비면) 기록도 비움
+                LaunchedEffect(categoryId) { if (categoryId == null) categoryBack = "" }
                 // 월 보기에서 날짜를 눌러 온 오늘 탭이면 뒤로가기로 월 보기에 돌아감
                 var fromMonth by rememberSaveable { mutableStateOf(false) }
                 // 오늘 탭과 캘린더는 보던 날짜를 이어받음
@@ -159,6 +165,12 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 CompositionLocalProvider(
                     LocalOpenMenu provides { scope.launch { drawer.open() } },
+                    LocalOpenCategory provides { id ->
+                        val current = categoryId
+                        // 모아보기 안에서 갈아탈 때만 직전 것을 쌓음 (탭 화면에서 처음 들어갈 때는 쌓지 않음)
+                        if (current != null && current != id) categoryBack = (categoryBack.split(",").filter { it.isNotEmpty() } + current).joinToString(",")
+                        categoryId = id
+                    },
                     LocalBulk provides bulk,
                     LocalHeaderActions provides headerActions,
                     LocalCopyTask provides { item, date, edit ->
@@ -205,10 +217,12 @@ class MainActivity : ComponentActivity() {
                             GroupDrawer(
                                 groupViewModel, open = drawer.isOpen,
                                 onCategory = {
+                                    categoryBack = ""
                                     categoryId = it.id
                                     scope.launch { drawer.close() }
                                 },
                                 onGroup = {
+                                    categoryBack = ""
                                     categoryId = it.id // 카테고리·그룹 id 는 겹치지 않음
                                     scope.launch { drawer.close() }
                                 },
@@ -231,7 +245,16 @@ class MainActivity : ComponentActivity() {
                             val data by calendarViewModel.data.collectAsState()
                             BucketScreen(data, statViewModel) { bucketsOpen = false }
                         } else if (opened != null || openedGroup != null) {
-                            BackHandler { categoryId = null }
+                            BackHandler {
+                                // 직전 모아보기가 있으면 그리로, 없으면 탭 화면으로
+                                val back = categoryBack.split(",").filter { it.isNotEmpty() }
+                                if (back.isEmpty()) {
+                                    categoryId = null
+                                } else {
+                                    categoryId = back.last()
+                                    categoryBack = back.dropLast(1).joinToString(",")
+                                }
+                            }
                             val data by calendarViewModel.data.collectAsState()
                             val rows by dayViewModel.rows.collectAsState()
                             CategoryScreen(

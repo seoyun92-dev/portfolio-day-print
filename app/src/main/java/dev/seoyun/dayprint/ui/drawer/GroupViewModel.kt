@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
+import dev.seoyun.dayprint.data.extraIds
 import dev.seoyun.dayprint.data.AppDatabase
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.Group
@@ -28,7 +29,7 @@ class GroupViewModel(application: Application) : AndroidViewModel(application) {
         val open = tasks.filter { it.doneAt == null }
         GroupData(
             groups, categories,
-            open.mapNotNull { it.categoryId }.groupingBy { it }.eachCount(),
+            open.flatMap { listOfNotNull(it.categoryId) + it.extraIds.filter { id -> id != it.categoryId } }.groupingBy { it }.eachCount(),
             open.filter { it.categoryId == null }.mapNotNull { it.groupId }.groupingBy { it }.eachCount(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GroupData())

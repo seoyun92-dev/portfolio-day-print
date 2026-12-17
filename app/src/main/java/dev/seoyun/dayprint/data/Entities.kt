@@ -78,6 +78,8 @@ data class Task(
     @PrimaryKey val id: String = newId(),
     val categoryId: String? = null,
     @ColumnInfo(defaultValue = "NULL") val groupId: String? = null, // 카테고리 없이 그룹까지만 고른 할일. 카테고리가 있으면 쓰지 않음
+    // 태그처럼 붙이는 보조 카테고리. id 를 쉼표로 이어 저장 ("" 이면 없음). 색·통계는 주 카테고리(categoryId) 기준
+    @ColumnInfo(defaultValue = "") val extraCategoryIds: String = "",
     val title: String,
     val memo: String = "",
     val dateType: DateType,
@@ -100,6 +102,9 @@ data class Task(
     val updatedAt: Long = now(),
     val deleted: Boolean = false,
 )
+
+// 태그처럼 붙인 보조 카테고리 id 들 (주 카테고리는 categoryId)
+val Task.extraIds: List<String> get() = extraCategoryIds.split(",").filter { it.isNotBlank() }
 
 // 반복 할일의 회차 중 '손댄 것'만 저장: 완료, 이번만 삭제, 날짜 변경
 @Entity(tableName = "occurrences", indices = [Index("taskId")])

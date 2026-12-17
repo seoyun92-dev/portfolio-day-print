@@ -1,5 +1,10 @@
 package dev.seoyun.dayprint.ui.today
 
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.TextUnit
 import dev.seoyun.dayprint.data.TimeBlock
@@ -64,6 +69,7 @@ import dev.seoyun.dayprint.data.RepeatUnit
 import dev.seoyun.dayprint.data.Subtask
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
+import dev.seoyun.dayprint.ui.common.LocalOpenCategory
 import dev.seoyun.dayprint.ui.common.LocalPaintTask
 import dev.seoyun.dayprint.ui.theme.Accent
 import dev.seoyun.dayprint.ui.theme.Faint
@@ -140,6 +146,7 @@ fun TaskCard(
     var copying by remember { mutableStateOf(false) }
     val copyTask = LocalCopyTask.current
     val paintTask = LocalPaintTask.current
+    val openCategory = LocalOpenCategory.current
     if (copying) {
         // ✓ 는 고른 날에 바로 복사, 왼쪽 글자는 내용을 고친 뒤 추가
         val from = item.dueDate ?: item.task.startDate ?: today
@@ -201,8 +208,22 @@ fun TaskCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (hasRibbon) RibbonTag(item.category?.name ?: "카테고리 없음", color, Modifier.offset(x = (-8).dp))
+                // #그룹 뒤에 #태그(보조 카테고리)를 이어 붙임. 누르면 그 그룹·카테고리 모아보기로.
+                // 태그 글자색은 그 카테고리 색(리본 글씨와 같은 농도)
+                val tagLine = buildAnnotatedString {
+                    fun hashtag(name: String, id: String, color: Color) {
+                        if (length > 0) append(" ")
+                        // 스타일을 안 주면 Material3 가 기본 링크 모양(대표색+밑줄)을 입힘. 색은 고정하고 밑줄은 끔
+                        val styles = TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.None))
+                        withLink(LinkAnnotation.Clickable(id, styles) { openCategory(id) }) { append("#" + name.replace(" ", "")) }
+                    }
+                    // 카테고리 없이 그룹만 고른 할일도 #그룹
+                    item.topGroup?.let { hashtag(it.name, it.id, Faint) }
+                    item.group?.let { hashtag(it.name, it.id, Faint) }
+                    item.extras.forEach { hashtag(it.name, it.id, lerp(Ink, colorOf(it.color), 0.55f)) }
+                }
                 Text(
-                    groupTags(item.topGroup?.name, item.group?.name), // 카테고리 없이 그룹만 고른 할일도 #그룹
+                    tagLine,
                     Modifier.weight(1f).padding(end = 6.dp),
                     color = Faint, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )

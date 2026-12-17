@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.seoyun.dayprint.data.extraIds
 import dev.seoyun.dayprint.data.AppDatabase
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.Category
@@ -49,6 +50,7 @@ data class TaskItem(
     val planCount: Int = 1, // 그날 계획 구간 수 (색칠하다 쪼개지면 2 이상)
     val planEnd: Int? = null, // 구간이 여러 개일 때 마지막 구간의 끝 (하나라도 끝이 없으면 null)
     val plans: List<TimeBlock> = emptyList(), // 그날 계획 구간들 (이른 순). 타임라인 보기에서 구간마다 카드를 그림
+    val extras: List<Category> = emptyList(), // 태그처럼 붙인 보조 카테고리
 ) {
     // 타임라인에 그릴 구간들. 구간이 여럿이면 전부, 아니면 plan 하나(반복 규칙의 시간도 포함), 시간이 없으면 빈 목록
     val segments: List<TimeBlock> get() = if (plans.size > 1) plans else listOfNotNull(plan)
@@ -193,6 +195,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             return TaskItem(
                 task, category, group, own, plan, occurrence, groupById[group?.parentId],
                 planCount = plans.size.coerceAtLeast(1), planEnd = lastEndOf(plans), plans = plans,
+                extras = task.extraIds.mapNotNull { categoryById[it] }.filter { it.id != task.categoryId },
             )
         }
 

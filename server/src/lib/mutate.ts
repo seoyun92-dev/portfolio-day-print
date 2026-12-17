@@ -212,7 +212,7 @@ async function remove(w: Writer, taskId: string) {
 }
 
 const newTask = (title: string, dateType: Task["dateType"]): Task => ({
-  id: randomUUID(), updatedAt: 0, deleted: false, categoryId: null, groupId: null, title, memo: "", dateType,
+  id: randomUUID(), updatedAt: 0, deleted: false, categoryId: null, groupId: null, extraCategoryIds: "", title, memo: "", dateType,
   startDate: null, endDate: null, followSince: null, allDay: false, remindAt: null, isDday: false, isPinned: false,
   doneAt: null, repeatUnit: "NONE", repeatDays: 0, lunar: false, repeatFrom: null, repeatUntil: null,
   repeatStartMin: null, repeatEndMin: null,

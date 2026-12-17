@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.data.extraIds
 import dev.seoyun.dayprint.data.Task
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.ui.calendar.CalendarData
@@ -126,12 +127,15 @@ fun SearchScreen(
     // 고른 곳 안인가. 그룹을 고르면 하위 그룹·카테고리와 그룹만 저장된 할일까지, 카테고리를 고르면 그 카테고리만
     fun Task.inScope(): Boolean {
         if (picked.isEmpty()) return true
-        val category = categoryId
-        if (category != null && category in picked) return true
-        val group = (category?.let { categoryById[it]?.groupId } ?: groupId) ?: return false
-        if (group in picked) return true
-        val parent = groupById[group]?.parentId ?: return false
-        return parent in picked
+        // 주 카테고리와 태그로 붙은 보조 카테고리 중 하나라도 고른 곳 안이면 포함
+        fun inside(category: String?): Boolean {
+            if (category != null && category in picked) return true
+            val group = (if (category != null) categoryById[category]?.groupId else groupId) ?: return false
+            if (group in picked) return true
+            val parent = groupById[group]?.parentId ?: return false
+            return parent in picked
+        }
+        return inside(categoryId) || extraIds.any { inside(it) }
     }
 
     fun Task.hit(): Boolean {

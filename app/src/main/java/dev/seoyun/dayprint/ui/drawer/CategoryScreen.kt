@@ -26,6 +26,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.seoyun.dayprint.data.extraIds
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.DateType
@@ -85,8 +86,11 @@ fun CategoryScreen(
     val headTop = data.groups.firstOrNull { it.id == headGroup?.parentId }
     val groupIds = pickedGroup?.let { g -> setOf(g.id) + data.groups.filter { it.parentId == g.id }.map { it.id } }.orEmpty()
     val categoryIds = if (pickedGroup != null) data.categories.filter { it.groupId in groupIds }.map { it.id }.toSet() else setOfNotNull(category?.id)
-    fun Task.inside() =
+    // 시간 합계처럼 겹치면 안 되는 곳은 주 카테고리 기준
+    fun Task.primaryInside() =
         if (pickedGroup != null) categoryId in categoryIds || (categoryId == null && groupId in groupIds) else categoryId == category?.id
+    // 목록은 태그로 붙은 보조 카테고리도 포함
+    fun Task.inside() = primaryInside() || extraIds.any { it in categoryIds }
     val tasks = data.tasks.filter { it.inside() }
     val (repeating, single) = tasks.partition { it.repeats }
     val occurrencesByTask = data.occurrences.groupBy { it.taskId }
@@ -131,7 +135,7 @@ fun CategoryScreen(
     val minutes = rows.filter {
         val owner = taskById[it.taskId]
         !it.deleted && it.kind == BlockKind.DONE && it.date.year == today.year && it.date.month == today.month &&
-            if (owner != null && (owner.categoryId != null || owner.groupId != null)) owner.inside() else it.categoryId in categoryIds
+            if (owner != null && (owner.categoryId != null || owner.groupId != null)) owner.primaryInside() else it.categoryId in categoryIds
     }.sumOf { (it.endMin ?: it.startMin) - it.startMin }
 
     fun dateOf(item: TaskItem, done: Long?): String? = entryLabel(item, done, today)
