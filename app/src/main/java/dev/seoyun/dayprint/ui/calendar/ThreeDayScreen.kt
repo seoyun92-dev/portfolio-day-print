@@ -155,7 +155,7 @@ fun ThreeDayScreen(
                 Bars(bars, days.first(), today, weights, data, days.size, editor)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
 
-                Row(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { editor.viewport = it.boundsInRoot() }.verticalScroll(scroll)) {
+                Row(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { editor.viewport = it.boundsInRoot() }.pinchHours(scroll, scope).verticalScroll(scroll)) {
                     Column(Modifier.width(Gutter)) {
                         val current = today in days
                         repeat(24) { hour ->

@@ -49,7 +49,19 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.withFrameNanos
+import dev.seoyun.dayprint.ui.common.IconPath
+import dev.seoyun.dayprint.ui.common.LineIcon
+import kotlinx.coroutines.CoroutineScope
+import kotlin.math.abs
 import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.unit.coerceIn
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.TimeBlock
@@ -69,7 +81,12 @@ import kotlinx.coroutines.launch
 
 private const val PAGES = 5200
 private const val THIS_PAGE = PAGES / 2 // 이번 주
-internal val HourHeight = 34.dp // 3일 보기도 같은 시간표를 씀
+// 시간 한 칸 높이. 두 손가락을 위아래로 벌리면 늘고 오므리면 줆 (주·3일 보기가 같이 씀)
+internal var HourHeight by mutableStateOf(34.dp)
+private val MinHour = 20.dp
+private val MaxHour = 120.dp
+// 상단 막대(기간·하루종일·따라오는 할일) 접기 (주·3일 보기가 같이 씀)
+internal var barsFolded by mutableStateOf(false)
 internal val Gutter = 20.dp
 private val SundayFirst = listOf("일", "월", "화", "수", "목", "금", "토")
 
@@ -185,7 +202,7 @@ fun WeekScreen(
                 Bars(bars, start, today, weights, data, editor = editor)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
 
-                Row(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { editor.viewport = it.boundsInRoot() }.verticalScroll(scroll)) {
+                Row(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { editor.viewport = it.boundsInRoot() }.pinchHours(scroll, scope).verticalScroll(scroll)) {
                     Column(Modifier.width(Gutter)) {
                         val current = today in days
                         repeat(24) { hour ->
@@ -250,7 +267,18 @@ internal fun Bars(placed: List<Pair<CalendarEvent, Int>>, start: LocalDate, toda
     val end = start.plusDays(days - 1L)
     val lanes = placed.maxOf { it.second } + 1 // 막대가 많으면 줄이 늘어남 (월 보기처럼 다 보임)
 
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = Gutter, top = 4.dp, bottom = 3.dp).height(15.dp * lanes)) {
+    Row(
+        Modifier.fillMaxWidth().height(18.dp).clickable { barsFolded = !barsFolded }.padding(start = Gutter),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LineIcon(if (barsFolded) IconPath.DOWN else IconPath.UP, Muted, size = 14.dp, strokeWidth = 2.5f)
+        // 접었을 때는 몇 개가 숨었는지
+        if (barsFolded) {
+            Text("${placed.map { it.first.task.id }.distinct().size}", Modifier.padding(start = 3.dp), color = Muted, fontSize = FontSizes.Mini)
+        }
+    }
+    if (barsFolded) return
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = Gutter, bottom = 3.dp).height(15.dp * lanes)) {
         val unit = maxWidth / weights.sum()
         placed.forEach { (event, lane) ->
             val from = ChronoUnit.DAYS.between(start, maxOf(event.start, start)).toInt()
@@ -351,5 +379,38 @@ private fun Block(painted: Painted, kind: BlockKind) {
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
             )
         }
+    }
+}
+
+// 시간표를 두 손가락으로 위아래로 벌리면 시간 간격을 늘리고 오므리면 줄임. 두 손가락 사이를 기준으로 보던 자리가 유지됨
+internal fun Modifier.pinchHours(scroll: ScrollState, scope: CoroutineScope): Modifier = pointerInput(scroll) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        var prev = 0f
+        var zooming = false
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val down = event.changes.filter { it.pressed }
+            if (down.size >= 2) {
+                zooming = true
+                val span = abs(down[0].position.y - down[1].position.y)
+                if (span > 48f) {
+                    if (prev > 0f) {
+                        val old = HourHeight
+                        val next = (old * (span / prev)).coerceIn(MinHour, MaxHour)
+                        if (next != old) {
+                            val focal = (down[0].position.y + down[1].position.y) / 2f
+                            val delta = (scroll.value + focal) * (next / old - 1f)
+                            HourHeight = next
+                            // 높이가 다시 배치된 뒤에 맞춰야 끝까지 갈 수 있음
+                            scope.launch { withFrameNanos { }; scroll.scrollBy(delta) }
+                        }
+                    }
+                    prev = span
+                } else prev = 0f
+            } else prev = 0f
+            // 핀치가 시작되면 끝날 때까지 스크롤·넘기기·길게 누르기가 끼어들지 않게 함
+            if (zooming) event.changes.forEach { it.consume() }
+        } while (event.changes.any { it.pressed })
     }
 }

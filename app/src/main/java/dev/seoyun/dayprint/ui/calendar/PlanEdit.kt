@@ -281,7 +281,7 @@ private fun ToolIcon(path: String, enabled: Boolean, color: Color = Muted, onCli
 internal fun laneGestures(kind: BlockKind, blocks: List<TimeBlock>, edit: DayEdit): Modifier {
     val current by rememberUpdatedState(edit)
     val list by rememberUpdatedState(blocks)
-    return Modifier.pointerInput(kind) {
+    return Modifier.pointerInput(kind, HourHeight) {
         val row = HourHeight.toPx()
         fun minuteAt(y: Float) = (y / row * 60f).toInt().coerceIn(0, 1439)
         // 짧은 블록은 누르기 어려워서 가까운 것까지
@@ -311,7 +311,7 @@ internal fun laneGestures(kind: BlockKind, blocks: List<TimeBlock>, edit: DayEdi
 private fun dragMinutes(onDrag: (Int) -> Unit, onDone: () -> Unit): Modifier {
     val move by rememberUpdatedState(onDrag)
     val done by rememberUpdatedState(onDone)
-    return Modifier.pointerInput(Unit) {
+    return Modifier.pointerInput(HourHeight) {
         val row = HourHeight.toPx()
         var total = 0f
         detectDragGestures(
