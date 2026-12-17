@@ -1,6 +1,7 @@
 package dev.seoyun.dayprint.ui.day
 
 import android.app.Application
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +12,7 @@ import dev.seoyun.dayprint.data.AppDatabase
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.data.now
+import dev.seoyun.dayprint.data.repeats
 import java.time.LocalDate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -114,12 +116,27 @@ class DayViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         anchor = null
-        val changes = paint(blocks, date, side, minOf(first, cell), maxOf(first, cell) + 10, if (erasing) null else target)
+        val start = minOf(first, cell)
+        val end = maxOf(first, cell) + 10
+        // 다른 할일이 칠해진 칸은 덮어쓰지 않음. 지우개로 지운 뒤에 칠함 (같은 할일끼리는 합침)
+        if (!erasing && blocks.any { it.target != target && it.startMin < end && it.end > start }) {
+            Toast.makeText(getApplication(), "다른 할일이 칠해진 칸이에요", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val changes = paint(blocks, date, side, start, end, if (erasing) null else target)
         if (changes.isEmpty()) return
         viewModelScope.launch {
             val before = rows.value.associateBy { it.id }
             db.withTransaction {
                 changes.forEach { db.timeBlockDao().save(it.copy(updatedAt = now())) }
+                // 하루종일 할일에 계획 시간을 칠했으면 더는 하루종일이 아님 (반복 할일은 회차에 보이는 시간으로 정함)
+                val planned = target?.taskId
+                if (side == BlockKind.PLAN && !erasing && planned != null) {
+                    val task = db.taskDao().taskById(planned)
+                    if (task != null && task.allDay && !task.repeats) {
+                        db.taskDao().saveTask(task.copy(allDay = false, updatedAt = now()))
+                    }
+                }
             }
             history = history + listOf(changes.map { Change(before[it.id], it) })
         }

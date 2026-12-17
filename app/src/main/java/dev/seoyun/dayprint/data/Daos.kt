@@ -44,6 +44,9 @@ interface TaskDao {
     @Query("SELECT * FROM subtasks WHERE deleted = 0 ORDER BY position")
     fun observeSubtasks(): Flow<List<Subtask>>
 
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    suspend fun taskById(id: String): Task?
+
     @Upsert
     suspend fun saveTask(task: Task)
 
