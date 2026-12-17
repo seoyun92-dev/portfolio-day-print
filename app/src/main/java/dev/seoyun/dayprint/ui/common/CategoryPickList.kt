@@ -37,7 +37,7 @@ fun CategoryPickList(items: List<PickItem>, picked: Set<String>, checks: Boolean
     }
 
     @Composable
-    fun PickLine(level: Int, name: String, bold: Boolean, mark: Mark, included: Boolean, fold: Boolean?, onFold: () -> Unit, heart: String?, onClick: () -> Unit) {
+    fun PickLine(level: Int, name: String, bold: Boolean, mark: Mark, included: Boolean, fold: Boolean?, onFold: () -> Unit, heart: String?, icon: String = "", onClick: () -> Unit) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = (level * 16).dp, top = 9.dp, bottom = 9.dp, end = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -47,7 +47,7 @@ fun CategoryPickList(items: List<PickItem>, picked: Set<String>, checks: Boolean
             Box(Modifier.size(20.dp).then(if (fold != null) Modifier.clickable(onClick = onFold) else Modifier), contentAlignment = Alignment.Center) {
                 if (fold != null) LineIcon(if (fold) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
             }
-            if (heart != null) Heart(listOf(colorOf(heart)))
+            if (heart != null) CategoryMark(icon, colorOf(heart))
             Text(
                 name, Modifier.weight(1f),
                 color = if (mark == Mark.OFF) Muted else Ink,
@@ -81,7 +81,7 @@ fun CategoryPickList(items: List<PickItem>, picked: Set<String>, checks: Boolean
             } else if (item.path.all { it.first in opened }) {
                 val included = item.path.any { it.first in picked }
                 val mark = if (choice.id in picked || included) Mark.ON else Mark.OFF
-                PickLine(item.path.size, choice.name, false, mark, included && choice.id !in picked, null, {}, choice.color) { onToggle(choice.id) }
+                PickLine(item.path.size, choice.name, false, mark, included && choice.id !in picked, null, {}, choice.color, icon = choice.icon) { onToggle(choice.id) }
             }
         }
     }

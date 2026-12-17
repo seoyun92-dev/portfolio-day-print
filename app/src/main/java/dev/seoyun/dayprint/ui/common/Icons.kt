@@ -1,7 +1,12 @@
 package dev.seoyun.dayprint.ui.common
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -59,6 +64,24 @@ fun LineIcon(path: String, color: Color, size: Dp = 20.dp, strokeWidth: Float = 
     Canvas(modifier.size(size)) {
         scale(this.size.width / 24f, pivot = Offset.Zero) {
             drawPath(shape, color, style = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+}
+
+// 카테고리 표시: 아이콘이 있으면 그 글자(이모티콘), 없으면 색 하트. 크기는 하트와 같게
+@Composable
+fun CategoryMark(icon: String, color: Color, size: Dp = 13.dp) = CategoryMark(icon, listOf(color), size)
+
+@Composable
+fun CategoryMark(icon: String, colors: List<Color>, size: Dp = 13.dp) {
+    if (icon.isEmpty()) {
+        Heart(colors, size)
+    } else {
+        Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+            Text(
+                icon, Modifier.wrapContentWidth(unbounded = true),
+                fontSize = with(LocalDensity.current) { (size * 0.92f).toSp() }, maxLines = 1, softWrap = false,
+            )
         }
     }
 }

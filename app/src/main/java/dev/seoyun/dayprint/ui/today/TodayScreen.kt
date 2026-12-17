@@ -219,7 +219,7 @@ fun TodayScreen(
                     onDispose { lists.remove(day) }
                 }
                 state?.let { loaded ->
-                    if (timeline) TimelineList(loaded, today, viewModel, onEdit, list)
+                    if (timeline) TimelineList(loaded, today, viewModel, onEdit, list, addedId.takeIf { day == date }) { addedId = null }
                     else DayList(loaded, today, viewModel, onEdit, list, addedId.takeIf { day == date }) { addedId = null }
                     // 일괄 편집의 '전체 선택'은 지금 보는 날의 카드들
                     if (day == date) BulkVisible(loaded.open + loaded.finished + loaded.canceled)

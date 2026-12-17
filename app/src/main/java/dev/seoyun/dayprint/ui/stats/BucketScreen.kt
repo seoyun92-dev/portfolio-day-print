@@ -7,6 +7,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.runtime.saveable.rememberSaveable
 import dev.seoyun.dayprint.data.Category
+import dev.seoyun.dayprint.data.mark
+import dev.seoyun.dayprint.ui.common.CategoryMark
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -128,7 +130,7 @@ private fun Chip(category: Category) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Heart(listOf(colorOf(category.color)), size = 11.dp)
+        CategoryMark(category.mark, colorOf(category.color), size = 11.dp)
         Text(category.name, color = Ink, fontSize = FontSizes.Caption)
     }
 }
@@ -316,7 +318,7 @@ private fun BucketSheet(original: StatBucket?, data: CalendarData, viewModel: St
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Heart(listOf(colorOf(category.color)), size = 14.dp)
+                                CategoryMark(category.mark, colorOf(category.color), size = 14.dp)
                                 Text(category.name, color = Ink, fontSize = FontSizes.Body)
                                 Text(
                                     if (other != null && !selected) "지금 ${other.name}" else "",

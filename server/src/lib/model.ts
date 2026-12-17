@@ -14,7 +14,7 @@ export interface Meta {
 }
 
 export interface Group extends Meta { name: string; parentId: string | null; isRoutine: boolean; position: number; color: string | null }
-export interface Category extends Meta { groupId: string; name: string; color: string; position: number; bucketId: string | null }
+export interface Category extends Meta { groupId: string; name: string; color: string; position: number; bucketId: string | null; paintable?: boolean; icon?: string }
 export interface Task extends Meta {
   categoryId: string | null;
   groupId: string | null; // 카테고리 없이 그룹까지만 고른 할일. 카테고리가 있으면 쓰지 않음
@@ -56,6 +56,7 @@ export interface TimeBlock extends Meta {
   endMin: number | null;
   taskId: string | null;
   categoryId: string | null;
+  title?: string; // 카테고리만으로 칠한 블록의 제목
 }
 
 export interface Snapshot {
@@ -82,7 +83,7 @@ export function addRow(s: Snapshot, tbl: string, m: Meta, d: Record<string, unkn
       s.groups.push({ ...m, name: str(d.name) ?? "", parentId: str(d.parentId), isRoutine: bool(d.isRoutine), position: int(d.position), color: str(d.color) });
       break;
     case "categories":
-      s.categories.push({ ...m, groupId: str(d.groupId) ?? "", name: str(d.name) ?? "", color: str(d.color) ?? "#8c93a1", position: int(d.position), bucketId: str(d.bucketId) });
+      s.categories.push({ ...m, groupId: str(d.groupId) ?? "", name: str(d.name) ?? "", color: str(d.color) ?? "#8c93a1", position: int(d.position), bucketId: str(d.bucketId), paintable: d.paintable === true, icon: str(d.icon) ?? "" });
       break;
     case "tasks":
       s.tasks.push({
@@ -108,7 +109,7 @@ export function addRow(s: Snapshot, tbl: string, m: Meta, d: Record<string, unkn
     case "time_blocks":
       s.blocks.push({
         ...m, kind: (str(d.kind) as BlockKind) ?? "PLAN", date: date(d.date) ?? "", startMin: int(d.startMin),
-        endMin: num(d.endMin), taskId: str(d.taskId), categoryId: str(d.categoryId),
+        endMin: num(d.endMin), taskId: str(d.taskId), categoryId: str(d.categoryId), title: str(d.title) ?? "",
       });
       break;
   }
@@ -149,7 +150,7 @@ export const occurrenceData = (o: Occurrence) => ({
   taskId: o.taskId, date: o.date, movedTo: o.movedTo, doneAt: o.doneAt, doneSubtasks: o.doneSubtasks, skipped: o.skipped, canceled: o.canceled,
 });
 export const blockData = (b: TimeBlock) => ({
-  kind: b.kind, date: b.date, startMin: b.startMin, endMin: b.endMin, taskId: b.taskId, categoryId: b.categoryId,
+  kind: b.kind, date: b.date, startMin: b.startMin, endMin: b.endMin, taskId: b.taskId, categoryId: b.categoryId, title: b.title ?? "",
 });
 export const groupData = (g: Group) => ({ name: g.name, parentId: g.parentId, isRoutine: g.isRoutine, position: g.position, color: g.color });
-export const categoryData = (c: Category) => ({ groupId: c.groupId, name: c.name, color: c.color, position: c.position, bucketId: c.bucketId });
+export const categoryData = (c: Category) => ({ groupId: c.groupId, name: c.name, color: c.color, position: c.position, bucketId: c.bucketId, paintable: c.paintable === true, icon: c.icon ?? "" });

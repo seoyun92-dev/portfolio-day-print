@@ -35,7 +35,7 @@ object SyncJson {
     fun of(c: Category) = item(
         "categories", c.id, c.updatedAt, c.deleted,
         JSONObject().put("groupId", c.groupId).put("name", c.name).put("color", c.color)
-            .put("position", c.position).put("bucketId", nul(c.bucketId)),
+            .put("position", c.position).put("bucketId", nul(c.bucketId)).put("paintable", c.paintable).put("icon", c.icon),
     )
 
     fun of(b: StatBucket) = item(
@@ -74,7 +74,7 @@ object SyncJson {
         "time_blocks", b.id, b.updatedAt, b.deleted,
         JSONObject().put("kind", b.kind.name).put("date", b.date.toString())
             .put("startMin", b.startMin).put("endMin", nul(b.endMin))
-            .put("taskId", nul(b.taskId)).put("categoryId", nul(b.categoryId)),
+            .put("taskId", nul(b.taskId)).put("categoryId", nul(b.categoryId)).put("title", b.title),
     )
 
     // ---- 서버 → 폰
@@ -86,7 +86,7 @@ object SyncJson {
 
     fun category(id: String, at: Long, deleted: Boolean, d: JSONObject) = Category(
         id = id, groupId = d.getString("groupId"), name = d.getString("name"), color = d.getString("color"),
-        position = d.optInt("position", 0), bucketId = d.str("bucketId"),
+        position = d.optInt("position", 0), bucketId = d.str("bucketId"), paintable = d.optBoolean("paintable", false), icon = d.optString("icon", ""),
         updatedAt = at, deleted = deleted,
     )
 
@@ -125,7 +125,7 @@ object SyncJson {
     fun block(id: String, at: Long, deleted: Boolean, d: JSONObject) = TimeBlock(
         id = id, kind = BlockKind.valueOf(d.getString("kind")), date = LocalDate.parse(d.getString("date")),
         startMin = d.getInt("startMin"), endMin = d.int("endMin"),
-        taskId = d.str("taskId"), categoryId = d.str("categoryId"),
+        taskId = d.str("taskId"), categoryId = d.str("categoryId"), title = d.optString("title", ""),
         updatedAt = at, deleted = deleted,
     )
 }

@@ -86,6 +86,8 @@ import dev.seoyun.dayprint.ui.calendar.events
 import dev.seoyun.dayprint.ui.calendar.fill
 import dev.seoyun.dayprint.ui.calendar.ink
 import dev.seoyun.dayprint.ui.common.Heart
+import dev.seoyun.dayprint.ui.common.CategoryMark
+import dev.seoyun.dayprint.data.mark
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
 import dev.seoyun.dayprint.ui.edit.CalendarDialog
@@ -115,12 +117,12 @@ private val TabHeight = 28.dp // 계획·실행 탭
 private val PaletteInset = 39.dp // 팔레트 위아래 여백: 카드 안쪽 6 + 탭 + 탭 아래 5
 
 // 블록에 보여 줄 이름과 색
-private data class Look(val name: String, val color: Color)
+private data class Look(val name: String, val color: Color, val icon: String = "")
 
 private fun CalendarData.look(target: PaintTarget): Look {
     val task = tasks.firstOrNull { it.id == target.taskId }
     val category = allCategories.firstOrNull { it.id == (task?.categoryId ?: target.categoryId) }
-    return Look(task?.title ?: category?.name ?: "미지정", colorOf(category?.color))
+    return Look(task?.title ?: category?.name ?: "미지정", colorOf(category?.color), if (task == null) category?.mark.orEmpty() else "")
 }
 
 // 그날 그 쪽에 보이는 블록들
@@ -511,7 +513,7 @@ private fun Tool(viewModel: DayViewModel, data: CalendarData) {
                 target == null -> Text("칠할 것 고르기", color = Muted, fontSize = FontSizes.Title)
                 else -> {
                     val look = data.look(target)
-                    Heart(listOf(look.color))
+                    CategoryMark(look.icon, look.color)
                     Text(look.name, color = Ink, fontSize = FontSizes.Title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(pathOf(data, target), color = Muted, fontSize = FontSizes.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -598,6 +600,19 @@ private fun androidx.compose.foundation.layout.BoxScope.Palette(
                 held = held == target,
                 onHold = { held = target },
                 bubble = { if (held == target) Bubble(look.name, left, { held = null }) },
+            ) { viewModel.pick(target) }
+        }
+        // 할일 없이 카테고리만으로 칠하기 (식사·수면 등). 카테고리 수정에서 '칠하기'를 체크한 것만
+        val paintables = data.categories.filter { it.paintable }
+        if (paintables.isNotEmpty()) PaletteTitle("카테고리")
+        paintables.forEach { category ->
+            val target = PaintTarget(null, category.id)
+            val look = data.look(target)
+            PaletteItem(
+                look, viewModel.target == target, false,
+                held = held == target,
+                onHold = { held = target },
+                bubble = { if (held == target) Bubble(pathOf(data, target).ifEmpty { look.name }, left, { held = null }) },
             ) { viewModel.pick(target) }
         }
         if (someday.isNotEmpty()) PaletteTitle("언젠가")
@@ -692,7 +707,7 @@ private fun PaletteItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Heart(listOf(look.color), size = 10.dp)
+        CategoryMark(look.icon, look.color, size = 10.dp)
         Text(
             look.name,
             color = if (done) Muted else Ink,

@@ -66,6 +66,7 @@ import dev.seoyun.dayprint.ui.common.AppSheet
 import dev.seoyun.dayprint.ui.common.ChoiceSheet
 import dev.seoyun.dayprint.ui.common.DeleteSheet
 import dev.seoyun.dayprint.ui.common.Heart
+import dev.seoyun.dayprint.ui.common.CategoryMark
 import dev.seoyun.dayprint.ui.common.IconAction
 import dev.seoyun.dayprint.ui.common.IconPath
 import dev.seoyun.dayprint.ui.common.LineIcon
@@ -136,7 +137,7 @@ fun EditSheet(viewModel: EditViewModel) {
                         pickItems.firstOrNull { it.choice == null && it.path.last().first == id }?.path?.joinToString(" › ") { it.second }
                     }
                     if (category != null) {
-                        Heart(listOf(color))
+                        CategoryMark(category.icon, color)
                         Value(category.label)
                     } else if (groupPath != null) {
                         Value("$groupPath › 카테고리 없음", Ink)
@@ -197,7 +198,7 @@ fun EditSheet(viewModel: EditViewModel) {
                                 }
                             } else if (shown?.let { choice.id in it } ?: item.path.all { it.first in opened }) {
                                 PickRow(item.path.size, choice.id == draft.categoryId, { choose(choice.id) }) {
-                                    Heart(listOf(colorOf(choice.color)))
+                                    CategoryMark(choice.icon, colorOf(choice.color))
                                     Text(choice.name, color = Ink, fontSize = FontSizes.Body)
                                 }
                             }
@@ -212,7 +213,7 @@ fun EditSheet(viewModel: EditViewModel) {
                     if (tags.isEmpty() && tagGroups.isEmpty()) {
                         Value("없음", Faint)
                     } else {
-                        tags.forEach { Heart(listOf(colorOf(it.color))) }
+                        tags.forEach { CategoryMark(it.icon, colorOf(it.color)) }
                         Value((tags.map { it.name } + tagGroups.map { it.path.last().second }).joinToString(", "))
                     }
                 }
@@ -277,7 +278,7 @@ fun EditSheet(viewModel: EditViewModel) {
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Heart(listOf(colorOf(choice.color)))
+                                    CategoryMark(choice.icon, colorOf(choice.color))
                                     Text(choice.name, Modifier.weight(1f), color = Ink, fontSize = FontSizes.Body)
                                     if (on) LineIcon(IconPath.CHECK, Accent, size = 14.dp)
                                 }

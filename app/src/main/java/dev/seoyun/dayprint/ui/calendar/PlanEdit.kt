@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.DateType
+import dev.seoyun.dayprint.data.mark
+import dev.seoyun.dayprint.ui.common.CategoryMark
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.data.repeats
 import dev.seoyun.dayprint.ui.common.Heart
@@ -226,7 +228,7 @@ class PlanEditor(private val viewModel: CalendarViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
-                Heart(listOf(colorOf(category?.color)))
+                CategoryMark(category?.mark.orEmpty(), colorOf(category?.color))
                 Text(
                     task?.title ?: category?.name ?: "미지정",
                     Modifier.weight(1f, fill = false),

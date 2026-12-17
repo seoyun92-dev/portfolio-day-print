@@ -43,6 +43,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.seoyun.dayprint.data.Category
 import dev.seoyun.dayprint.data.Group
+import dev.seoyun.dayprint.data.mark
+import dev.seoyun.dayprint.ui.common.CategoryMark
 import dev.seoyun.dayprint.ui.common.ChoiceSheet
 import dev.seoyun.dayprint.ui.common.DeleteSheet
 import dev.seoyun.dayprint.ui.common.Heart
@@ -144,7 +146,7 @@ fun GroupDrawer(viewModel: GroupViewModel, open: Boolean, onCategory: (Category)
                 fun CategoryLine(category: Category, level: Int) {
                     TreeLine(
                         level = level,
-                        heart = { Heart(listOf(colorOf(category.color))) },
+                        heart = { CategoryMark(category.mark, colorOf(category.color)) },
                         name = category.name,
                         selected = editing && selected == category.id,
                         reveal = firstMatch == category.id,

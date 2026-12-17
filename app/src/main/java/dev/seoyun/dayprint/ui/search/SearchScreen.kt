@@ -61,6 +61,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.extraIds
+import dev.seoyun.dayprint.data.mark
+import dev.seoyun.dayprint.ui.common.CategoryMark
 import dev.seoyun.dayprint.data.Task
 import dev.seoyun.dayprint.data.TimeBlock
 import dev.seoyun.dayprint.ui.calendar.CalendarData
@@ -292,7 +294,7 @@ fun SearchScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
-                            if (category != null) Heart(listOf(colorOf(category.color)), size = 10.dp)
+                            if (category != null) CategoryMark(category.mark, colorOf(category.color), size = 10.dp)
                             Text(name, color = Ink, fontSize = FontSizes.Small, maxLines = 1)
                             LineIcon(IconPath.CLOSE, Muted, size = 9.dp, strokeWidth = 2.4f)
                         }

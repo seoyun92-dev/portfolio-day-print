@@ -105,6 +105,9 @@ data class DdayItem(
     val category: Category?,
 )
 
+// 할일 없이 카테고리만으로 칠한 블록 (식사·수면 등). 타임라인에 카드로 보임
+data class CatBlock(val block: TimeBlock, val category: Category?)
+
 data class TodayState(
     val today: LocalDate = LocalDate.now(),
     val tabs: List<Group> = emptyList(),
@@ -119,6 +122,7 @@ data class TodayState(
     val canceled: List<TaskItem> = emptyList(), // 하지 않기로 한 것 (끝낸 게 아니라 따로 모음)
     val all: List<TaskItem> = emptyList(), // 필터와 상관없이 전부 (하루 요약)
     val someday: List<TaskItem> = emptyList(), // 날짜 없는 할일 (언젠가 화면)
+    val catBlocks: List<CatBlock> = emptyList(), // 카테고리만으로 칠한 블록 (시작 시간 순)
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -164,6 +168,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             open = open,
             finished = finished,
             canceled = canceled,
+            catBlocks = if (selected == null) state.catBlocks else emptyList(), // 카테고리만 칠한 블록은 전체 탭에서만
             percent = percentOfItems(all),
         )
     }
@@ -270,6 +275,12 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         }.sortedBy { it.days }
         val pinned = ddays.firstOrNull { it.task.isPinned }
 
+        // 카테고리만으로 칠한 블록. 같은 카테고리의 실행 블록과 겹치는 계획 블록은 실행 쪽만 보임
+        val catLive = live.filter { it.date == date && it.taskId == null && it.categoryId != null && it.endMin != null }
+        val catBlocks = catLive.filter { b ->
+            b.kind == BlockKind.DONE || catLive.none { it.kind == BlockKind.DONE && it.categoryId == b.categoryId && it.startMin < b.endMin!! && it.endMin!! > b.startMin }
+        }.sortedBy { it.startMin }.map { CatBlock(it, recordedById[it.categoryId]) }
+
         return TodayState(
             today = date,
             tabs = groups.filter { it.parentId == null },
@@ -282,6 +293,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             canceled = items.filter { it.canceled },
             all = items,
             someday = single.filter { it.dateType == DateType.FOLLOW || it.dateType == DateType.KEEP }.map { item(it, null) },
+            catBlocks = catBlocks,
         )
     }
 
@@ -463,6 +475,15 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         if (allDone != item.done) {
             db.taskDao().saveTask(item.task.copy(doneAt = if (allDone) now() else null, canceled = false, updatedAt = now()))
         }
+    }
+
+    // 카테고리만으로 칠한 블록의 제목 (빈 칸이면 제목 없음)
+    fun setBlockTitle(block: TimeBlock, title: String) = viewModelScope.launch {
+        db.timeBlockDao().save(block.copy(title = title.trim(), updatedAt = now()))
+    }
+
+    fun deleteBlock(block: TimeBlock) = viewModelScope.launch {
+        db.timeBlockDao().save(block.copy(deleted = true, updatedAt = now()))
     }
 
     // 뽑아 온 하루 할일을 다시 모아둔 할일로 (그날 칠한 계획 블록은 지움)

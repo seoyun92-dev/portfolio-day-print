@@ -54,6 +54,7 @@ import dev.seoyun.dayprint.ui.common.LocalBulk
 import dev.seoyun.dayprint.ui.common.MainTab
 import dev.seoyun.dayprint.ui.common.LocalOpenCategory
 import dev.seoyun.dayprint.ui.common.LocalOpenMenu
+import dev.seoyun.dayprint.ui.common.LocalPaintCategory
 import dev.seoyun.dayprint.ui.common.LocalPaintTask
 import dev.seoyun.dayprint.ui.day.DayScreen
 import dev.seoyun.dayprint.ui.day.DayViewModel
@@ -218,6 +219,8 @@ class MainActivity : ComponentActivity() {
                             dayViewModel.closePaint()
                             switchTab(originTab)
                             todayViewModel.day = originDay
+                            // 오늘 탭에서 왔으면 칠하던 카드로 스크롤
+                            if (originTab == MainTab.TODAY) todayViewModel.focusId = item.key
                             categoryId = originCategory
                             categoryBack = originBack
                         }
@@ -226,6 +229,28 @@ class MainActivity : ComponentActivity() {
                             kind, // 카드에서 계획·실행 아이콘 중 고른 쪽
                             PaintTarget(item.task.id, null),
                         )
+                        jump++
+                    },
+                    LocalPaintCategory provides { id, blockId, date, kind ->
+                        // 뒤로가기로 오늘 탭으로 돌아가기 위해 지금 상태를 기억
+                        val originTab = tab
+                        val originCategory = categoryId
+                        val originBack = categoryBack
+                        val originDay = todayViewModel.day
+                        categoryId = null
+                        calendarViewModel.day = date
+                        calendarViewModel.view = CalendarView.DAY
+                        tab = MainTab.CALENDAR
+                        fromMonth = false
+                        dayViewModel.returnTo = {
+                            dayViewModel.closePaint()
+                            switchTab(originTab)
+                            todayViewModel.day = originDay
+                            if (originTab == MainTab.TODAY) todayViewModel.focusId = "cat:$blockId"
+                            categoryId = originCategory
+                            categoryBack = originBack
+                        }
+                        dayViewModel.paintFrom(date, kind, PaintTarget(null, id))
                         jump++
                     },
                 ) {

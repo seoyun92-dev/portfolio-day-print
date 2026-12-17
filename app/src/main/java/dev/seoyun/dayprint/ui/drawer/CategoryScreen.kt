@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.sp
 import dev.seoyun.dayprint.data.extraIds
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.Category
+import dev.seoyun.dayprint.ui.common.CategoryMark
+import dev.seoyun.dayprint.data.mark
 import dev.seoyun.dayprint.data.DateType
 import dev.seoyun.dayprint.data.Group
 import dev.seoyun.dayprint.data.Occurrence
@@ -209,7 +211,7 @@ fun CategoryScreen(
             TitleSlot(todayState) { titleSize ->
                 val density = LocalDensity.current
                 val colors = if (category != null) listOf(category.color) else pickedGroup?.color?.let { listOf(it) } ?: data.categories.filter { it.id in categoryIds }.map { it.color }.distinct().take(4)
-                Heart(colors.map(::colorOf).ifEmpty { listOf(colorOf(null)) }, size = with(density) { (titleSize * 0.78f).toDp() })
+                CategoryMark(category?.mark.orEmpty(), colors.map(::colorOf).ifEmpty { listOf(colorOf(null)) }, size = with(density) { (titleSize * 0.78f).toDp() })
                 // 이름과 소속 경로는 같은 글자 기준선(베이스라인)에 맞춤
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(

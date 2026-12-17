@@ -13,6 +13,7 @@ import androidx.room.withTransaction
 import dev.seoyun.dayprint.data.AppDatabase
 import dev.seoyun.dayprint.data.BlockKind
 import dev.seoyun.dayprint.data.DateType
+import dev.seoyun.dayprint.data.mark
 import dev.seoyun.dayprint.data.Occurrence
 import dev.seoyun.dayprint.data.RepeatUnit
 import dev.seoyun.dayprint.data.Subtask
@@ -38,6 +39,7 @@ data class CategoryChoice(
     val color: String,
     val name: String,
     val groups: List<Pair<String, String>>, // 1차부터 (id, 이름)
+    val icon: String = "", // 하트 대신 보일 아이콘 (칠하기를 쓰는 카테고리만)
 )
 
 // 시트에서 고치는 중인 값. 저장을 눌러야 DB에 반영된다
@@ -91,7 +93,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
     ) { groups, categories ->
         // 서랍과 같은 순서: 1차 그룹 안에서 2차 그룹 먼저, 그다음 바로 딸린 카테고리
         fun choices(path: List<Pair<String, String>>) = categories.filter { it.groupId == path.last().first }
-            .map { CategoryChoice(it.id, (path.map { group -> group.second } + it.name).joinToString(" › "), it.color, it.name, path) }
+            .map { CategoryChoice(it.id, (path.map { group -> group.second } + it.name).joinToString(" › "), it.color, it.name, path, it.mark) }
         groups.filter { it.parentId == null }.flatMap { group ->
             val top = group.id to group.name
             groups.filter { it.parentId == group.id }.flatMap { choices(listOf(top, it.id to it.name)) } +
@@ -105,7 +107,7 @@ class EditViewModel(application: Application) : AndroidViewModel(application) {
         db.categoryDao().observeCategories(),
     ) { groups, categories ->
         fun own(path: List<Pair<String, String>>) = categories.filter { it.groupId == path.last().first }
-            .map { PickItem(path, CategoryChoice(it.id, (path.map { group -> group.second } + it.name).joinToString(" › "), it.color, it.name, path)) }
+            .map { PickItem(path, CategoryChoice(it.id, (path.map { group -> group.second } + it.name).joinToString(" › "), it.color, it.name, path, it.mark)) }
         groups.filter { it.parentId == null }.flatMap { group ->
             val top = listOf(group.id to group.name)
             listOf(PickItem(top, null, group.color)) +

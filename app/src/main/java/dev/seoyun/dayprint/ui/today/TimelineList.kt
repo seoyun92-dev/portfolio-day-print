@@ -15,7 +15,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -51,7 +54,10 @@ private val RowGap = 18.dp // 카드 사이 간격. 점선이 보이도록 넉�
 private val LabelTop = 8.dp // 시작 시간 글자의 위쪽 (카드 맨 위에서)
 private val DotY = 28.dp // 시작 점의 가운데 높이. 글자 바로 아래. 끝 점은 카드 맨 아래에서 같은 만큼 위
 
-private class Slot(val item: TaskItem, val block: TimeBlock, val index: Int, val total: Int)
+// item 이 null 이면 카테고리만으로 칠한 블록 (cat)
+private class Slot(val item: TaskItem?, val block: TimeBlock, val index: Int, val total: Int, val cat: CatBlock? = null)
+
+private fun Slot.tone(): Color = item?.tone() ?: colorOf(cat?.category?.color)
 
 // 시간이 있는 할일 (하루종일이거나 시간이 없으면 타임라인 줄에 못 올림)
 private val TaskItem.timed: Boolean get() = !untimed
@@ -71,11 +77,14 @@ fun TimelineList(
     viewModel: TodayViewModel,
     onEdit: (TaskItem) -> Unit,
     list: LazyListState,
+    focusKey: String? = null, // 칠하고 돌아온 카드 (할일 key, 카테고리 블록은 "cat:블록id"). 목록에 나타나면 그 카드로 스크롤
+    onFocused: () -> Unit = {},
 ) {
     val all = remember(state.open, state.finished, state.canceled) { state.open + state.finished + state.canceled }
-    val slots = remember(all) {
-        all.filter { it.timed }
-            .flatMap { item -> item.segments.mapIndexed { i, block -> Slot(item, block, i + 1, item.segments.size) } }
+    val slots = remember(all, state.catBlocks) {
+        (all.filter { it.timed }
+            .flatMap { item -> item.segments.mapIndexed { i, block -> Slot(item, block, i + 1, item.segments.size) } } +
+            state.catBlocks.map { Slot(null, it.block, 1, 1, it) })
             .sortedWith(compareBy({ it.block.startMin }, { it.block.endMin ?: Int.MAX_VALUE }))
     }
     // 기간 일정이 하루종일보다 위 (일반 목록과 같은 순서)
@@ -94,6 +103,25 @@ fun TimelineList(
     }
     val nowMin = if (state.today == today) now.hour * 60 + now.minute else null
 
+    LaunchedEffect(focusKey, slots, top) {
+        if (focusKey == null) return@LaunchedEffect
+        val head = if (top.isNotEmpty()) 1 + top.size else 0
+        val inTop = top.indexOfFirst { it.key == focusKey }
+        val inSlots = slots.indexOfFirst { (it.item?.key ?: "cat:${it.block.id}") == focusKey }
+        val index = when {
+            inTop >= 0 -> 1 + inTop
+            inSlots >= 0 -> head + inSlots
+            else -> -1
+        }
+        if (index >= 0) {
+            list.animateScrollToItem(index)
+            onFocused()
+        }
+    }
+
+    var editingCat by remember { mutableStateOf<CatBlock?>(null) }
+    editingCat?.let { CatBlockSheet(it, viewModel) { editingCat = null } }
+
     LazyColumn(
         Modifier.fillMaxSize(),
         state = list,
@@ -107,10 +135,10 @@ fun TimelineList(
                 LabelRow(if (item.task.dateType == DateType.RANGE) "기간" else "하루종일", item, today, viewModel, onEdit, showWhen = item.task.dateType == DateType.RANGE)
             }
         }
-        itemsIndexed(slots, key = { _, slot -> "slot:${slot.item.key}:${slot.block.id}" }) { index, slot ->
+        itemsIndexed(slots, key = { _, slot -> "slot:${slot.item?.key ?: "cat"}:${slot.block.id}" }) { index, slot ->
             val next = slots.getOrNull(index + 1)
             val live = nowMin != null && slot.block.startMin <= nowMin && (slot.block.endMin?.let { nowMin < it } ?: true)
-            TimelineRow(slot, next, live, today, viewModel, onEdit)
+            TimelineRow(slot, next, live, today, viewModel, onEdit) { editingCat = it }
         }
         if (bottom.isNotEmpty()) {
             item { SectionTitle("언젠가", bottom.size) }
@@ -153,10 +181,11 @@ private fun TimelineRow(
     today: LocalDate,
     viewModel: TodayViewModel,
     onEdit: (TaskItem) -> Unit,
+    onCat: (CatBlock) -> Unit,
 ) {
     val item = slot.item
-    val color = item.tone()
-    val nextColor = next?.item?.tone() ?: color
+    val color = slot.tone()
+    val nextColor = next?.tone() ?: color
     val start = slot.block.startMin
     val end = slot.block.endMin
     val startColor = lerp(Ink, color, 0.72f) // 시작 시간: 카드 색 72% + 글자색 28%, 굵게 (PC 시안)
@@ -211,12 +240,16 @@ private fun TimelineRow(
             },
     ) {
         Box(Modifier.padding(start = TimeCol + CardGap)) {
-            TaskCard(
-                item, today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) },
-                showWhen = false, timeline = true,
-                segment = if (slot.total > 1) slot.index to slot.total else null,
-                glow = live,
-            )
+            if (item != null) {
+                TaskCard(
+                    item, today, { viewModel.toggleTask(item) }, { viewModel.toggleSubtask(item, it) }, { onEdit(item) },
+                    showWhen = false, timeline = true,
+                    segment = if (slot.total > 1) slot.index to slot.total else null,
+                    glow = live,
+                )
+            } else if (slot.cat != null) {
+                CatCard(slot.cat, live) { onCat(slot.cat) }
+            }
         }
         Text(
             clockText(start),

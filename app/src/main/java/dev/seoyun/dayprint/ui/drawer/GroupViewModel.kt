@@ -46,14 +46,14 @@ class GroupViewModel(application: Application) : AndroidViewModel(application) {
         dao.saveGroup(base.copy(name = name.trim(), parentId = parentId, color = color, position = position, updatedAt = now()))
     }
 
-    fun saveCategory(original: Category?, name: String, color: String, groupId: String) = viewModelScope.launch {
+    fun saveCategory(original: Category?, name: String, color: String, groupId: String, paintable: Boolean = original?.paintable ?: false, icon: String = original?.icon ?: "") = viewModelScope.launch {
         val position = if (original != null && original.groupId == groupId) {
             original.position
         } else {
             (data.value.categories.filter { it.groupId == groupId }.maxOfOrNull { it.position } ?: -1) + 1
         }
         val base = original ?: Category(groupId = groupId, name = name, color = color)
-        dao.saveCategory(base.copy(name = name.trim(), color = color, groupId = groupId, position = position, updatedAt = now()))
+        dao.saveCategory(base.copy(name = name.trim(), color = color, groupId = groupId, position = position, paintable = paintable, icon = icon, updatedAt = now()))
     }
 
     // 같은 자리(같은 상위) 안에서 한 칸 위·아래로

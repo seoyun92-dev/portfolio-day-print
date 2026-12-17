@@ -59,6 +59,8 @@ data class Category(
     val updatedAt: Long = now(),
     val deleted: Boolean = false,
     val bucketId: String? = null, // 통계 분류. null 이면 '미분류'
+    @ColumnInfo(defaultValue = "0") val paintable: Boolean = false, // 할일 없이 이 카테고리만으로 시간표를 칠할 수 있음 (식사·수면 등)
+    @ColumnInfo(defaultValue = "") val icon: String = "", // 칠한 블록 카드에 보일 아이콘 이름 (CategoryIcons). 비면 기본 아이콘
 )
 
 // 통계에서 시간을 묶어 보는 분류. 이름·색·목표를 직접 정함
@@ -104,6 +106,9 @@ data class Task(
     val updatedAt: Long = now(),
     val deleted: Boolean = false,
 )
+
+// 하트 대신 보일 아이콘 (할일 없이 바로 칠하기를 쓰는 카테고리만. 없으면 빈 문자열)
+val Category.mark: String get() = if (paintable) icon else ""
 
 // 태그처럼 붙인 보조 카테고리 id 들 (주 카테고리는 categoryId)
 val Task.extraIds: List<String> get() = extraCategoryIds.split(",").filter { it.isNotBlank() }
@@ -151,6 +156,7 @@ data class TimeBlock(
     val endMin: Int? = null, // null 이면 실행 중 (24시 = 1440)
     val taskId: String? = null,
     val categoryId: String? = null,
+    @ColumnInfo(defaultValue = "") val title: String = "", // 카테고리만으로 칠한 블록의 제목 (예: 김치찌개). 비면 리본(카테고리 이름)만 보임
     val updatedAt: Long = now(),
     val deleted: Boolean = false,
 )

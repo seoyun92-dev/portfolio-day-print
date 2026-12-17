@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.seoyun.dayprint.data.Category
+import dev.seoyun.dayprint.ui.common.CategoryMark
+import dev.seoyun.dayprint.data.mark
 import dev.seoyun.dayprint.ui.common.AppSheet
 import dev.seoyun.dayprint.ui.common.Heart
 import dev.seoyun.dayprint.ui.common.IconPath
@@ -83,7 +85,7 @@ fun FilterSheet(title: String, data: CalendarData, hidden: Set<String>, onChange
             @Composable
             fun CategoryLine(category: Category, level: Int) {
                 val on = category.id !in hidden
-                FilterLine(category.name, if (on) Mark.ON else Mark.OFF, color = colorOf(category.color), level = level) {
+                FilterLine(category.name, if (on) Mark.ON else Mark.OFF, color = colorOf(category.color), level = level, icon = category.mark) {
                     onChange(if (on) hidden + category.id else hidden - category.id)
                 }
             }
@@ -123,6 +125,7 @@ private fun FilterLine(
     level: Int = 0,
     fold: Boolean? = null, // null 이면 접기 화살표 없음
     onFold: () -> Unit = {},
+    icon: String = "", // 하트 대신 보일 아이콘
     onClick: () -> Unit,
 ) {
     Row(
@@ -134,7 +137,7 @@ private fun FilterLine(
         Box(Modifier.size(20.dp).then(if (fold != null) Modifier.clickable(onClick = onFold) else Modifier), contentAlignment = Alignment.Center) {
             if (fold != null) LineIcon(if (fold) IconPath.DOWN else IconPath.RIGHT, Muted, size = 11.dp)
         }
-        if (color != null) Heart(listOf(color))
+        if (color != null) CategoryMark(icon, color)
         Text(
             name, Modifier.weight(1f),
             color = if (mark == Mark.OFF) Muted else Ink,

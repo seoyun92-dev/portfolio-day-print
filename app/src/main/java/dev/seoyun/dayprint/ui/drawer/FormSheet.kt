@@ -2,7 +2,10 @@ package dev.seoyun.dayprint.ui.drawer
 
 import dev.seoyun.dayprint.ui.theme.FontSizes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,6 +88,8 @@ internal fun FormSheet(
     var parentsOpen by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf(setOf<String>()) } // 펼친 1차 그룹
 
+    var paintable by remember { mutableStateOf(form.category?.paintable ?: false) }
+    var icon by remember { mutableStateOf(form.category?.icon.orEmpty()) }
     var color by remember { mutableStateOf(form.category?.color ?: form.group?.color ?: DefaultColor) }
 
     // 그룹으로 고를 수 있는 것
@@ -117,7 +122,7 @@ internal fun FormSheet(
                     if (!isCategory) {
                         viewModel.saveGroup(form.group, name, parent, color)
                     } else if (parent != null) {
-                        viewModel.saveCategory(form.category, name, color, parent)
+                        viewModel.saveCategory(form.category, name, color, parent, paintable, icon)
                     }
                     onClose()
                 }
@@ -128,7 +133,30 @@ internal fun FormSheet(
                     Modifier.fillMaxWidth().underline(Accent, 1.5f).padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.padding(end = 10.dp)) { Heart(listOf(colorOf(color)), size = 20.dp) }
+                    // 칠하기를 체크하면 하트 대신 카드에 보일 아이콘을 직접 입력 (이모지·글자 아무거나)
+                    if (paintable && isCategory) {
+                        Box(
+                            Modifier.padding(end = 10.dp).size(34.dp).border(1.dp, Line, RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicTextField(
+                                value = icon,
+                                onValueChange = { icon = it.take(4) },
+                                singleLine = true,
+                                textStyle = TextStyle(color = Ink, fontSize = FontSizes.Heading, textAlign = TextAlign.Center),
+                                cursorBrush = SolidColor(Accent),
+                                modifier = Modifier.width(28.dp),
+                                decorationBox = { field ->
+                                    Box(contentAlignment = Alignment.Center) {
+                                        if (icon.isEmpty()) Text("＋", color = Faint, fontSize = FontSizes.Heading)
+                                        field()
+                                    }
+                                },
+                            )
+                        }
+                    } else {
+                        Box(Modifier.padding(end = 10.dp)) { Heart(listOf(colorOf(color)), size = 20.dp) }
+                    }
                     BasicTextField(
                         value = name,
                         onValueChange = { name = it },
@@ -193,6 +221,22 @@ internal fun FormSheet(
                                 }
                             }
                         }
+                    }
+                }
+
+                // 체크하면 일 보기 칠하기 팔레트에 이 카테고리가 나와 할일 없이 바로 칠할 수 있음 (식사·수면 등)
+                if (isCategory) {
+                    FieldLine("칠하기", onClick = { paintable = !paintable }) {
+                        Box(
+                            Modifier
+                                .size(20.dp)
+                                .background(if (paintable) Accent else Color.Transparent, RoundedCornerShape(6.dp))
+                                .border(1.5.dp, if (paintable) Accent else Faint, RoundedCornerShape(6.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (paintable) LineIcon(IconPath.CHECK, Color.White, size = 14.dp, strokeWidth = 2.6f)
+                        }
+                        Text("할일 없이 바로 칠하기", Modifier.padding(start = 10.dp), color = Ink, fontSize = FontSizes.Body)
                     }
                 }
 
