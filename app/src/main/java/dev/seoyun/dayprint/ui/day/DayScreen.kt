@@ -163,7 +163,15 @@ fun DayScreen(
 
     // 팔레트를 열었거나 칠할 것·지우개를 고른 상태
     val painting = viewModel.paletteOpen || viewModel.target != null || viewModel.erasing
-    BackHandler(enabled = painting) { viewModel.closePaint() }
+    // 팔레트가 열려 있으면 그것부터 닫고, 카드에서 왔으면 그 화면으로 돌아감
+    BackHandler(enabled = painting || viewModel.returnTo != null) {
+        val back = viewModel.returnTo
+        when {
+            viewModel.paletteOpen -> viewModel.paletteOpen = false
+            back != null -> back()
+            else -> viewModel.closePaint()
+        }
+    }
 
     LaunchedEffect(date) {
         onDateChange(date)

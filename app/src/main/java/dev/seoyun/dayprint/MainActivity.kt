@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(tab, categoryId, calendarView) {
                     if (tab != MainTab.CALENDAR || calendarView != CalendarView.DAY || categoryId != null) {
                         dayViewModel.closePaint()
+                        dayViewModel.returnTo = null
                     }
                 }
                 // 월 보기에서 날짜를 눌러 온 오늘 탭이면 뒤로가기로 월 보기에 돌아감
@@ -203,11 +204,23 @@ class MainActivity : ComponentActivity() {
                             now > (item.task.endDate ?: start) -> item.task.endDate ?: start
                             else -> now
                         }
+                        // 뒤로가기로 카드가 있던 화면(오늘 탭 또는 카테고리 모아보기)으로 돌아가기 위해 지금 상태를 기억
+                        val originTab = tab
+                        val originCategory = categoryId
+                        val originBack = categoryBack
+                        val originDay = todayViewModel.day
                         categoryId = null
                         calendarViewModel.day = date
                         calendarViewModel.view = CalendarView.DAY
                         tab = MainTab.CALENDAR
                         fromMonth = false
+                        dayViewModel.returnTo = {
+                            dayViewModel.closePaint()
+                            switchTab(originTab)
+                            todayViewModel.day = originDay
+                            categoryId = originCategory
+                            categoryBack = originBack
+                        }
                         dayViewModel.paintFrom(
                             date,
                             kind, // 카드에서 계획·실행 아이콘 중 고른 쪽

@@ -44,6 +44,9 @@ class DayViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var paletteOpen by mutableStateOf(false)
 
+    // 카드에서 색칠하러 왔을 때 뒤로가기로 돌아갈 곳 (일 보기를 벗어나면 비움)
+    var returnTo by mutableStateOf<(() -> Unit)?>(null)
+
     private var history by mutableStateOf<List<List<Change>>>(emptyList())
     val canUndo: Boolean get() = history.isNotEmpty()
 
