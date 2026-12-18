@@ -146,6 +146,7 @@ fun TaskCard(
     glow: Boolean = false, // 지금 시간에 해당하는 카드
     plain: Boolean = false, // 보기 전용: 체크·펼침·칠하기·복사·수정 버튼을 숨김 (언젠가에서 뽑기 시트)
     trailing: (@Composable () -> Unit)? = null, // plain 일 때 제목줄 끝에 둘 버튼
+    onTap: (() -> Unit)? = null, // 리본(리본이 없으면 머리줄 빈 곳)을 눌렀을 때 (타임라인에서 시간 글자 보이기)
 ) {
     // 사용자가 직접 접고 편 적이 없으면 검색어가 세부할일에 있을 때만 펼쳐 둠. 직접 누른 뒤에는 그 상태를 따름
     var picked by rememberSaveable(item.key) { mutableStateOf<Boolean?>(null) }
@@ -186,6 +187,37 @@ fun TaskCard(
     val hasRibbon = item.category != null || item.group != null // 카테고리 없이 그룹만 고른 할일도 리본(중립색)
     val radius = with(LocalDensity.current) { 12.dp.toPx() }
 
+    // 붓(칠하기)·복사·연필 버튼. 타임라인 카드는 폭이 좁아 제목 줄 대신 머리줄에 둠
+    val actions: @Composable () -> Unit = {
+        // 칠하기는 타임라인 보기에도 있음. 붓을 누르면 그 자리에 계획·실행 아이콘이 나와 고른 쪽 일 보기로 감
+        if (plain) {
+        } else if (painting) {
+            Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable {
+                painting = false
+                paintTask(item, BlockKind.PLAN)
+            }, contentAlignment = Alignment.Center) {
+                LineIcon(IconPath.CLOCK, Accent, size = 15.dp)
+            }
+            Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable {
+                painting = false
+                paintTask(item, BlockKind.DONE)
+            }, contentAlignment = Alignment.Center) {
+                LineIcon(IconPath.CHECK_CIRCLE, Accent, size = 15.dp)
+            }
+        } else {
+            Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { painting = true }, contentAlignment = Alignment.Center) {
+                LineIcon(IconPath.BRUSH, Muted, size = 15.dp)
+            }
+        }
+        if (!timeline && !plain) {
+            Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { copying = true }, contentAlignment = Alignment.Center) {
+                LineIcon(IconPath.COPY, Muted, size = 15.dp)
+            }
+        }
+        if (!plain) Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable(onClick = onEdit), contentAlignment = Alignment.Center) {
+            LineIcon(IconPath.PENCIL, Muted, size = 15.dp)
+        }
+    }
     // 여러 카드 일괄 편집: 길게 눌러 선택 모드로 들어가고, 이후에는 카드를 눌러 선택·해제 (선택한 카드는 보라색 테두리)
     val bulk = LocalBulk.current
     Box(
@@ -228,10 +260,16 @@ fun TaskCard(
         ) {
             // 머리줄: 카테고리 리본(왼쪽으로 8dp 걸침) · #그룹 · 날짜
             Row(
-                Modifier.fillMaxWidth().height(24.dp).padding(start = if (hasRibbon) 0.dp else 12.dp, end = 12.dp),
+                Modifier.fillMaxWidth().height(24.dp)
+                    .then(if (!hasRibbon && onTap != null) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTap) else Modifier)
+                    .padding(start = if (hasRibbon) 0.dp else 12.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (hasRibbon) RibbonTag(item.category?.name ?: item.group?.name ?: "카테고리 없음", color, Modifier.offset(x = (-8).dp))
+                if (hasRibbon) RibbonTag(
+                    item.category?.name ?: item.group?.name ?: "카테고리 없음", color,
+                    Modifier.offset(x = (-8).dp)
+                        .then(if (onTap != null) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTap) else Modifier),
+                )
                 // #그룹 뒤에 #태그(보조 카테고리)를 이어 붙임. 누르면 그 그룹·카테고리 모아보기로.
                 // 태그는 모두 같은 모양(Muted 한 색)
                 val tagLine = buildAnnotatedString {
@@ -247,7 +285,7 @@ fun TaskCard(
                     if (item.category != null) item.group?.let { hashtag(it.name, it.id) }
                     item.extras.forEach { hashtag(it.name, it.id) }
                 }
-                Text(
+                if (timeline) Box(Modifier.weight(1f)) else Text(
                     tagLine,
                     Modifier.weight(1f).padding(end = 6.dp),
                     color = Muted, fontSize = FontSizes.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -258,6 +296,7 @@ fun TaskCard(
                     color = lerp(Ink, color, 0.55f), fontSize = FontSizes.Small, fontWeight = FontWeight.Bold,
                 )
                 if (showWhen) When(item, today, color, dateLabel, Modifier)
+                if (timeline) actions()
             }
 
             Column(
@@ -274,6 +313,8 @@ fun TaskCard(
                         color = if (finished) Muted else Ink,
                         textDecoration = if (finished) TextDecoration.LineThrough else null,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = if (timeline) 1 else Int.MAX_VALUE, // 타임라인 카드는 폭이 좁아 한 줄 + …
+                        overflow = TextOverflow.Ellipsis,
                     )
                     if (plain) {
                         trailing?.let { Box(Modifier.offset(x = 6.5.dp).size(28.dp), contentAlignment = Alignment.Center) { it() } }
@@ -286,34 +327,7 @@ fun TaskCard(
                             LineIcon(if (expanded) IconPath.DOWN else IconPath.RIGHT, Muted, size = 14.dp)
                         }
                     }
-                    // 칠하기는 타임라인 보기에도 있음. 붓을 누르면 그 자리에 계획·실행 아이콘이 나와 고른 쪽 일 보기로 감
-                    if (plain) {
-                    } else if (painting) {
-                        Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable {
-                            painting = false
-                            paintTask(item, BlockKind.PLAN)
-                        }, contentAlignment = Alignment.Center) {
-                            LineIcon(IconPath.CLOCK, Accent, size = 15.dp)
-                        }
-                        Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable {
-                            painting = false
-                            paintTask(item, BlockKind.DONE)
-                        }, contentAlignment = Alignment.Center) {
-                            LineIcon(IconPath.CHECK_CIRCLE, Accent, size = 15.dp)
-                        }
-                    } else {
-                        Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { painting = true }, contentAlignment = Alignment.Center) {
-                            LineIcon(IconPath.BRUSH, Muted, size = 15.dp)
-                        }
-                    }
-                    if (!timeline && !plain) {
-                        Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable { copying = true }, contentAlignment = Alignment.Center) {
-                            LineIcon(IconPath.COPY, Muted, size = 15.dp)
-                        }
-                    }
-                    if (!plain) Box(Modifier.offset(x = 6.5.dp).size(28.dp).clickable(onClick = onEdit), contentAlignment = Alignment.Center) {
-                        LineIcon(IconPath.PENCIL, Muted, size = 15.dp)
-                    }
+                    if (!timeline) actions()
                 }
 
                 if (item.task.memo.isNotEmpty() && !timeline) {

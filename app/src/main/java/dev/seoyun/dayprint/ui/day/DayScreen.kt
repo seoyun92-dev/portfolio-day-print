@@ -314,7 +314,13 @@ private fun Timetable(
                     .height(TabHeight),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(name, color = if (selected) Accent else Muted, fontSize = FontSizes.Caption, fontWeight = FontWeight.SemiBold)
+                // 오늘 탭의 타임라인 보기 위 탭과 같은 모양: 아이콘 + 글자
+                val tone = if (selected) Accent else Muted
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LineIcon(if (kind == BlockKind.PLAN) IconPath.CLOCK else IconPath.CHECK_CIRCLE, tone, size = 16.dp)
+                    Box(Modifier.width(5.dp))
+                    Text(name, color = tone, fontSize = FontSizes.Caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
             }
         }
         // 시간 숫자는 항상 넓은 칸 바로 왼쪽

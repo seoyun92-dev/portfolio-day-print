@@ -122,7 +122,8 @@ data class TodayState(
     val canceled: List<TaskItem> = emptyList(), // 하지 않기로 한 것 (끝낸 게 아니라 따로 모음)
     val all: List<TaskItem> = emptyList(), // 필터와 상관없이 전부 (하루 요약)
     val someday: List<TaskItem> = emptyList(), // 날짜 없는 할일 (언젠가 화면)
-    val catBlocks: List<CatBlock> = emptyList(), // 카테고리만으로 칠한 블록 (시작 시간 순)
+    val catBlocks: List<CatBlock> = emptyList(), // 카테고리만으로 칠한 블록 (시작 시간 순). 계획·실행 둘 다
+    val doneTaskBlocks: List<TimeBlock> = emptyList(), // 할일로 칠한 실행 블록 (시작 시간 순). 타임라인 실행 쪽에 보임
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -169,6 +170,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             finished = finished,
             canceled = canceled,
             catBlocks = if (selected == null) state.catBlocks else emptyList(), // 카테고리만 칠한 블록은 전체 탭에서만
+            doneTaskBlocks = if (selected == null) state.doneTaskBlocks else state.doneTaskBlocks.filter { b -> all.any { it.task.id == b.taskId } },
             percent = percentOfItems(all),
         )
     }
@@ -275,11 +277,11 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         }.sortedBy { it.days }
         val pinned = ddays.firstOrNull { it.task.isPinned }
 
-        // 카테고리만으로 칠한 블록. 같은 카테고리의 실행 블록과 겹치는 계획 블록은 실행 쪽만 보임
-        val catLive = live.filter { it.date == date && it.taskId == null && it.categoryId != null && it.endMin != null }
-        val catBlocks = catLive.filter { b ->
-            b.kind == BlockKind.DONE || catLive.none { it.kind == BlockKind.DONE && it.categoryId == b.categoryId && it.startMin < b.endMin!! && it.endMin!! > b.startMin }
-        }.sortedBy { it.startMin }.map { CatBlock(it, recordedById[it.categoryId]) }
+        // 카테고리만으로 칠한 블록. 타임라인이 계획·실행을 나란히 보여 주므로 둘 다 넘김 (실행된 계획을 흐리게 하는 건 화면에서)
+        val catBlocks = live.filter { it.date == date && it.taskId == null && it.categoryId != null && it.endMin != null }
+            .sortedBy { it.startMin }.map { CatBlock(it, recordedById[it.categoryId]) }
+        // 할일로 칠한 실행 블록
+        val doneTaskBlocks = live.filter { it.date == date && it.kind == BlockKind.DONE && it.taskId != null }.sortedBy { it.startMin }
 
         return TodayState(
             today = date,
@@ -294,6 +296,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             all = items,
             someday = single.filter { it.dateType == DateType.FOLLOW || it.dateType == DateType.KEEP }.map { item(it, null) },
             catBlocks = catBlocks,
+            doneTaskBlocks = doneTaskBlocks,
         )
     }
 

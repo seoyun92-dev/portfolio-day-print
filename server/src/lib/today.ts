@@ -387,10 +387,9 @@ export function buildToday(snap: Snapshot, date: string, realToday: string, tzOf
   for (const id of somedayIds) lookTask(id);
   for (const id of paintableIds) lookCategory(id);
 
-  // 카테고리만으로 칠한 블록. 같은 카테고리의 실행 블록과 겹치는 계획 블록은 실행 쪽만 보임 (폰 TodayViewModel 과 같음)
+  // 카테고리만으로 칠한 블록. 계획·실행을 모두 담음 (폰 TodayViewModel 과 같음. 겹침은 화면에서 계획을 흐리게 처리)
   const catLive = dayLive.filter((b) => b.taskId == null && b.categoryId != null && b.endMin != null);
   const catBlocks: CatBlockView[] = catLive
-    .filter((b) => b.kind === "DONE" || !catLive.some((o) => o.kind === "DONE" && o.categoryId === b.categoryId && o.startMin < (b.endMin ?? 0) && (o.endMin ?? 0) > b.startMin))
     .sort((a, b) => a.startMin - b.startMin)
     .map((b) => {
       const c = recordedById.get(b.categoryId ?? "");

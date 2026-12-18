@@ -336,3 +336,46 @@ kbd{font-family:var(--mono);font-size:10.5px;background:var(--surface);border:1p
 .mdc.on span{background:var(--accent);color:#fff}
 .mdl{grid-column:span 4;justify-self:end;align-self:center;background:var(--surface2);color:var(--muted);border-radius:999px;padding:6px 14px;font-size:12.5px}
 .mdl.on{background:var(--accent);color:#fff}
+
+/* ---- 오늘 타임라인: 계획·실행 나란히 (Compare.tsx) ---- */
+.cmp{position:relative}
+.cmptg{display:flex;align-items:center;height:32px;margin:-14px -14px 10px;padding:14px 14px 6px;box-sizing:content-box;position:sticky;top:-14px;z-index:10;background:var(--surface)}
+.cmptg button{flex:none;height:32px;display:flex;align-items:center;justify-content:center;gap:5px;overflow:hidden;white-space:nowrap;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);background:transparent;transition:width .25s ease,background .2s,color .2s}
+.cmptg button.on{background:var(--accent-soft);color:var(--accent)}
+.cmptg button:not(.on):hover{background:var(--surface2)}
+.cmptg button .ic{width:15px;height:15px;flex:none}
+.cmptg i{flex:none}
+.cmpb{position:relative}
+.cmpb .lane{position:absolute;top:0;bottom:0;transition:width .25s ease,left .25s ease;clip-path:inset(-12px 0 -12px -12px)}
+.cmpb .cc{position:absolute;left:0}
+.cmpb .cc .card{margin:0}
+.cmpb .hrc{position:absolute;top:0;bottom:0;background:var(--accent-soft);transition:left .25s ease}
+.cmpb .hrc b{position:absolute;left:0;right:0;transform:translateY(-50%);text-align:center;font-family:var(--mono);font-size:12px;font-weight:700;line-height:16px;color:var(--accent)}
+.cmpb .axc{position:absolute;top:0;bottom:0;z-index:2;transition:left .25s ease}
+.cmpb .ax{position:absolute;left:0;right:0;color:color-mix(in srgb,var(--c) 70%,var(--ink))}
+.cmpb .ax.pdim .ln,.cmpb .ax.pdim .d{opacity:.55}
+.cmpb .axc:has(.ax.sel){z-index:8}
+.cmpb .ax .ln{position:absolute;left:50%;top:10px;bottom:10px;width:2px;margin-left:-1px;background:color-mix(in srgb,var(--c) 45%,#fff)}
+.cmpb .ax .d{position:absolute;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;box-sizing:border-box;border:2px solid var(--c);background:var(--c)}
+.cmpb .ax .d.s{top:5px}
+.cmpb .ax .d.e{bottom:5px;background:var(--surface)}
+.cmpb .ax.now .d{animation:cmpPulse 1.6s ease-out infinite}
+@keyframes cmpPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 55%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
+.cmpb .cn{position:absolute;left:50%;width:2px;margin-left:-1px;background:repeating-linear-gradient(to bottom,var(--c) 0 3px,transparent 3px 7px);-webkit-mask-image:linear-gradient(to bottom,#000,transparent);mask-image:linear-gradient(to bottom,#000,transparent);opacity:.7}
+.cmpb .ax .tp{position:absolute;z-index:5;height:18px;line-height:18px;padding:0 6px;box-shadow:0 2px 6px rgba(15,20,35,.25);border-radius:999px;background:var(--ink);color:#fff;font-family:var(--mono);font-size:11px;font-weight:600;white-space:nowrap}
+.tsec{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.tsec h4{display:flex;align-items:center;gap:6px;margin-bottom:10px;font-size:13px;font-weight:700;color:var(--ink)}
+.tsec h4 em{font-style:normal;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--muted);background:var(--surface2);border-radius:999px;padding:0 7px;line-height:18px}
+.tsc .card{margin:0 0 10px}
+.tsec>:last-child .card{margin-bottom:0}
+.cmpb .ib.ph0,.tsec .ib.ph0{display:none}
+.cmpb .ax .tp{left:50%;transform:translateX(-50%)}
+.cmpb .ax .tp.s{top:-16px}
+.cmpb .ax .tp.e{bottom:-16px}
+.cmpb .ax .tp{box-sizing:border-box;line-height:16px;background:var(--surface)}
+.cmpb .ax .tp.s{color:color-mix(in srgb,var(--c) 70%,var(--ink));border:1.5px solid var(--c)}
+.cmpb .ax .tp.e{color:var(--muted);border:1px solid var(--line)}
+.card.catc .cl{display:flex;align-items:center;gap:10px;flex:none}
+.card.catc .cl>b{font-size:14px;font-weight:700;color:color-mix(in srgb,var(--c) 55%,var(--ink));white-space:nowrap}
+.cmpb .card.catc{min-height:44px;box-sizing:border-box}
+.cmpb .card.catc .cr{padding-top:0;padding-bottom:0}
