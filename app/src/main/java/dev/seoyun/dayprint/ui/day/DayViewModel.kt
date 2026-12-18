@@ -1,7 +1,6 @@
 package dev.seoyun.dayprint.ui.day
 
 import android.app.Application
-import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -121,11 +120,7 @@ class DayViewModel(application: Application) : AndroidViewModel(application) {
         anchor = null
         val start = minOf(first, cell)
         val end = maxOf(first, cell) + 10
-        // 다른 할일이 칠해진 칸은 덮어쓰지 않음. 지우개로 지운 뒤에 칠함 (같은 할일끼리는 합침)
-        if (!erasing && blocks.any { it.target != target && it.startMin < end && it.end > start }) {
-            Toast.makeText(getApplication(), "다른 할일이 칠해진 칸이에요", Toast.LENGTH_SHORT).show()
-            return
-        }
+        // 이미 칠해진 칸에 칠하면 이전 칠은 덧칠한 만큼 자동으로 지워짐 (paint() 가 잘라냄. 같은 것끼리는 합침)
         val changes = paint(blocks, date, side, start, end, if (erasing) null else target)
         if (changes.isEmpty()) return
         viewModelScope.launch {

@@ -94,6 +94,10 @@ private val HourGap = 16.dp // 이웃한 정시 숫자 사이 기본 간격 (숫
 private val CardTopOff = 21.dp // 카드 맨 위는 시작 시각 높이보다 이만큼 위 (시작 글자가 카드 위쪽과 맞음)
 private val AxisPad = 10.dp // 시간 줄 열 위·아래 여유 (점 반지름 + 번짐)
 private val CardGapV = 8.dp // 같은 쪽 위아래 카드 사이 최소 간격
+private val CatLayoutH = 52.dp // 눈금 계산에서 카테고리 카드 높이로 보는 값 (44dp 카드가 점 아래로 31dp 내려오는 것까지 포함)
+private val CatMinH = 44.dp // 카테고리 카드는 자기 크기가 없어 시간 줄 길이에 맞춰 그림 (최소 높이)
+private val CatPad = 6.dp // 카테고리 카드가 시간 줄 위·아래 점 바깥으로 나오는 길이
+private val CatExtra = 8.dp // 카테고리 카드 아래로 다음 카드와의 간격을 더 둠
 private val MinLine = 16.dp // 시간이 짧아도 시작 점과 끝 점 사이는 이만큼
 private val LabelGap = 28.dp // 앞 카드 끝 점과 뒤 카드 시작 점 사이 최소 간격 (점선이 보일 만큼)
 private val ConnPad = 8.dp // 끝 점·시작 점에서 점선이 시작·끝나기까지
@@ -369,7 +373,13 @@ private fun CompareTimeline(
         var mi = 0
         val topPlan = top.map { measurables[mi++].measure(cardC(BlockKind.PLAN)) }
         val topDone = top.map { measurables[mi++].measure(cardC(BlockKind.DONE)) }
-        val cards = cells.map { measurables[mi++].measure(cardC(it.lane)) }
+        // 카테고리 카드는 시간 줄 길이가 정해진 뒤에 측정함 (여기서는 CatLayoutH 로 계산)
+        val cardIdx = mi
+        mi += n
+        val isCat = BooleanArray(n) { cells[it].slot.cat != null }
+        val cards = arrayOfNulls<androidx.compose.ui.layout.Placeable>(n)
+        for (i in 0 until n) if (!isCat[i]) cards[i] = measurables[cardIdx + i].measure(cardC(cells[i].lane))
+        val cardH = IntArray(n) { if (isCat[it]) CatLayoutH.roundToPx() else cards[it]!!.height }
         val axisIdx = mi
         mi += n
         val connIdx = mi
@@ -394,6 +404,7 @@ private fun CompareTimeline(
         val nn = nodes.size
         val minLine = MinLine.toPx()
         val labelGap = LabelGap.toPx()
+        val catExtra = CatExtra.toPx()
         val cardGapV = CardGapV.toPx()
         val gapAfter = FloatArray(nn)
         val jump = FloatArray(nn)
@@ -437,7 +448,7 @@ private fun CompareTimeline(
             var a = -1
             for (i in cells.indices) {
                 if (cells[i].lane != lane) continue
-                if (a >= 0 && cells[a].hasEnd && cells[a].end == cells[i].start) jump[sIdx[i]] = max(jump[sIdx[i]], labelGap)
+                if (a >= 0 && cells[a].hasEnd && cells[a].end == cells[i].start) jump[sIdx[i]] = max(jump[sIdx[i]], labelGap + (if (isCat[a]) catExtra else 0f))
                 a = i
             }
         }
@@ -446,13 +457,23 @@ private fun CompareTimeline(
         var changed = true
         while (changed && guard++ < 400) {
             changed = false
+            // 시작 점과 끝 점 사이는 기본적으로 카드 길이만큼 (리본 가운데 ↔ 아래쪽 같은 높이). 시간이 짧아 모자라면 그 구간 눈금 간격을 늘림
+            for (i in cells.indices) {
+                if (!cells[i].hasEnd || sIdx[i] >= eIdx[i]) continue
+                val lenNeed = cardH[i] - 2 * CardTopOff.toPx() - (pe[eIdx[i]] - ps[sIdx[i]])
+                if (lenNeed > 0.5f) {
+                    spread(sIdx[i], eIdx[i], lenNeed)
+                    solve()
+                    changed = true
+                }
+            }
             for (lane in listOf(BlockKind.PLAN, BlockKind.DONE)) {
                 var a = -1
                 for (i in cells.indices) { // cells 는 시작 시각 순
                     if (cells[i].lane != lane) continue
                     if (a >= 0) {
                         if (cells[a].hasEnd && cells[a].end <= cells[i].start) { // 끝 글자와 시작 글자가 안 겹치게 (먼저: 이 간격이 카드 높이 간격에도 들어감)
-                            val labNeed = labelGap - (ps[sIdx[i]] - lineEnd(a))
+                            val labNeed = labelGap + (if (isCat[a]) catExtra else 0f) - (ps[sIdx[i]] - lineEnd(a))
                             if (labNeed > 0.5f) {
                                 val endDecides = pe[eIdx[a]] >= ps[sIdx[a]] + minLine
                                 spread(if (endDecides) eIdx[a] else sIdx[a], sIdx[i], labNeed)
@@ -460,7 +481,7 @@ private fun CompareTimeline(
                                 changed = true
                             }
                         }
-                        val stepNeed = cards[a].height + cardGapV - (ps[sIdx[i]] - ps[sIdx[a]]) // 위 카드 높이만큼 아래로
+                        val stepNeed = cardH[a] + cardGapV - (ps[sIdx[i]] - ps[sIdx[a]]) // 위 카드 높이만큼 아래로
                         // 같은 쪽에서 시작 시각이 똑같은 카드 둘은 간격으로 못 떼어 놓음 (벌려도 같이 밀려 영원히 안 끝나고 높이만 커짐) → 건너뜀
                         if (stepNeed > 0.5f && sIdx[a] != sIdx[i]) {
                             spread(sIdx[a], sIdx[i], stepNeed)
@@ -492,6 +513,14 @@ private fun CompareTimeline(
                 if (j != null && cells[i].hasEnd && cells[j].start >= cells[i].end) nextIdx[i] = j
             }
         }
+        // 카테고리 카드: 시작 점~끝 점 줄의 가운데에 카드 가운데를 맞추고, 높이는 줄 길이 + 위아래 여유
+        val catTop = IntArray(n)
+        for (i in 0 until n) {
+            if (!isCat[i]) continue
+            val hh = max(CatMinH.roundToPx(), ye[i] - cy[i] + 2 * CatPad.roundToPx())
+            catTop[i] = ((cy[i] + ye[i]) / 2f - hh / 2f).roundToInt()
+            cards[i] = measurables[cardIdx + i].measure(Constraints(minWidth = min(if (cells[i].lane == BlockKind.PLAN) planR else doneR, wide), maxWidth = wide, minHeight = hh, maxHeight = hh))
+        }
         val axes = (0 until n).map { i ->
             measurables[axisIdx + i].measure(Constraints.fixed(aw, pad + max(0, ye[i] - cy[i]) + pad))
         }
@@ -512,7 +541,7 @@ private fun CompareTimeline(
         var total = timedTop
         if (top.isNotEmpty()) total = allY - allDayGap
         for (i in 0 until n) {
-            total = max(total, cy[i] - CardTopOff.roundToPx() + cards[i].height)
+            total = max(total, (if (isCat[i]) catTop[i] else cy[i] - CardTopOff.roundToPx()) + cards[i]!!.height)
             total = max(total, cy[i] - pad + axes[i].height)
             total = max(total, connY[i] + conns[i].height)
         }
@@ -530,13 +559,13 @@ private fun CompareTimeline(
             bg.place(hrX, 0)
             for (i in 0 until n) {
                 val c = cells[i]
-                val cardTop = cy[i] - CardTopOff.roundToPx()
+                val cardTop = if (isCat[i]) catTop[i] else cy[i] - CardTopOff.roundToPx()
                 if (c.lane == BlockKind.PLAN) {
-                    cards[i].place(0, cardTop)
+                    cards[i]!!.place(0, cardTop)
                     axes[i].place(planAxisX, cy[i] - pad, if (c.key == selKey) 2f else 0f)
                     conns[i].place(planAxisX, connY[i])
                 } else {
-                    cards[i].place(doneX, cardTop)
+                    cards[i]!!.place(doneX, cardTop)
                     axes[i].place(doneAxisX, cy[i] - pad, if (c.key == selKey) 2f else 0f)
                     conns[i].place(doneAxisX, connY[i])
                 }
@@ -565,7 +594,7 @@ private fun Modifier.clipFull(): Modifier = this
         clipRect(left = -m, top = -m, right = size.width, bottom = size.height + m) { this@drawWithContent.drawContent() }
     }
     .layout { measurable, constraints ->
-        val p = measurable.measure(Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth))
+        val p = measurable.measure(Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth, minHeight = constraints.minHeight, maxHeight = constraints.maxHeight))
         layout(constraints.minWidth, p.height) { p.place(0, 0) }
     }
 
@@ -590,7 +619,7 @@ private fun CellCard(
     onSelect: () -> Unit, // 카드를 누르면 이 카드의 시간 글자를 보여 줌
 ) {
     val slot = c.slot
-    Box(Modifier.clipFull().then(if (c.dim) Modifier.dim() else Modifier)) {
+    Box(Modifier.clipFull().then(if (c.dim) Modifier.dim() else Modifier), propagateMinConstraints = slot.cat != null) { // 카테고리 카드는 정해 준 높이를 채움
         val item = slot.item
         if (item != null) {
             TaskCard(

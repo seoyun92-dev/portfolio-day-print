@@ -236,7 +236,7 @@ export default function TodayScreen() {
     const glow = isLive(c.startMin, c.endMin, false);
     cells.push({
       key: `${c.kind}:cat:${c.id}`, lane: c.kind as Lane, start: c.startMin, end: Math.max(c.endMin, c.startMin + 1), hasEnd: true,
-      color: c.color ?? NO_CATEGORY, dim: executed, live: glow,
+      color: c.color ?? NO_CATEGORY, dim: executed, live: glow, cat: true,
       card: (r) => (
         <CatCard
           block={c}

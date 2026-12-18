@@ -377,5 +377,4 @@ kbd{font-family:var(--mono);font-size:10.5px;background:var(--surface);border:1p
 .cmpb .ax .tp.e{color:var(--muted);border:1px solid var(--line)}
 .card.catc .cl{display:flex;align-items:center;gap:10px;flex:none}
 .card.catc .cl>b{font-size:14px;font-weight:700;color:color-mix(in srgb,var(--c) 55%,var(--ink));white-space:nowrap}
-.cmpb .card.catc{min-height:44px;box-sizing:border-box}
-.cmpb .card.catc .cr{padding-top:0;padding-bottom:0}
+.cmpb .cc.cat>.card{height:100%;min-height:0;box-sizing:border-box}

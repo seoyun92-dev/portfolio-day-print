@@ -48,4 +48,13 @@ describe("계획·실행 나란히 보기 높이", () => {
     expect(l.height).toBeLessThan(1800);
     expect(l.height).toBeGreaterThan(1200);
   });
+  it("시작 점~끝 점 길이는 기본적으로 카드 길이만큼이고, 시간이 더 길면 그만큼 더 길다", () => {
+    const cells = [cell("PLAN", 840, 930, 104), cell("DONE", 840, 900, 104)].sort((a, b) => a.start - b.start || a.end - b.end);
+    const l = layoutCompare(cells, 21);
+    const byLane = (lane: "PLAN" | "DONE") => l.cells[cells.findIndex((c) => c.lane === lane)];
+    const plan = byLane("PLAN");
+    const done = byLane("DONE");
+    expect(done.ye - done.cy).toBeGreaterThanOrEqual(104 - 2 * CARD_TOP_OFF - 0.51);
+    expect(plan.ye - plan.cy).toBeGreaterThan(done.ye - done.cy); // 계획이 30분 더 길어 그만큼 더 내려감
+  });
 });

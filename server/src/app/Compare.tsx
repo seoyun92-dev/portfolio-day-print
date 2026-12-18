@@ -14,6 +14,9 @@ const NARROW_W = 56; // 안 고른 쪽 카드 영역 (리본이 보일 만큼만
 const ALLDAY_GAP = 8;
 const ALLDAY_BELOW = 12;
 const GUESS_H = 104; // 카드 높이를 재기 전 임시 값
+const CAT_LAYOUT_H = 52; // 레이아웃 계산에서 카테고리 카드 높이로 보는 값 (44px 카드가 점 아래로 31px 내려오는 것까지 포함)
+const CAT_H = 44; // 카테고리 카드의 최소 높이 (자기 크기가 따로 없어 시간 줄 길이에 맞춰 그림)
+const CAT_PAD = 6; // 카테고리 카드가 시간 줄 위·아래 점 바깥으로 나오는 길이
 
 export interface CmpCell {
   key: string;
@@ -24,12 +27,13 @@ export interface CmpCell {
   color: string;
   dim: boolean; // 계획인데 실행에서 같은 것을 함
   live: boolean; // 지금 시간에 걸침
+  cat?: boolean; // 카테고리만으로 칠한 카드: 높이를 시간 줄 길이에 맞추고 줄과 세로 가운데 정렬
   card: (onRibbon: () => void) => ReactNode;
 }
 export interface CmpTop { key: string; card: ReactNode }
 
 // 카드를 감싸고 높이를 재서 알려 줌 (메모·세부할일을 펴면 높이가 바뀜)
-function Measured({ k, onH, style, children }: { k: string; onH: (k: string, h: number) => void; style: CSSProperties; children: ReactNode }) {
+function Measured({ k, onH, style, cat, children }: { k: string; onH: (k: string, h: number) => void; style: CSSProperties; cat?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -39,7 +43,7 @@ function Measured({ k, onH, style, children }: { k: string; onH: (k: string, h: 
     ro.observe(el);
     return () => ro.disconnect();
   }, [k, onH]);
-  return <div ref={ref} className="cc" style={style}>{children}</div>;
+  return <div ref={ref} className={`cc${cat ? " cat" : ""}`} style={style}>{children}</div>;
 }
 
 export function CompareTimeline({ cells, top }: { cells: CmpCell[]; top: CmpTop[] }) {
@@ -80,8 +84,15 @@ export function CompareTimeline({ cells, top }: { cells: CmpCell[]; top: CmpTop[
   });
   const allEnd = top.length ? allY - ALLDAY_GAP : 0;
   const timedTop = top.length ? allEnd + ALLDAY_BELOW : 0;
-  const lay = layoutCompare(cells.map((c) => ({ lane: c.lane, start: c.start, end: c.end, hasEnd: c.hasEnd, h: heights[c.key] ?? GUESS_H })), timedTop + CARD_TOP_OFF);
-  const H = Math.max(allEnd, lay.height) + 8;
+  const lay = layoutCompare(cells.map((c) => ({ lane: c.lane, start: c.start, end: c.end, hasEnd: c.hasEnd, cat: c.cat, h: c.cat ? CAT_LAYOUT_H : (heights[c.key] ?? GUESS_H) })), timedTop + CARD_TOP_OFF);
+  // 카테고리 카드: 시작 점~끝 점 줄의 가운데에 카드 가운데를 맞추고, 높이는 줄 길이 + 위아래 여유
+  const catBox = (i: number) => {
+    const p = lay.cells[i];
+    const hh = Math.max(CAT_H, p.ye - p.cy + 2 * CAT_PAD);
+    return { top: (p.cy + p.ye) / 2 + 1 - hh / 2, hh };
+  };
+  let H = Math.max(allEnd, lay.height) + 8;
+  cells.forEach((c, i) => { if (c.cat) { const b = catBox(i); H = Math.max(H, b.top + b.hh + 8); } });
 
   const pick = (c: CmpCell) => {
     // 안 고른 쪽 카드의 리본을 누르면 그 카드 시간을 보이고 탭도 그쪽으로. 고른 쪽 카드는 누를 때마다 보였다 숨었다
@@ -94,6 +105,11 @@ export function CompareTimeline({ cells, top }: { cells: CmpCell[]; top: CmpTop[
   };
   const lane = (l: Lane) => cells.map((c, i) => ({ c, p: lay.cells[i], i })).filter((x) => x.c.lane === l);
   const cardStyle = (y: number): CSSProperties => ({ top: y, width: wide });
+  const cellStyle = (c: CmpCell, i: number, y: number): CSSProperties => {
+    if (!c.cat) return cardStyle(y);
+    const b = catBox(i);
+    return { top: b.top, width: wide, height: b.hh };
+  };
 
   const axes = (l: Lane) => lane(l).map(({ c, p }) => {
     const h = AXIS_PAD * 2 + Math.max(0, p.ye - p.cy);
@@ -126,8 +142,8 @@ export function CompareTimeline({ cells, top }: { cells: CmpCell[]; top: CmpTop[
       <div className="cmpb" style={{ height: H }} onClick={(e) => { if (!(e.target as HTMLElement).closest(".cc, .ax")) setSel(null); }}>
         <div className="lane" style={{ left: 0, width: planR }}>
           {top.map((t, i) => <Measured key={t.key} k={`t:${t.key}`} onH={onH} style={cardStyle(topYs[i])}>{t.card}</Measured>)}
-          {lane("PLAN").map(({ c, p }) => (
-            <Measured key={c.key} k={c.key} onH={onH} style={{ ...cardStyle(p.cy - CARD_TOP_OFF), opacity: c.dim ? 0.55 : undefined }}>{c.card(() => pick(c))}</Measured>
+          {lane("PLAN").map(({ c, p, i }) => (
+            <Measured key={c.key} k={c.key} onH={onH} cat={c.cat} style={{ ...cellStyle(c, i, p.cy - CARD_TOP_OFF), opacity: c.dim ? 0.55 : undefined }}>{c.card(() => pick(c))}</Measured>
           ))}
         </div>
         <div className="axc pl" style={{ left: planAxisX, width: AXIS_W }}>{axes("PLAN")}</div>
@@ -137,8 +153,8 @@ export function CompareTimeline({ cells, top }: { cells: CmpCell[]; top: CmpTop[
         <div className="axc dn" style={{ left: doneAxisX, width: AXIS_W }}>{axes("DONE")}</div>
         <div className="lane" style={{ left: doneX, width: doneR }}>
           {top.map((t, i) => <div key={t.key} className="cc" style={cardStyle(topYs[i])}>{t.card}</div>)}
-          {lane("DONE").map(({ c, p }) => (
-            <Measured key={c.key} k={c.key} onH={onH} style={cardStyle(p.cy - CARD_TOP_OFF)}>{c.card(() => pick(c))}</Measured>
+          {lane("DONE").map(({ c, p, i }) => (
+            <Measured key={c.key} k={c.key} onH={onH} cat={c.cat} style={cellStyle(c, i, p.cy - CARD_TOP_OFF)}>{c.card(() => pick(c))}</Measured>
           ))}
         </div>
       </div>

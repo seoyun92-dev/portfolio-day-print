@@ -98,11 +98,7 @@ export function usePaint(view: TodayView, act: (a: Action, o?: (v: TodayView) =>
     const blocks = side === "PLAN" ? view.panel.plan : view.panel.done;
     const start = Math.min(a, b);
     const end = Math.max(a, b) + 10;
-    // 다른 할일이 칠해진 칸은 덮어쓰지 않음. 지우개로 지운 뒤에 칠함 (같은 것끼리는 합침, 폰과 같음)
-    if (!erasing && target && blocks.some((x) => !isTarget(x, target) && x.startMin < end && blockEnd(x) > start)) {
-      notify("다른 할일이 칠해진 칸이에요");
-      return;
-    }
+    // 이미 칠해진 칸에 칠하면 이전 칠은 덧칠한 만큼 자동으로 지워짐 (paintBlocks 가 잘라냄. 같은 것끼리는 합침)
     const changes = paintBlocks(blocks, view.date, side, start, end, erasing ? null : target);
     if (changes.length === 0) return;
     const existing = new Map([...view.panel.plan, ...view.panel.done].map((x) => [x.id, x]));

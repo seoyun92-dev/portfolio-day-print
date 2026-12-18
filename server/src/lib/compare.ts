@@ -12,6 +12,7 @@ export interface LCell {
   end: number; // 분 (끝이 없으면 start+10, 최소 start+1)
   hasEnd: boolean;
   h: number; // 카드 높이(px)
+  cat?: boolean; // 카테고리 카드: 점 아래로 카드 바닥이 더 내려오므로 다음 카드와의 간격을 CAT_EXTRA 만큼 더 둠
 }
 
 export const HOUR_GAP = 16; // 이웃한 정시 숫자 사이 기본 간격
@@ -20,6 +21,7 @@ export const AXIS_PAD = 10; // 시간 줄 위·아래 여유 (점 반지름 + �
 export const CARD_GAP_V = 8; // 같은 쪽 위아래 카드 사이 최소 간격
 export const MIN_LINE = 16; // 시간이 짧아도 시작 점과 끝 점 사이는 이만큼
 export const LABEL_GAP = 28; // 앞 카드 끝 점과 뒤 카드 시작 점 사이 최소 간격
+export const CAT_EXTRA = 8; // 카테고리 카드 아래 추가 간격
 export const CONN_PAD = 8; // 끝 점·시작 점에서 점선이 시작·끝나기까지
 
 export interface Placed {
@@ -97,7 +99,7 @@ export function layoutCompare(cells: LCell[], y0: number): Layout {
     let a = -1;
     for (let i = 0; i < n; i++) {
       if (cells[i].lane !== lane) continue;
-      if (a >= 0 && cells[a].hasEnd && cells[a].end === cells[i].start) jump[sIdx[i]] = Math.max(jump[sIdx[i]], LABEL_GAP);
+      if (a >= 0 && cells[a].hasEnd && cells[a].end === cells[i].start) jump[sIdx[i]] = Math.max(jump[sIdx[i]], LABEL_GAP + (cells[a].cat ? CAT_EXTRA : 0));
       a = i;
     }
   }
@@ -106,13 +108,23 @@ export function layoutCompare(cells: LCell[], y0: number): Layout {
   let changed = true;
   while (changed && guard++ < 400) {
     changed = false;
+    // 시작 점과 끝 점 사이는 기본적으로 카드 길이만큼 (위쪽 리본 가운데 ↔ 아래쪽 같은 높이). 시간이 짧아 모자라면 그 구간 눈금 간격을 늘림
+    for (let i = 0; i < n; i++) {
+      if (!cells[i].hasEnd || sIdx[i] >= eIdx[i]) continue;
+      const lenNeed = cells[i].h - 2 * CARD_TOP_OFF - (pe[eIdx[i]] - ps[sIdx[i]]);
+      if (lenNeed > 0.5) {
+        spread(sIdx[i], eIdx[i], lenNeed);
+        solve();
+        changed = true;
+      }
+    }
     for (const lane of lanes) {
       let a = -1;
       for (let i = 0; i < n; i++) {
         if (cells[i].lane !== lane) continue;
         if (a >= 0) {
           if (cells[a].hasEnd && cells[a].end <= cells[i].start) {
-            const labNeed = LABEL_GAP - (ps[sIdx[i]] - lineEnd(a));
+            const labNeed = LABEL_GAP + (cells[a].cat ? CAT_EXTRA : 0) - (ps[sIdx[i]] - lineEnd(a));
             if (labNeed > 0.5) {
               const endDecides = pe[eIdx[a]] >= ps[sIdx[a]] + MIN_LINE;
               spread(endDecides ? eIdx[a] : sIdx[a], sIdx[i], labNeed);
